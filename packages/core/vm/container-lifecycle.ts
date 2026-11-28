@@ -20,6 +20,7 @@ import {
   VM_AGENT_LABEL,
   VM_COPY_TIMEOUT_MS,
   VM_GID,
+  VM_GPU_LABEL,
   VM_HOME_VOLUME,
   VM_IMAGE_NAME,
   VM_LEGACY_CONTAINER_NAME,
@@ -41,11 +42,14 @@ import { detail, execArgv, podman } from "./podman.ts";
 import type { VmProgress } from "./types.ts";
 
 export interface ContainerLifecycle {
-  create(agentId: string): Promise<void>;
+  /** Create the container for one agent. `gpu` is the host's render node to
+   * pass through, or null for a machine without a graphics device (see
+   * vm/host-gpu.ts). */
+  create(agentId: string, gpu: string | null): Promise<void>;
   start(name: string): Promise<void>;
   /** Stop, remove and create it again from the current image, keeping the
    * home volume. */
-  recreate(agentId: string): Promise<void>;
+  recreate(agentId: string, gpu: string | null): Promise<void>;
   /** Whether the container exists at all (a non-zero exit answers no). */
   exists(name: string): Promise<boolean>;
   /** `podman stop`: idempotent, and a machine that is already gone is not an
@@ -94,7 +98,10 @@ export function createContainerLifecycle(options: {
   }
 
   /** Create one agent's container from the image, without starting it. */
-  async function createContainer(agentId: string): Promise<void> {
+  async function createContainer(
+    agentId: string,
+    gpu: string | null,
+  ): Promise<void> {
     options.report({ phase: "creating_container" });
     const name = vmContainerName(agentId);
     const result = await run(
@@ -110,6 +117,16 @@ export function createContainerLifecycle(options: {
         // else's machine.
         "--label",
         `${VM_AGENT_LABEL}=${agentId}`,
+        // The graphics device this host can offer, when it has one
+        // (vm/host-gpu.ts). `--device` is the only way a device reaches the
+        // machine, and the label records the choice: a machine created with a
+        // device the host no longer offers is replaced, and so is one created
+        // without a device the host has since gained (container-facts.ts).
+        // The node's owner and permissions are the host's, which is why the
+        // probe only offers nodes this user can open.
+        ...(gpu === null
+          ? []
+          : ["--device", gpu, "--label", `${VM_GPU_LABEL}=${gpu}`]),
         // A machine that dies by itself (a crashed X server, a browser the
         // kernel killed) has to come back without anyone asking: nothing
         // polls the container, and the only paths that start it are a prompt,
@@ -164,7 +181,10 @@ export function createContainerLifecycle(options: {
   }
 
   /** Replace one agent's container, keeping its home volume. */
-  async function recreateContainer(agentId: string): Promise<void> {
+  async function recreateContainer(
+    agentId: string,
+    gpu: string | null,
+  ): Promise<void> {
     const name = vmContainerName(agentId);
     // Stopping first, not removing: `podman rm` on a running container would
     // be `--force` (a kill), and the volume's files are written by processes
@@ -173,7 +193,7 @@ export function createContainerLifecycle(options: {
       await stopContainer(name);
       await removeContainer(name);
     }
-    await createContainer(agentId);
+    await createContainer(agentId, gpu);
     await startContainer(name);
   }
 

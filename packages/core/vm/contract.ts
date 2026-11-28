@@ -198,6 +198,16 @@ export const VM_MANAGED_LABEL = "lumisca.stella=1";
  * somebody else's machine. */
 export const VM_AGENT_LABEL = "lumisca.stella.agent";
 
+/** Label naming the host's render node this machine was created with, or
+ * absent on a machine created without one (see vm/host-gpu.ts).
+ *
+ * The device is a property of the HOST, not of the image: a machine created
+ * while a GPU was passed through keeps that `--device` for its lifetime, and
+ * one the host can no longer offer must be replaced rather than driven as a
+ * machine with a graphics device it does not have. Recording it as a label
+ * makes that comparison the same one the agent label already makes. */
+export const VM_GPU_LABEL = "lumisca.stella.gpu";
+
 /** Label the built image carries, recording which version of the container
  * files (the Containerfile and the files it copies from the same directory)
  * produced it. The manager compares it with the files on disk, so editing the
@@ -275,6 +285,25 @@ export const VM_SCROLL_MAX_NOTCHES = 20;
  * image by the Containerfile from the file beside it, so the copy on disk and
  * the copy that runs are the same file (see the digest label). */
 export const VM_A11Y_HELPER = "/usr/local/lib/lumisca/a11y.py";
+
+/** The program that prints the machine's graphics state: the render nodes it
+ * was given, the GL and Vulkan renderers, and the flags its Chromium runs
+ * with (container/gpu-info.sh).
+ *
+ * Named here because the built-in desktop-apps skill tells the agent to run
+ * it: a machine without a GPU is the ordinary case, and an application that
+ * draws nothing is diagnosed in one call instead of in a round of guesses. */
+export const VM_GPU_INFO_SCRIPT = "/usr/local/bin/lumisca-gpu-info";
+
+/** The file that gives every Chromium started inside the machine its graphics
+ * flags (container/chromium-gpu.sh, copied here by the Containerfile).
+ *
+ * Debian's `/usr/bin/chromium` sources `/etc/chromium.d/*` before it execs
+ * the browser, so the launch the desktop makes and any browser the agent
+ * starts by hand carry the same flags. The file decides at start-up whether a
+ * render node is present: without one, WebGL and WebGPU are blocklisted on a
+ * software renderer and the pages that need them fail to start. */
+export const VM_CHROMIUM_FLAGS_FILE = "/etc/chromium.d/50-lumisca-gpu";
 
 /** Timeouts for the container operations. Building takes minutes on a first
  * run (a Debian base plus Chromium); everything else is a local call.

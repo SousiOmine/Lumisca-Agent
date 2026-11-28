@@ -17,6 +17,7 @@ import {
   VM_DBUS_ADDRESS,
   VM_DBUS_SOCKET,
   VM_DISPLAY,
+  VM_GPU_LABEL,
   VM_HOME_VOLUME,
   VM_IMAGE_DIGEST_LABEL,
   VM_LEGACY_CONTAINER_NAME,
@@ -46,14 +47,25 @@ import {
 /** The agent every test's machine belongs to. */
 const AGENT = "agent-a";
 
+/** A render node a test host offers. The tests that do not state one leave
+ * the host without a GPU, which is the host this application usually runs
+ * on. */
+const RENDER = "/dev/dri/renderD128";
+
 /** One agent's machine. Every test here drives one machine; the host it comes
  * from is what owns podman and the image. */
 function machineOf(options: {
   containerDir: string;
   run?: VmCommandRunner;
   onProgress?: (progress: VmProgress) => void;
+  /** The device the host offers. Default: none, the host this application
+   * usually runs on — a test that states one drives the passthrough. */
+  gpu?: () => string | null;
 }) {
-  return createVmHost(options).machine(AGENT);
+  const { gpu, ...rest } = options;
+  return createVmHost({ ...rest, gpuDevice: gpu ?? (() => null) }).machine(
+    AGENT,
+  );
 }
 
 /** A host, for the tests that need the shared side (retiring the old
@@ -62,8 +74,10 @@ function hostOf(options: {
   containerDir: string;
   run?: VmCommandRunner;
   onProgress?: (progress: VmProgress) => void;
+  gpu?: () => string | null;
 }) {
-  return createVmHost(options);
+  const { gpu, ...rest } = options;
+  return createVmHost({ ...rest, gpuDevice: gpu ?? (() => null) });
 }
 
 interface Script {
@@ -185,6 +199,9 @@ function containerFacts(
     /** The agent label the container was created with. "" states a container
      * that this application did not make. */
     agent?: string;
+    /** The graphics device the container was created with (the
+     * VM_GPU_LABEL label). Absent states a machine created without one. */
+    gpu?: string;
   } = {},
 ): string {
   const ports =
@@ -204,7 +221,10 @@ function containerFacts(
     `\t${options.memory ?? String(VM_MEMORY_LIMIT_BYTES)}` +
     `\t${options.memorySwap ?? String(VM_MEMORY_SWAP_BYTES)}` +
     `\t${options.pidsLimit ?? String(VM_PIDS_LIMIT)}` +
-    `\t${JSON.stringify({ [VM_AGENT_LABEL]: options.agent ?? AGENT })}\n`
+    `\t${JSON.stringify({
+      [VM_AGENT_LABEL]: options.agent ?? AGENT,
+      ...(options.gpu === undefined ? {} : { [VM_GPU_LABEL]: options.gpu }),
+    })}\n`
   );
 }
 
@@ -1333,6 +1353,145 @@ test("a container that belongs to another agent is replaced, not driven", async 
     assert(
       joined.some((c) => c.startsWith("podman rm --force")),
       `the foreign container must be replaced: ${joined.join("\n")}`,
+    );
+  } finally {
+    await fsp.rm(dir, { recursive: true });
+  }
+});
+
+test("start: the host's graphics device is passed to the machine", async () => {
+  // A device is the only way a GPU reaches a container, so the creation must
+  // carry it and record it for the next host that asks.
+  const dir = await containerDir();
+  const digest = await currentDigest(dir);
+  const { run, calls } = makeRunner({
+    answers: [
+      { match: /printf .*DISPLAY/, result: ok(CONTRACT_OK) },
+      { match: /^podman --version/, result: ok("4.9.3\n") },
+      { match: /^podman image exists/, result: ok() },
+      { match: /^podman image inspect/, result: ok(digest + "\n") },
+      {
+        match: /^podman container inspect/,
+        result: fail("no such container"),
+        once: true,
+      },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153, gpu: RENDER })),
+      },
+      {
+        match: /xdotool getdisplaygeometry/,
+        result: ok(`${VM_SCREEN_WIDTH} ${VM_SCREEN_HEIGHT}\n`),
+      },
+    ],
+  });
+  try {
+    const manager = machineOf({ containerDir: dir, run, gpu: () => RENDER });
+    assertEquals((await manager.start()).state, "running");
+    const create = calls
+      .map((c) => c.join(" "))
+      .find((c) => c.startsWith("podman create "));
+    assert(create !== undefined, "the machine must be created");
+    assert(
+      create!.includes(`--device ${RENDER}`),
+      `the device must reach the container: ${create}`,
+    );
+    // The label is what makes a later host with a different answer replace
+    // this machine instead of driving it (container-facts.ts).
+    assert(
+      create!.includes(`--label ${VM_GPU_LABEL}=${RENDER}`),
+      `the creation must record its device: ${create}`,
+    );
+  } finally {
+    await fsp.rm(dir, { recursive: true });
+  }
+});
+
+test("a machine created without the host's device is replaced", async () => {
+  // The host gained a GPU after the container was made: a driver module was
+  // loaded, or a passthrough was added. The machine was created for the other
+  // answer — its browser was configured for a software renderer and the
+  // device is not in its container.
+  const dir = await containerDir();
+  const digest = await currentDigest(dir);
+  const { run, calls } = makeRunner(
+    runningMachine(digest, [
+      { match: /printf .*DISPLAY/, result: ok(CONTRACT_OK) },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153 })),
+        once: true,
+      },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153, gpu: RENDER })),
+      },
+      { match: /^podman stop/, result: ok() },
+      { match: /^podman rm/, result: ok() },
+      { match: /^podman create /, result: ok("abc123\n") },
+      {
+        match: /xdotool getdisplaygeometry/,
+        result: ok(`${VM_SCREEN_WIDTH} ${VM_SCREEN_HEIGHT}\n`),
+      },
+    ]),
+  );
+  try {
+    const manager = machineOf({ containerDir: dir, run, gpu: () => RENDER });
+    assertEquals((await manager.start()).state, "running");
+    const joined = calls.map((c) => c.join(" "));
+    assert(
+      joined.some((c) => c.startsWith("podman rm --force")),
+      `the machine without the device must be replaced: ${joined.join("\n")}`,
+    );
+    const create = joined.find((c) => c.startsWith("podman create "));
+    assert(
+      create !== undefined && create.includes(`--device ${RENDER}`),
+      `the replacement must carry the device: ${create}`,
+    );
+  } finally {
+    await fsp.rm(dir, { recursive: true });
+  }
+});
+
+test("a machine whose device the host no longer offers is replaced", async () => {
+  // The opposite drift: the device is gone, because a passthrough was removed
+  // or a driver was unloaded. Every renderer choice in that machine was made
+  // for a GPU it no longer has.
+  const dir = await containerDir();
+  const digest = await currentDigest(dir);
+  const { run, calls } = makeRunner(
+    runningMachine(digest, [
+      { match: /printf .*DISPLAY/, result: ok(CONTRACT_OK) },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153, gpu: RENDER })),
+        once: true,
+      },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153 })),
+      },
+      { match: /^podman stop/, result: ok() },
+      { match: /^podman rm/, result: ok() },
+      { match: /^podman create /, result: ok("abc123\n") },
+      {
+        match: /xdotool getdisplaygeometry/,
+        result: ok(`${VM_SCREEN_WIDTH} ${VM_SCREEN_HEIGHT}\n`),
+      },
+    ]),
+  );
+  try {
+    const manager = machineOf({ containerDir: dir, run });
+    assertEquals((await manager.start()).state, "running");
+    const joined = calls.map((c) => c.join(" "));
+    assert(
+      joined.some((c) => c.startsWith("podman rm --force")),
+      `the machine with a vanished device must be replaced: ${joined}`,
+    );
+    const create = joined.find((c) => c.startsWith("podman create "));
+    assert(
+      create !== undefined && !create.includes("--device"),
+      `the replacement must not pass a device: ${create}`,
     );
   } finally {
     await fsp.rm(dir, { recursive: true });

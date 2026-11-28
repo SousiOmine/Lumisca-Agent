@@ -32,6 +32,7 @@ import {
 } from "./command.ts";
 import { createContainerLifecycle } from "./container-lifecycle.ts";
 import { createContractChecker } from "./contract-check.ts";
+import { hostGpuDevice } from "./host-gpu.ts";
 import { createHostStatusProbe } from "./host-status.ts";
 import { createImageManager } from "./image.ts";
 import { createMachineManager } from "./machine-manager.ts";
@@ -53,6 +54,11 @@ export type {
 export function createVmHost(options: VmHostOptions): VmHost {
   const run = options.run ?? runVmCommand;
   const report = (progress: VmProgress) => options.onProgress?.(progress);
+  // Asked at the calls that create a container and at the status read that
+  // judges one, not captured here: the answer is the host's current state,
+  // and a device that appeared or vanished since this host was built must be
+  // seen (see machine-manager.ts).
+  const gpuDevice = options.gpuDevice ?? (() => hostGpuDevice());
 
   // The two share one question each way — the probe asks whether the image
   // still matches the files, the image asks for the verdict before it builds —
@@ -86,6 +92,7 @@ export function createVmHost(options: VmHostOptions): VmHost {
       lifecycle,
       contract,
       report,
+      gpuDevice,
       forget: (id) => machines.delete(id),
       retireLegacy: () => lifecycle.retireLegacy(),
     });

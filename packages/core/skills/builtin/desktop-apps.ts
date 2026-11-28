@@ -1,3 +1,7 @@
+import {
+  VM_CHROMIUM_FLAGS_FILE,
+  VM_GPU_INFO_SCRIPT,
+} from "../../vm/contract.ts";
 import type { SkillDef } from "../discover.ts";
 
 /**
@@ -13,6 +17,12 @@ import type { SkillDef } from "../discover.ts";
  *
  * Always available in a stella session (the tools are), so it is not gated on
  * a runtime capability the way the computer-use skill is.
+ *
+ * It is also where the machine's graphics limits are written down. A machine
+ * has no GPU unless the host passed one through, so an application that needs
+ * a 3D context shows a blank window — a failure that reads as "the app is
+ * broken" and costs a round of guessing unless the guide says which renderers
+ * exist and which command prints them.
  */
 
 /** The SKILL.md body. English, like the tool descriptions it quotes. */
@@ -129,6 +139,35 @@ vm_find {app: "chromium", actionable: "no", limit: 60}
 That lists static text and containers as well, which answers questions like
 "what does this page say" for a fraction of the cost of an image. For a table,
 search by \`role: "table cell"\`.
+
+## A machine without a GPU
+
+The machine normally has no graphics device: no \`/dev/dri/renderD*\` was
+passed to it, and every renderer in it is a software one. That is the
+ordinary state, not a fault, and nothing you do adds a GPU — the host hands
+one over only when it has one.
+
+The browser is already set up for it. \`${VM_CHROMIUM_FLAGS_FILE}\` holds
+the flags that make WebGL and WebGPU work under SwiftShader, and Debian's
+\`chromium\` launcher applies them to every browser started here, including
+one you start yourself from bash. A page that needs a 3D context opens
+without anything extra.
+
+An application that draws nothing is the case to watch for. A window that
+stays white or black while the application itself works — its menus respond,
+its export finishes — is usually asking for a GPU context it cannot get.
+Before spending turns on it:
+
+1. Run \`${VM_GPU_INFO_SCRIPT}\`. It prints the render nodes, the GL and
+   Vulkan renderers that answered, and the flags a browser here receives.
+2. An application that bundles its own browser, an AppImage or Electron
+   build, does not read that file. Start it with the flags on its command
+   line, \`--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader\`,
+   and stop if it rejects unknown options.
+3. If the window is still blank, look for a web build of the same
+   application and open it in the machine's browser — that is the rendering
+   path this machine can serve. Say in the reply that the desktop build
+   cannot draw here, instead of handing the user a blank window.
 
 ## When it does not work
 

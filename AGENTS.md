@@ -217,6 +217,12 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
 - **構成と契約値**：エージェントごとにコンテナ `lumisca-stella-<agentId>` を作り、`/home/agent` ボリューム（`lumisca-stella-home`）を全コンテナで共有します。
   作業フォルダー（`agents/<id>`）、Chromium プロファイル、`XDG_CACHE_HOME`（AT-SPI バスの衝突回避）のみエージェント別に分離します。
   契約値は `packages/core/vm/contract.ts` と `packages/core/vm/container/` で一致させ、ダイジェスト不一致時はイメージを自動再ビルドします。
+- **GPUなしの描画とパススルー**：コンテナには既定でGPUがありません。描画はllvmpipe、lavapipe、SwiftShaderのソフトウェアレンダラーで行います。
+  `container/chromium-gpu.sh` はイメージ内の `/etc/chromium.d/50-lumisca-gpu` に置き、Debianの `chromium` ラッパー経由のすべての起動にWebGLとWebGPUを有効にするフラグを渡します。
+  このファイルが無いとWebGLとWebGPUはブロックリストされ、3Dコンテキストを要求するページは起動できません。
+  ホストに `/dev/dri/renderD*` があり現在のユーザーが読み書きできる場合、`packages/core/vm/host-gpu.ts` はそのノードを返し、コンテナ作成時に `--device` と `lumisca.stella.gpu` ラベルが付きます。
+  ラベルがホストの現在の答えと食い違うマシンは起動時に作り直します。`card0` しか無いホストはbochsやvkmsの2Dのみで3Dコンテキストを作れないため渡しません。
+  `lumisca-gpu-info` はマシン内のデバイスとレンダラーを1コマンドで表示し、組み込みスキル `desktop-apps` が白紙ウィンドウの切り分けに使います。
 - **省電力と上限**：会話を開いた時点ではイメージ準備のみを行い、コンテナ起動は最初のプロンプトやツール実行まで遅延させます（GUI も `screenExec` まで起動しません）。
   メモリ 3 GiB、スワップなし、PID 上限 2048、`--restart=unless-stopped` を付与し、5 分間無操作（`VM_IDLE_SLEEP_MS`）で実行中ジョブがなければ `podman stop` します。
   プロセス終了時はそのサーバープロセスが起動、参照したコンテナのみを停止します（`StellaMachine.stopAll`）。

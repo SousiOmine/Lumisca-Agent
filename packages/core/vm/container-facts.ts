@@ -13,6 +13,7 @@
 import type { VmCommandRunner } from "./command.ts";
 import {
   VM_AGENT_LABEL,
+  VM_GPU_LABEL,
   VM_MEMORY_LIMIT_BYTES,
   VM_MEMORY_SWAP_BYTES,
   VM_PIDS_LIMIT,
@@ -55,6 +56,12 @@ export interface ContainerFacts {
    * container reused by hand is replaced rather than driven as somebody
    * else's. */
   agent: string;
+  /** The host render node the container was created with (VM_GPU_LABEL), or
+   * "" when it has none. Compared with what the host offers now, so a
+   * machine created with a device it no longer has — or without one the
+   * host has since gained — is replaced instead of driven as a machine with
+   * a graphics device it may not be able to open. */
+  gpu: string;
   /** The ceilings the container was created with, as podman printed them: two
    * byte counts and a process count. Strings because the answer is compared
    * with what contract.ts asks for and printed back when it differs — a
@@ -110,6 +117,26 @@ export function limitsMismatch(facts: ContainerFacts): string | null {
   return null;
 }
 
+/** The sentence a machine whose graphics device differs from this host's
+ * contributes, or null when it is the machine this host describes.
+ *
+ * Reported as drift rather than as a failure: `start()` replaces such a
+ * container, and the agent's home is on its volume, so nothing of the
+ * agent's work is lost by that. A machine without the label and a host
+ * without a device agree, which is the ordinary case on a host with no
+ * usable GPU. */
+export function gpuMismatch(
+  facts: ContainerFacts,
+  offered: string | null,
+): string | null {
+  const expected = offered ?? "";
+  if (facts.gpu === expected) return null;
+  return expected === ""
+    ? `the machine was created with the graphics device ${facts.gpu}, ` +
+        "which this host does not offer"
+    : `the machine was created without the graphics device ${expected}`;
+}
+
 export async function readContainerFacts(
   run: VmCommandRunner,
   name: string,
@@ -138,6 +165,7 @@ export async function readContainerFacts(
     // proven; the caller replaces it.
   }
   const agent = named[VM_AGENT_LABEL];
+  const gpu = named[VM_GPU_LABEL];
   return {
     id,
     startedAt: startedAt ?? "",
@@ -145,6 +173,7 @@ export async function readContainerFacts(
     ports: published,
     vncPort: vncPortOf(published),
     agent: typeof agent === "string" ? agent : "",
+    gpu: typeof gpu === "string" ? gpu : "",
     memory: memory ?? "",
     memorySwap: memorySwap ?? "",
     pidsLimit: pidsLimit ?? "",

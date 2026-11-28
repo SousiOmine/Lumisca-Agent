@@ -31,12 +31,22 @@ ENV LANG=C.UTF-8
 # `python3-pyatspi` is the client the in-machine helper is written against.
 # Without these an app is invisible to the agent's semantic tools, so they
 # are part of the contract (vm/contract.ts) rather than an optional extra.
+#
+# The Mesa and Vulkan packages are written out rather than left to Chromium's
+# own dependencies: every renderer in a machine is a software one (llvmpipe
+# for GL, lavapipe for Vulkan, SwiftShader inside the browser), and a machine
+# without them draws nothing at all. `mesa-utils` and `vulkan-tools` are the
+# two programs that say WHICH renderer answered (`glxinfo`, `vulkaninfo`),
+# which is what lumisca-gpu-info runs and what turns "the window is blank"
+# into a sentence the agent can act on.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb x11-utils x11vnc openbox xdotool scrot xclip imagemagick \
       websockify \
       xterm fonts-noto-cjk dbus-x11 \
       at-spi2-core libglib2.0-bin python3-pyatspi \
       chromium \
+      libgl1-mesa-dri libegl-mesa0 libgles2 mesa-vulkan-drivers \
+      mesa-utils vulkan-tools \
       curl ca-certificates gnupg \
       git tmux ripgrep less \
       sudo \
@@ -109,6 +119,20 @@ RUN chmod 0755 /usr/local/bin/entry.sh
 # shell commands should not pay for a browser.
 COPY desktop.sh /usr/local/lib/lumisca/desktop.sh
 RUN chmod 0755 /usr/local/lib/lumisca/desktop.sh
+
+# The graphics flags every Chromium in the machine runs with. Debian's
+# `/usr/bin/chromium` sources `/etc/chromium.d/*` before it execs the browser,
+# which is the one place that reaches the desktop's launch AND a browser the
+# agent starts by hand (vm/contract.ts names the file). Without it WebGL and
+# WebGPU are blocklisted on the software renderer every machine has.
+COPY chromium-gpu.sh /etc/chromium.d/50-lumisca-gpu
+RUN chmod 0644 /etc/chromium.d/50-lumisca-gpu
+
+# The program that reports the machine's graphics state, so an application
+# that draws nothing is diagnosed in one call (see gpu-info.sh and the
+# desktop-apps skill).
+COPY gpu-info.sh /usr/local/bin/lumisca-gpu-info
+RUN chmod 0755 /usr/local/bin/lumisca-gpu-info
 
 # The accessibility helper the semantic tools (`vm_find` / `vm_do` / `vm_wait`)
 # run inside the machine. Copied into the image rather than shipped as text on

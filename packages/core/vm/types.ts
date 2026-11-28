@@ -70,6 +70,11 @@ export interface VmHostOptions {
   containerDir: string;
   /** Command runner override (tests drive the managers without podman). */
   run?: VmCommandRunner;
+  /** The graphics device a machine may be created with, or null for a host
+   * that has none (see vm/host-gpu.ts, which decides what counts as one).
+   * Injected so a host with a GPU and one without are stated by a test
+   * instead of detected from the machine it runs on. */
+  gpuDevice?: () => string | null;
   /** Progress sink: called before each preparation step so the UI can say
    * what is happening. */
   onProgress?: (progress: VmProgress) => void;

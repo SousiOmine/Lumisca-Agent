@@ -13,7 +13,11 @@
 import { CoreError, errorMessage } from "../errors.ts";
 import { createLogger } from "../log.ts";
 import { VM_TEXT_OUTPUT_LIMIT, type VmCommandRunner } from "./command.ts";
-import { limitsMismatch, readContainerFacts } from "./container-facts.ts";
+import {
+  gpuMismatch,
+  limitsMismatch,
+  readContainerFacts,
+} from "./container-facts.ts";
 import type { ContainerLifecycle } from "./container-lifecycle.ts";
 import {
   VM_DESKTOP_SCRIPT,
@@ -42,6 +46,12 @@ export interface MachineManagerOptions {
   lifecycle: ContainerLifecycle;
   contract: ContractChecker;
   report: (progress: VmProgress) => void;
+  /** The graphics device this host can pass to a machine, or null (see
+   * vm/host-gpu.ts). A function rather than a value because the host may
+   * gain or lose the device while this process runs — a driver module
+   * loaded, a passthrough removed — and the machine is replaced when it
+   * disagrees with what the container was created with. */
+  gpuDevice: () => string | null;
   /** Take the manager out of the host's map (an agent that was deleted). */
   forget: (agentId: string) => void;
   retireLegacy: () => Promise<void>;
@@ -113,6 +123,14 @@ export function createMachineManager(
     if (limits !== null) {
       return { state: "stopped", vncPort: facts.vncPort, reason: limits };
     }
+    // The graphics device belongs to the host, not to the image: a machine
+    // created with one this host no longer offers — or without one it has
+    // since gained — is not the machine this host describes, and every
+    // renderer choice it made was decided for the other answer.
+    const gpu = gpuMismatch(facts, options.gpuDevice());
+    if (gpu !== null) {
+      return { state: "stopped", vncPort: facts.vncPort, reason: gpu };
+    }
     // Running is not enough: the machine is usable when its own values match
     // the contract (verified once per instance, see contract-check.ts).
     const contract = await options.contract.check(facts, agentId);
@@ -140,6 +158,10 @@ export function createMachineManager(
         );
       }
       const before = await status(true);
+      // Read once: every path below that creates the container must state
+      // the same device, and a second read is one more answer that can
+      // differ from the one `status` judged.
+      const gpu = options.gpuDevice();
       switch (before.state) {
         case "podman_missing":
         case "podman_unusable":
@@ -152,10 +174,10 @@ export function createMachineManager(
           // container this agent had was created from the old definition,
           // so it is replaced (a missing one is simply created).
           await options.image.ensure();
-          await options.lifecycle.recreate(agentId);
+          await options.lifecycle.recreate(agentId, gpu);
           break;
         case "container_missing":
-          await options.lifecycle.create(agentId);
+          await options.lifecycle.create(agentId, gpu);
           await options.lifecycle.start(name);
           break;
         case "stopped":
@@ -164,7 +186,7 @@ export function createMachineManager(
             // entry point, another agent's label). Recreating it is the only
             // way forward. The home is on the shared volume, so nothing the
             // agent wrote is lost by that.
-            await options.lifecycle.recreate(agentId);
+            await options.lifecycle.recreate(agentId, gpu);
           } else {
             await options.lifecycle.start(name);
           }

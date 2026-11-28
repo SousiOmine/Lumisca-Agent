@@ -104,6 +104,7 @@ export const INTEGRATION_SUITE: readonly string[] = [
   "packages/core/tools/visual_test.ts",
   "packages/core/vm/env-store_test.ts",
   "packages/core/vm/fs_test.ts",
+  "packages/core/vm/host-gpu_test.ts",
   "packages/core/vm/machine_skills_test.ts",
   "packages/server/app_clipboard_test.ts",
   "packages/server/routes/stella_prompt_test.ts",
