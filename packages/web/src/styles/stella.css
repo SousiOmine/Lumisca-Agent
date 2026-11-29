@@ -42,8 +42,16 @@
   overflow-y: auto;
   /* The list travels across the window when a conversation opens, so the
    * curve is the one for something moving on screen rather than the one for
-   * something arriving (styles/README.md, rule 3). */
-  transition: left var(--lum-dur-slow) var(--lum-ease-in-out);
+   * something arriving (styles/README.md, rule 3). The other three are the
+   * collapse: the list keeps its box and gives up its room through
+   * `margin-left`, the way the machine's screen pane does from the other
+   * side (see the collapsed rule below), and the conversation's edge follows
+   * it in and out. */
+  transition:
+    left var(--lum-dur-slow) var(--lum-ease-in-out),
+    margin-left var(--lum-dur-mid) var(--lum-ease-out),
+    opacity var(--lum-dur-mid) var(--lum-ease-out),
+    visibility var(--lum-dur-mid) var(--lum-ease-out);
 }
 
 /* The list's one control. It had a heading beside it ("エージェント"), which
@@ -1741,11 +1749,39 @@
     backwards;
 }
 
-/* Wide-viewport sidebar collapse: hide the agent column while reading a
- * conversation so the transcript and screen pane get the full width. */
+/* Wide-viewport sidebar collapse: the agent column goes back out of the row
+ * while a conversation is read, so the transcript and the screen pane get the
+ * full width.
+ *
+ * It used to be `display: none`, and that is why the button snapped: the list
+ * and the conversation's shared edge both landed in their new places on one
+ * frame. The list keeps its box and its width, and takes a negative left
+ * margin of its own width plus the row's gap; its margin box then measures
+ * nothing, and the conversation's left edge travels after it into the room
+ * the list gave up. The width is not animated (styles/README.md, rule 4): the
+ * margin is what the row reads, so the sheet beside it reflows as the list
+ * leaves. The machine's screen pane arrives from the other side the same way
+ * (StellaPane, paneEntranceOffset).
+ *
+ * `visibility` is what takes the rows out of the tab order. It carries the
+ * duration rather than a delay: a discrete property that starts from
+ * `visible` stays visible for the whole transition, so the list folds away
+ * readable instead of blinking out on the first frame (motion.css, `.collapse`
+ * takes the same answer). `pointer-events` does not wait: a column on its way
+ * out is not a target.
+ *
+ * Leaving is faster than arriving, as the pane's exit is: the decision is
+ * made, and the room should be there. */
 .stella-shell[data-screen="conversation"][data-sidebar="collapsed"]
   .stella-sidebar {
-  display: none;
+  margin-left: calc(-1 * (var(--stella-list-width) + var(--app-inset)));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    margin-left var(--lum-dur-fast) var(--lum-ease-out),
+    opacity var(--lum-dur-fast) var(--lum-ease-out),
+    visibility var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 @media (max-width: 900px) {

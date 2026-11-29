@@ -1144,9 +1144,15 @@ test("stella draws no conversation until an agent is picked", async () => {
     "var(--stella-list-width)",
     "the centred offset must follow the list's own width",
   );
+  // The first property is the travel across the window; the other three are
+  // the collapse, so the speed of each is read from the state it happens in
+  // (see "the sidebar folds out of the row" below).
   assertEquals(
-    sidebar.get("transition"),
-    "left var(--lum-dur-slow) var(--lum-ease-in-out)",
+    sidebar.get("transition")?.replace(/\s+/g, " "),
+    "left var(--lum-dur-slow) var(--lum-ease-in-out), " +
+      "margin-left var(--lum-dur-mid) var(--lum-ease-out), " +
+      "opacity var(--lum-dur-mid) var(--lum-ease-out), " +
+      "visibility var(--lum-dur-mid) var(--lum-ease-out)",
     "the list travels across the window, so it takes the motion tokens",
   );
 });
@@ -1213,6 +1219,108 @@ test("stella's list and conversation are two screens on a tablet", async () => {
     "the sheet's arrival must be ruled",
   );
   assertEquals(/animation:\s*none/.test(arrival!.body), true);
+});
+
+test("the sidebar folds out of the row instead of vanishing from it", async () => {
+  // The title bar's sidebar button used to change `display: none`, so the
+  // list and the conversation's shared edge both landed in their new places
+  // on one frame, while the machine's screen pane beside them slid in over
+  // 200ms. The list now keeps its box and hands its room to the conversation
+  // through a negative margin, the same device the pane uses from the other
+  // side (StellaPane): a width is not animated (styles/README.md, rule 4),
+  // because it is the box the conversation follows.
+  const css = await fsp.readFile(
+    new URL("./styles/stella.css", import.meta.url),
+    "utf8",
+  );
+  const rules = cssRules(css);
+  const collapsed = rules.find(
+    (rule) =>
+      rule.media === null &&
+      rule.selector.replace(/\s+/g, " ") ===
+        '.stella-shell[data-screen="conversation"][data-sidebar="collapsed"] .stella-sidebar',
+  );
+  assertEquals(collapsed !== undefined, true, "the collapse must be ruled");
+  const body = collapsed!.body.replace(/\s+/g, " ");
+  assertEquals(
+    /display:\s*none/.test(body),
+    false,
+    "removing the column from the row is what made it jump",
+  );
+
+  // The margin is the list's own width plus the row's gap: its margin box
+  // then measures nothing, and the conversation starts at the row's edge.
+  // The gap is read from the shell, so the two cannot drift apart.
+  assertEquals(
+    body.includes(
+      "margin-left: calc(-1 * (var(--stella-list-width) + var(--app-inset)))",
+    ),
+    true,
+    "the list must give up its width and the gap beside it",
+  );
+  assertEquals(
+    declarations(rules, ".stella-shell").get("gap"),
+    "var(--app-inset)",
+    "the margin must stay in step with the row's gap",
+  );
+
+  // Visibility is what leaves the tab order, and it starts from `visible`:
+  // a discrete value holds that through the transition, so the rows stay
+  // readable while the list folds instead of blinking out on the first frame.
+  assertEquals(/visibility:\s*hidden/.test(body), true);
+  assertEquals(body.includes("pointer-events: none"), true);
+
+  // Both directions are transitions, and each reads the tokens; leaving is
+  // the faster one, as the pane's exit is.
+  const entering =
+    declarations(rules, ".stella-sidebar")
+      .get("transition")
+      ?.replace(/\s+/g, " ") ?? "";
+  assert(
+    entering.includes("margin-left var(--lum-dur-mid) var(--lum-ease-out)") &&
+      entering.includes("opacity var(--lum-dur-mid) var(--lum-ease-out)"),
+    "the list must slide back in rather than appear",
+  );
+  assert(
+    body.includes(
+      "transition: margin-left var(--lum-dur-fast) var(--lum-ease-out)",
+    ) && body.includes("visibility var(--lum-dur-fast) var(--lum-ease-out)"),
+    "leaving is the faster move",
+  );
+
+  // A reader who asked for less motion gets the room, not the travel. The
+  // collapsed rule is more specific than the plain class the sheet used to
+  // name, so it has to be named again or its transition survives the
+  // override.
+  const reduced = cssRules(
+    await fsp.readFile(
+      new URL("./styles/reduced-motion.css", import.meta.url),
+      "utf8",
+    ),
+  ).filter((rule) => rule.media?.includes("prefers-reduced-motion") === true);
+  const stopped = reduced.flatMap((rule) =>
+    rule.selector
+      .split(",")
+      .map((part) => part.trim())
+      .filter(
+        (part) =>
+          part === ".stella-sidebar" ||
+          part ===
+            '.stella-shell[data-screen="conversation"][data-sidebar="collapsed"] .stella-sidebar',
+      )
+      .map((part) => ({ part, body: rule.body.trim() })),
+  );
+  assertEquals(
+    stopped.map((entry) => [entry.part, entry.body]),
+    [
+      [".stella-sidebar", "transition: none;"],
+      [
+        '.stella-shell[data-screen="conversation"][data-sidebar="collapsed"] .stella-sidebar',
+        "transition: none;",
+      ],
+    ],
+    "the fold must not travel under reduced motion",
+  );
 });
 
 test("a conversation arrives from the right beside the list", async () => {

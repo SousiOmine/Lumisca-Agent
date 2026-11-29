@@ -157,9 +157,13 @@
    * middle of the window and the left margin: a layout that slides is motion
    * like any other, and a reader who asked for less of it wants the space to be
    * there, not to watch it arrive. The pane's arrival and departure are a
-   * margin animation in JavaScript, which `useReducedMotion` skips. */
+   * margin animation in JavaScript, which `useReducedMotion` skips. The
+   * collapse is named by its own state, because that rule is more specific
+   * than the plain class above and would otherwise keep its transition. */
   .stella-pane,
-  .stella-sidebar {
+  .stella-sidebar,
+  .stella-shell[data-screen="conversation"][data-sidebar="collapsed"]
+    .stella-sidebar {
     transition: none;
   }
 
