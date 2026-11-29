@@ -1298,10 +1298,12 @@ test("the sidebar folds out of the row instead of vanishing from it", async () =
       "utf8",
     ),
   ).filter((rule) => rule.media?.includes("prefers-reduced-motion") === true);
+  // The selector wraps across lines in the sheet, so the comparison reads it
+  // as one line the way the cascade does.
   const stopped = reduced.flatMap((rule) =>
     rule.selector
       .split(",")
-      .map((part) => part.trim())
+      .map((part) => part.trim().replace(/\s+/g, " "))
       .filter(
         (part) =>
           part === ".stella-sidebar" ||
