@@ -76,7 +76,9 @@ export function createSkillCatalogProvider(
       }. Each line is \`name: description\`.
 The description says when that skill applies. Load a skill with the skill
 tool before starting work that matches one — a match can be a way of
-working, not only a subject.
+working, not only a subject. A skill installed after this list was
+published can still be loaded by name: the tool re-reads the folders when
+the name is missing.
 ${
   hidden > 0
     ? `Only the first ${listed} skills are listed; the remaining ` +
