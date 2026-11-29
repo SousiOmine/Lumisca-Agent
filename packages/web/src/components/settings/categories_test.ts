@@ -69,9 +69,9 @@ test("every category is named once, in the table's order", () => {
       "mcp",
       "personalize",
       "security",
-      "experimental",
       "screen",
       "prompts",
+      "experimental",
     ],
   );
 });

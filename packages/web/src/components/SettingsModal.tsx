@@ -307,14 +307,6 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
     render: () => <CommandSafetyPanel />,
   },
   {
-    id: "experimental",
-    owner: "server",
-    labelKey: "settings.nav.experimental",
-    // The scripting tool call reaches both modes' sessions, so the page is
-    // shared rather than one mode's.
-    render: () => <ExperimentalPanel />,
-  },
-  {
     id: "screen",
     owner: "server",
     codeModeOnly: true,
@@ -330,9 +322,21 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
     owner: "server",
     codeModeOnly: true,
     labelKey: "settings.nav.prompts",
-    // After 実験的機能 because that page is where code mode is switched on:
-    // this page appears once it is, directly below the switch that made it.
+    // Ahead of 実験的機能 although that page holds the switch that offers this
+    // one: the switch is a visit or two a year, the snippets are used while
+    // writing, and the page a reader works on should not sit under it.
     render: () => <SavedPromptsPanel />,
+  },
+  {
+    id: "experimental",
+    owner: "server",
+    labelKey: "settings.nav.experimental",
+    // Last, because its rows are switches under evaluation rather than
+    // settings a reader changes as part of a job: the pages above are read
+    // first, and a reader who came for a switch scrolls to the end.
+    // The scripting tool call reaches both modes' sessions, so the page is
+    // shared rather than one mode's.
+    render: () => <ExperimentalPanel />,
   },
 ];
 

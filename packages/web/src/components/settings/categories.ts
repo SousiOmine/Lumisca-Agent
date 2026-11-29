@@ -36,9 +36,9 @@ export const SETTINGS_CATEGORIES = [
   "mcp",
   "personalize",
   "security",
-  "experimental",
   "screen",
   "prompts",
+  "experimental",
 ] as const;
 
 export type SettingsCategory = (typeof SETTINGS_CATEGORIES)[number];

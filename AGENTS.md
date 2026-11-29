@@ -147,7 +147,7 @@ CSS トークン、角丸、色相ルール、モーション曲線の詳細は 
 
 ### 設定画面と初期セットアップ
 
-- **カテゴリの分類**：`packages/web/src/components/settings/categories.ts` で「この端末（アプリ、通知、接続先サーバー）」と「サーバー（概要、プロバイダー、モデル設定、MCPサーバー、カスタマイズ、セキュリティ、実験的機能、保存済みプロンプト）」の 2 群に分けます。
+- **カテゴリの分類**：`packages/web/src/components/settings/categories.ts` で「この端末（アプリ、通知、接続先サーバー）」と「サーバー（概要、プロバイダー、モデル設定、MCPサーバー、カスタマイズ、セキュリティ、画面操作、保存済みプロンプト、実験的機能）」の 2 群に分けます。
   個別エージェントの名前、アイコン、モデル、ルーチンは設定画面に置かず、エージェント一覧の行メニューから編集します。
 - **UI 部品と既定モデル**：ページ枠は `SettingsPage.tsx` と `SettingsSubHeader.tsx`、プロバイダー一覧は `SettingsSection.tsx` と `ProviderRow.tsx`、ドロップダウンは `components/Select.tsx`（`hooks/useSelectPlacement.ts`）を使います。
   新規セッション画面のモデル選択は `packages/web/src/defaultModel.ts` の `rememberDefaultModel` で `model_default` に保存します（未読上書きを防ぐため、保存前に必ずストアを読み込みます）。
