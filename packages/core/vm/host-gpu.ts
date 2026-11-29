@@ -16,6 +16,7 @@
  */
 
 import { accessSync, constants, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 /** Where DRM devices live on the host. */
 export const VM_HOST_DRM_DIR = "/dev/dri";
@@ -40,7 +41,7 @@ export function hostGpuDevice(root: string = VM_HOST_DRM_DIR): string | null {
     .filter((entry) => RENDER_NODE.test(entry))
     .sort((a, b) => number(a) - number(b));
   for (const node of nodes) {
-    const path = `${root}/${node}`;
+    const path = join(root, node);
     try {
       accessSync(path, constants.R_OK | constants.W_OK);
       return path;
