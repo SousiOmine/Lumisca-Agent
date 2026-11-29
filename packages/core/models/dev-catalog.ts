@@ -49,6 +49,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "opencode-go",
   "cline-pass",
   "commandcode",
+  "orcarouter",
   "deepseek",
   "groq",
   "xai",
@@ -73,6 +74,42 @@ const OPENCODE_GO_PROVIDER_ID = "opencode-go";
 
 /** The header OpenCode Go's managed inference requires on every request. */
 const OPENCODE_GO_SESSION_HEADER = "x-opencode-session";
+
+/** Gateways that expose Google's Gemini-native surface beside their
+ * OpenAI-compatible one. models.dev publishes one OpenAI-compatible base URL
+ * per gateway and no per-model npm, so every model would be called through
+ * /chat/completions. A model this route matches goes through @ai-sdk/google
+ * instead (see ai/lang-model.ts). The base URL already ends in `/models`
+ * because @ai-sdk/google uses a model id containing a slash as the request
+ * path verbatim: `google/gemini-3.5-flash` becomes
+ * `<base>/google/gemini-3.5-flash:generateContent`. */
+const GATEWAY_GEMINI_NATIVE: Record<
+  string,
+  { baseUrl: string; serves: (modelId: string) => boolean }
+> = {
+  orcarouter: {
+    baseUrl: "https://api.orcarouter.ai/v1beta/models",
+    // OrcaRouter's /v1/models lists supported_endpoint_types per model
+    // (2026-11-29): every Gemini chat model carries "gemini" except Gemini 4
+    // Argon, which the gateway serves over the OpenAI and Anthropic surfaces
+    // only. TTS, image and embedding models never reach a session
+    // (isAgentModel), so they need no exclusion here.
+    serves: (modelId) =>
+      modelId.startsWith("google/gemini-") &&
+      !modelId.startsWith("google/gemini-4-argon"),
+  },
+};
+
+/** The transport a gateway model must use instead of the provider's
+ * OpenAI-compatible default, or undefined when it stays there. */
+function geminiNativeRoute(
+  providerId: string,
+  modelId: string,
+): { api: Api; baseUrl: string } | undefined {
+  const gateway = GATEWAY_GEMINI_NATIVE[providerId];
+  if (gateway === undefined || !gateway.serves(modelId)) return undefined;
+  return { api: "google-generative-ai", baseUrl: gateway.baseUrl };
+}
 
 /** Base URLs for OpenAI-compatible providers whose models.dev entry does not
  * publish an `api` (they are served by native @ai-sdk packages that hardcode
@@ -221,13 +258,14 @@ function toLumiscaModel(
           cacheWrite: (m.cost as { cache_write?: number }).cache_write ?? 0,
         }
       : undefined;
-  const api = apiFor(providerId, providerNpm, m);
+  const route = geminiNativeRoute(providerId, m.id);
+  const api = route?.api ?? apiFor(providerId, providerNpm, m);
   return {
     id: m.id,
     name: m.name,
     api,
     provider: providerId,
-    baseUrl: m.provider?.api ?? providerBaseUrl,
+    baseUrl: route?.baseUrl ?? m.provider?.api ?? providerBaseUrl,
     reasoning: m.reasoning,
     input: input.length > 0 ? input : ["text"],
     cost,

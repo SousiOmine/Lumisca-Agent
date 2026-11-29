@@ -27,6 +27,11 @@ const CLINEPASS_BASE_URL = "https://api.cline.bot/api/v1";
 const COMMANDCODE_BASE_URL = "https://api.commandcode.ai/provider/v1";
 /** The API key CommandCode's CLI and API share. */
 const COMMANDCODE_ENV_VAR = "CMD_API_KEY";
+/** OrcaRouter's OpenAI-compatible endpoint, and the Gemini-native surface
+ * the same gateway exposes beside it. */
+const ORCAROUTER_PROVIDER_ID = "orcarouter";
+const ORCAROUTER_BASE_URL = "https://api.orcarouter.ai/v1";
+const ORCAROUTER_GEMINI_BASE_URL = "https://api.orcarouter.ai/v1beta/models";
 /** OpenCode's gateway publishes one base URL per wire protocol; a model
  * carries the base its transport needs (models.dev's model-level `api`). */
 const OPENCODE_GO_BASE_URLS = new Set([
@@ -75,6 +80,34 @@ test("models.dev catalog registers DeepInfra, ClinePass, OpenCode Go and Command
   assertEquals(commandcode.getModels().length > 0, true);
   assertEquals(commandcode.baseUrl, COMMANDCODE_BASE_URL);
   assertEquals(commandcode.auth.apiKey !== undefined, true);
+});
+
+test("OrcaRouter is registered and its Gemini models use the Gemini surface", () => {
+  const provider = builtinProvider(ORCAROUTER_PROVIDER_ID)!;
+  assertEquals(provider.id, ORCAROUTER_PROVIDER_ID);
+  assertEquals(provider.baseUrl, ORCAROUTER_BASE_URL);
+  assertEquals(provider.getModels().length > 0, true);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+
+  const gemini = provider
+    .getModels()
+    .filter((m) => m.id.startsWith("google/gemini-"));
+  assert(gemini.length > 0, "expected the gateway's Gemini models");
+  for (const model of gemini) {
+    if (model.id.startsWith("google/gemini-4-argon")) {
+      // Argon has no Gemini surface at OrcaRouter: OpenAI and Anthropic only.
+      assertEquals(model.api, "openai-completions", model.id);
+      assertEquals(model.baseUrl, ORCAROUTER_BASE_URL, model.id);
+      continue;
+    }
+    assertEquals(model.api, "google-generative-ai", model.id);
+    assertEquals(model.baseUrl, ORCAROUTER_GEMINI_BASE_URL, model.id);
+  }
+
+  // Everything else stays on the gateway's OpenAI-compatible endpoint.
+  const gpt = provider.getModels().find((m) => m.id === "openai/gpt-5.4")!;
+  assertEquals(gpt.api, "openai-completions");
+  assertEquals(gpt.baseUrl, ORCAROUTER_BASE_URL);
 });
 
 test("OpenCode Go routes each model over the transport models.dev declares", () => {
