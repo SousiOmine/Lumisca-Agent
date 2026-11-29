@@ -179,6 +179,62 @@ test("skill tool resolves the catalog on every call", async () => {
   }
 });
 
+test("skill tool re-reads a cached catalog when the name is missing", async () => {
+  const root = await makeRealTempDir("lumisca-skill-reload-");
+  try {
+    // The getter answers from a snapshot, the way a stella conversation's
+    // catalog does: the file appears after the snapshot was taken.
+    let skills = discoverSkills([root], { globalDirs: [], appDirs: [] });
+    let reloads = 0;
+    const tool = createSkillTool({
+      skills: () => skills,
+      reload: async () => {
+        reloads += 1;
+        skills = discoverSkills([root], { globalDirs: [], appDirs: [] });
+        return skills;
+      },
+    });
+    assertEquals(skills.length, 0);
+
+    const dir = join(root, ".agents", "skills", "late");
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(
+      join(dir, "SKILL.md"),
+      "---\nname: late\ndescription: Installed after the cache was read.\n" +
+        "---\n\n# Late\n",
+    );
+
+    // The snapshot does not have it, so the tool asks for a fresh list once
+    // and loads the skill: no conversation reopen in between.
+    const result = await tool.execute("1", { name: "late" }, undefined);
+    assert(toolText(result).includes("# Late"));
+    assertEquals(reloads, 1);
+
+    // A name that is in the list costs no read.
+    await tool.execute("2", { name: "late" }, undefined);
+    assertEquals(reloads, 1);
+  } finally {
+    await removeDirRetry(root);
+  }
+});
+
+test("a failed catalog re-read still reports the unknown name", async () => {
+  // The machine can be restarting exactly when the agent asks: the read
+  // fails, and the tool answers what it knows rather than the read's error.
+  const tool = createSkillTool({
+    skills: () => [],
+    reload: () => Promise.reject(new Error("machine down")),
+  });
+  await assertRejects(
+    () =>
+      Promise.resolve().then(() =>
+        tool.execute("1", { name: "gone" }, undefined),
+      ),
+    Error,
+    'Unknown skill "gone"',
+  );
+});
+
 test("coding tools reach the shared skills folder and the catalog lists it", async () => {
   const root = await makeRealTempDir("lumisca-skill-shared-");
   const shared = await makeRealTempDir("lumisca-skill-app-");

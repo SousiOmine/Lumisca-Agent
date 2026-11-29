@@ -124,6 +124,13 @@ export function buildSessionTools(
       // opened, and the tool has to follow it (a skill the agent wrote is
       // loadable afterwards).
       skills: () => stella.skills(),
+      // The getter answers from the machine's cache. A skill installed since
+      // that read — the common case for "I just added this skill, use it" —
+      // is on disk but not in the cache, so a miss re-reads once.
+      reloadSkills: async () => {
+        await stella.refreshSkills();
+        return stella.skills();
+      },
       screen: [...stella.screenTools, ...stella.semanticTools],
       sendChat: {
         store: deps.attachments,

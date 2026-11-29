@@ -40,9 +40,30 @@ const skillSchema: SchemaObject<{
  * change on the next turn. A snapshot would leave the two disagreeing: the
  * model would read a name in the catalog and get "unknown skill" from the
  * tool. Resolving per call costs one directory scan (the same discovery the
- * catalog runs) and is what keeps the list and the tool the same set. */
+ * catalog runs) and is what keeps the list and the tool the same set.
+ *
+ * A getter that answers from a cache is not enough on its own: the name may
+ * exist on disk and be missing from the cache. `reload` is how such a
+ * session (a stella conversation, whose catalog is read over `podman exec`)
+ * is re-read once on a miss, so installing a skill takes effect at the next
+ * call instead of at the next conversation open. */
 export function createSkillTool(ctx: {
   skills: () => SkillDef[];
+  /** Re-read the catalog from where it lives and return the new list.
+   *
+   * Called only when `skills()` does not know the requested name. A
+   * session whose catalog is a plain re-discovery (a workspace) needs none:
+   * its getter already reads the disk. A stella conversation's catalog is
+   * the machine's, read over `podman exec` and cached, so a skill the user
+   * installed a moment ago is in neither the list nor the tool until
+   * something re-reads it. Opening the conversation was that something
+   * before this hook existed; until it happened, the tool answered
+   * "unknown" to a skill that was already on disk.
+   *
+   * Resolves to the refreshed list, or undefined when the read failed (the
+   * machine restarting): the caller then reports the miss against the list
+   * it had, rather than turning a discovery failure into the tool's error. */
+  reload?: () => Promise<SkillDef[] | undefined>;
 }): Tool<typeof skillSchema> {
   return {
     name: TOOL_SKILL,
@@ -59,8 +80,17 @@ export function createSkillTool(ctx: {
       "starting work that its description covers.",
     parameters: skillSchema,
     execute: async (_id, params): Promise<ToolResult> => {
-      const skills = ctx.skills();
-      const skill = skills.find((candidate) => candidate.name === params.name);
+      let skills = ctx.skills();
+      let skill = skills.find((candidate) => candidate.name === params.name);
+      // A miss may be the cache, not the disk: re-read once before saying
+      // the skill does not exist.
+      if (skill === undefined && ctx.reload !== undefined) {
+        const refreshed = await ctx.reload().catch(() => undefined);
+        if (refreshed !== undefined) {
+          skills = refreshed;
+          skill = skills.find((candidate) => candidate.name === params.name);
+        }
+      }
       if (skill === undefined) {
         const known =
           skills.length === 0

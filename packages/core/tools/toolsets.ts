@@ -230,8 +230,14 @@ export function createStellaTools(options: {
   cwd?: string;
   /** Skills discovered for this session (vm/skills.ts), already merged with
    * the built-ins the session is entitled to. A getter: the catalog is
-   * re-read when the conversation is opened, and the tool follows it. */
+   * re-read when the conversation is opened, and the tool follows it. A name
+   * it does not know yet is retried once through `reloadSkills`. */
   skills: () => SkillDef[];
+  /** Re-read the catalog from the machine and answer the new list. The
+   * catalog lives behind `podman exec` and is cached, so a skill installed
+   * since the last read is only in the tool's list after this. Omitted →
+   * the getter is the only source (a session that does not cache). */
+  reloadSkills?: () => Promise<SkillDef[]>;
   /** The machine's screen tools (`vm_screenshot` / `vm_act` / `vm_ask_user`)
    * and semantic tools (`vm_find` / `vm_do` / `vm_wait`), preloaded. */
   screen: Tool[];
@@ -284,7 +290,12 @@ export function createStellaTools(options: {
     options.webSearch !== undefined
       ? createWebSearchTools(options.webSearch)
       : undefined,
-    createSkillTool({ skills: options.skills }),
+    createSkillTool({
+      skills: options.skills,
+      ...(options.reloadSkills !== undefined
+        ? { reload: options.reloadSkills }
+        : {}),
+    }),
     options.task?.parentTools(),
   ];
   return rows.flatMap((row) => (row === undefined ? [] : [row].flat()));

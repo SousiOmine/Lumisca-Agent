@@ -66,8 +66,9 @@ export const MAX_SUBAGENT_DEPTH = 2;
  * conversation's skills live inside the machine, and only the runtime knows
  * how to read them. A getter because the coding set re-discovers on every
  * call (a skill written mid-session is loadable by the next call); a stella
- * session returns the catalog it read when the conversation opened, exactly
- * like the main agent's own skill tool does. */
+ * session answers from the catalog it read when the conversation opened,
+ * and re-reads it on a miss through `reloadSkills`, exactly like the main
+ * agent's own skill tool. */
 export interface SubagentRuntime {
   backends: ToolBackends;
   model: Model<Api>;
@@ -80,6 +81,12 @@ export interface SubagentRuntime {
    * guides whose tools a sub-agent does not have (see
    * tool-pieces.subagentSkills). */
   skills: () => SkillDef[];
+  /** Re-read that catalog from where it lives, for the same reason as the
+   * main agent's skill tool (see skills/tool.ts): a stella conversation's
+   * catalog is the machine's cache, and a skill installed since the last
+   * read must be loadable without reopening the conversation. Omitted → the
+   * getter is the only source. */
+  reloadSkills?: () => Promise<SkillDef[]>;
 }
 
 /**
@@ -199,8 +206,14 @@ export function spawnSubagent(
           host.safety,
           host.settings.webSearch,
           runtime.skills,
+          runtime.reloadSkills,
         )
-      : exploreTools(runtime.backends, host.safety, runtime.skills)),
+      : exploreTools(
+          runtime.backends,
+          host.safety,
+          runtime.skills,
+          runtime.reloadSkills,
+        )),
     ...searchable,
     ...createTaskFamilyTools(host.hub, id, depth, canDelegate),
   ];

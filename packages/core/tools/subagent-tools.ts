@@ -41,10 +41,14 @@ export function exploreTools(
   backends: ToolBackends,
   safety: CommandSafety | undefined,
   skills: () => SkillDef[],
+  reloadSkills?: () => Promise<SkillDef[]>,
 ): Tool[] {
   return [
     ...readOnlyInvestigationTools(backends.files, backends.runner, safety),
-    createSkillTool({ skills }),
+    createSkillTool({
+      skills,
+      ...(reloadSkills !== undefined ? { reload: reloadSkills } : {}),
+    }),
   ];
 }
 
@@ -67,6 +71,7 @@ export function generalTools(
   safety: CommandSafety | undefined,
   webSearch: SearchProvider | undefined,
   skills: () => SkillDef[],
+  reloadSkills?: () => Promise<SkillDef[]>,
 ): Tool[] {
   return [
     ...fileTools(backends.files),
@@ -77,7 +82,10 @@ export function generalTools(
     }),
     ...(evalTool ? [createEvalTool({ safety })] : []),
     ...(webSearch === undefined ? [] : createWebSearchTools(webSearch)),
-    createSkillTool({ skills }),
+    createSkillTool({
+      skills,
+      ...(reloadSkills !== undefined ? { reload: reloadSkills } : {}),
+    }),
   ];
 }
 

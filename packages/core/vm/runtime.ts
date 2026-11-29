@@ -36,8 +36,10 @@ export interface StellaRuntime {
    * user's host-global and built-in skills. Read synchronously because the
    * agent factory builds tools synchronously (a rebuild happens mid-change);
    * `refreshSkills` re-reads it, and every caller that opens a session awaits
-   * that first. A catalog a few seconds stale is harmless — it is a list of
-   * names and descriptions. */
+   * that first. A catalog a few seconds stale is harmless for the published
+   * listing — it is a list of names and descriptions — and the skill tool
+   * re-reads on a name the cache does not know, so a skill installed since
+   * the last read is loadable immediately (see skills/tool.ts). */
   skills(): SkillDef[];
   /** Re-read the catalog from the machine (awaited before a session opens). */
   refreshSkills(): Promise<void>;

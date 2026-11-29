@@ -11,6 +11,7 @@
 import type { ClientEvent } from "../domain/event.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import type { McpAttachment } from "../mcp/attachment.ts";
+import type { SkillDef } from "../skills/discover.ts";
 import { AskHub } from "../tools/ask.ts";
 import { BackgroundProcessManager } from "../tools/background.ts";
 import type { SessionToolRegistries } from "../tools/registries.ts";
@@ -91,18 +92,29 @@ export function buildSessionHubs(
       // catalog lives inside the machine, so only its runtime can name the
       // skills; the filter keeps the main-only guides out either way.
       const stella = where.stella;
+      const subagentView = (catalog: readonly SkillDef[]) =>
+        subagentSkills(catalog, {
+          browserAvailable: where.browserAvailable,
+          computerAvailable: where.computerAvailable(),
+        });
       const skills =
         stella !== undefined
-          ? () =>
-              subagentSkills(stella.skills(), {
-                browserAvailable: where.browserAvailable,
-                computerAvailable: where.computerAvailable(),
-              })
+          ? () => subagentView(stella.skills())
           : () =>
               catalogSkills(deps, workspace.folders, {
                 browserAvailable: where.browserAvailable,
                 computerAvailable: where.computerAvailable(),
               });
+      // The stella catalog is the machine's cache; a skill installed since
+      // the last read is loadable once the cache is re-read (see
+      // SubagentRuntime.reloadSkills).
+      const reloadSkills =
+        stella === undefined
+          ? undefined
+          : async () => {
+              await stella.refreshSkills();
+              return subagentView(stella.skills());
+            };
       // `eval` runs in the server process, so a stella session's
       // sub-agents must not have it (its tools all run inside the
       // machine; see generalTools).
@@ -114,6 +126,7 @@ export function buildSessionHubs(
           thinkingLevel: deps.getThinkingLevel(fast.provider, fast.modelId),
           eval: evalTool,
           skills,
+          ...(reloadSkills !== undefined ? { reloadSkills } : {}),
         };
       }
       return {
@@ -125,6 +138,7 @@ export function buildSessionHubs(
         ),
         eval: evalTool,
         skills,
+        ...(reloadSkills !== undefined ? { reloadSkills } : {}),
       };
     };
     if (tasks === undefined) {

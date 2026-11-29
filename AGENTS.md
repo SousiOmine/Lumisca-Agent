@@ -260,6 +260,7 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
 - **保存画像の縮小**：DB に残す画像は必ず `packages/core/media/stored-image.ts` の `prepareStoredImage`（長辺 1568px、1 MiB 上限、プロンプト添付は `packages/server/routes/session-requests.ts` の `preparePromptImages`）を通し、ツール応答の注記には縮小後の寸法と座標倍率を記載します。
   `chat_attach`、`send_chat`、`visual` で配信する元ファイルは加工しません。
 - **スキル探索と作成**：スキル一覧は呼び出しごとに再探索し、同一 run 内で作成した `SKILL.md` を即座に読める状態を保ちます。
+  stella の会話はマシン内の一覧をキャッシュするため、`skill` ツールは未知名のときだけ1回再読み込みしてから判定します。スキルを導入した直後に会話を開き直さずに読み込めます。
   テスト時は `LumiscaCore.forTesting` で `appSkillDirs: []` を渡しホスト環境から隔離します。
   サブエージェントには非対応ツールの組み込みスキルを除外して渡します（`packages/core/tools/tool-pieces.ts`、`packages/core/tools/subagent-spawn.ts`）。
 - **MCP サーバー管理ツール**：`mcp_add`、`mcp_remove`、`mcp_list`（`packages/core/mcp/manage-tools.ts`）は main レジストリのみに置きます。
