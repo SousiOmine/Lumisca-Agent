@@ -12,6 +12,7 @@ import {
   type Tool,
 } from "../ports/tool.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
+import { isSharePath } from "../share/grant.ts";
 import { TOOL_BASH } from "../shared/mod.ts";
 import { defaultCwdArguments, WORKDIR_DESCRIPTION } from "./arguments.ts";
 import { formatDuration } from "./duration.ts";
@@ -32,6 +33,12 @@ import {
 export const DEFAULT_BASH_TIMEOUT_SEC = 120;
 export const MAX_BASH_TIMEOUT_SEC = 3600;
 
+/** A `/lend` path in a command: at the start of a token, after an opening
+ * quote or an assignment, and not the tail of another path (`/mnt/lend`) or
+ * of a URL (`https://example.com/lend`). */
+const LEND_PATH_TOKEN =
+  /(?:^|[\s"'\x60=([{<,;|&])\/lend(?:\/|(?=$|[\s"'\x60)\]}>),;|&]))/m;
+
 const bashSchema = object({
   cwd: string(WORKDIR_DESCRIPTION),
   command: string("The shell command to execute"),
@@ -43,6 +50,45 @@ const bashSchema = object({
   ),
   env: optional(stringMap("Environment variables to pass to the command")),
 });
+
+/**
+ * A note for a command that names the lent-folder namespace from a shell
+ * that cannot reach it.
+ *
+ * `/lend` is a path of the file and command backends, not of the machine
+ * that runs an ordinary command (see share/mounted-files.ts and
+ * share/mounted-runner.ts): only a command whose cwd is inside a lent folder
+ * is sent to the computer that lent it. Without this note the model reads
+ * the shell's "No such file or directory" as a withdrawn loan — one did, and
+ * told the user the folder had been disconnected while the desktop app still
+ * lent it — so the result corrects the reading.
+ */
+export function lentPathNote(
+  roots: readonly string[],
+  cwd: string,
+  command: string,
+): string | undefined {
+  if (!LEND_PATH_TOKEN.test(command)) return undefined;
+  const lent = roots.filter((root) => isSharePath(root));
+  if (lent.some((root) => cwd === root || cwd.startsWith(`${root}/`))) {
+    return undefined;
+  }
+  if (lent.length === 0) {
+    return (
+      "[lend path not in this shell] No folder is lent to this session: " +
+      "/lend exists only as the file tools' name for a folder lent from the " +
+      "user's computer, so a command here cannot open it."
+    );
+  }
+  return (
+    "[lend path not in this shell] /lend is the file tools' name for a " +
+    "folder lent from the user's computer, not a directory in this shell. " +
+    "A command reaches a lent folder only when its cwd is inside it: rerun " +
+    `with cwd ${lent.join(" or ")}. To read it without a command, use the ` +
+    "file tools with the /lend path; share_download copies bytes here. " +
+    `Lent now: ${lent.join(", ")}.`
+  );
+}
 
 export interface BashToolOptions {
   /** File backend used to resolve the `cwd` argument (and to tell whether a
@@ -183,6 +229,10 @@ export function createBashTool(
         body +=
           "\n[command left a process holding its output streams; later " +
           "output is not reported]";
+      }
+      const lendNote = lentPathNote(files.roots, cwd, params.command);
+      if (lendNote !== undefined) {
+        body += body.length > 0 ? `\n\n${lendNote}` : lendNote;
       }
       body += `\n[exit code: ${result.exitCode ?? "?"}]`;
       body += `\n[duration: ${formatDuration(result.durationMs)}]`;

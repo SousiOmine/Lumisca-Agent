@@ -5,9 +5,10 @@ import * as fsp from "node:fs/promises";
 import { tmpdir as osTmpdir } from "node:os";
 import { basename, join, join as pathJoin } from "node:path";
 import { assert, assertEquals } from "@std/assert";
+import { SHARE_ROOT, shareRootOf } from "../share/grant.ts";
 import { removeDirRetry, toolText } from "../test-utils.ts";
 import { Sandbox } from "../workspace/sandbox.ts";
-import { createBashTool } from "./bash.ts";
+import { createBashTool, lentPathNote } from "./bash.ts";
 import { formatDuration } from "./duration.ts";
 import { HostCommandRunner } from "./host/command-runner.ts";
 import { HostFileBackend } from "./host/files.ts";
@@ -24,6 +25,21 @@ function hostTool(
     ...(options.env !== undefined ? { env: options.env } : {}),
     ...(options.spillDir !== undefined ? { spillDir: options.spillDir } : {}),
   });
+}
+
+/** The host tool over `root`, with a lent folder in its namespace: the
+ * roots are what tell the bash tool a /lend path names somebody's computer,
+ * so a plain temp workspace cannot exercise the note. */
+function hostToolWithLentRoot(root: string, lent: string) {
+  const base = new HostFileBackend(new Sandbox([root]));
+  const files = new Proxy(base, {
+    get(target, key) {
+      if (key === "roots") return [...target.roots, lent];
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return createBashTool({ files, runner: new HostCommandRunner() });
 }
 
 function makeTool() {
@@ -658,6 +674,77 @@ test("bash tells the model that cwd is required", async () => {
       description.includes("required"),
       true,
       `cwd description must say it is required: ${description}`,
+    );
+  } finally {
+    await removeDirRetry(root);
+  }
+});
+
+test("lentPathNote explains a /lend path a shell cannot resolve", () => {
+  const lent = shareRootOf("d");
+  const note = lentPathNote(
+    ["/home/agent", lent],
+    "/home/agent",
+    `ls ${lent}/lumi_out`,
+  );
+  assert(note !== undefined);
+  assert(note.includes("[lend path not in this shell]"), note);
+  assert(note.includes(lent), note);
+  assert(note.includes("share_download"), note);
+  assert(note.includes("cwd"), note);
+});
+
+test("lentPathNote stays quiet for a command that runs in the loan", () => {
+  const lent = shareRootOf("d");
+  const roots = ["/home/agent", lent];
+  assertEquals(lentPathNote(roots, lent, `ls ${lent}`), undefined);
+  assertEquals(lentPathNote(roots, `${lent}/sub`, `ls ${lent}`), undefined);
+});
+
+test("lentPathNote ignores paths that only end in the namespace name", () => {
+  const lent = shareRootOf("d");
+  const roots = ["/home/agent", lent];
+  const cwd = "/home/agent";
+  assertEquals(lentPathNote(roots, cwd, "cat /mnt/lend/file"), undefined);
+  assertEquals(
+    lentPathNote(roots, cwd, "curl https://example.com/lend"),
+    undefined,
+  );
+  assertEquals(lentPathNote(roots, cwd, "echo hello"), undefined);
+});
+
+test("lentPathNote says so when no folder is lent", () => {
+  const note = lentPathNote(
+    ["/home/agent"],
+    "/home/agent",
+    `ls ${SHARE_ROOT}/d`,
+  );
+  assert(note !== undefined);
+  assert(note.includes("No folder is lent"), note);
+});
+
+test("bash result carries the note for a /lend path outside the loan", async () => {
+  const root = realpathSync.native(
+    fsSync.mkdtempSync(pathJoin(osTmpdir(), "lumisca-bash-lend-")),
+  );
+  const lent = shareRootOf("d");
+  const tool = hostToolWithLentRoot(root, lent);
+  try {
+    const result = await tool.execute(
+      "1",
+      { cwd: root, command: `echo ${lent}` },
+      undefined,
+    );
+    const text = toolText(result);
+    assert(text.includes("[lend path not in this shell]"), text);
+    assert(text.includes(lent), text);
+    assertEquals(text.includes("[exit code: 0]"), true, text);
+    assertEquals(
+      text.endsWith(
+        `[duration: ${formatDuration(result.details?.durationMs as number)}]`,
+      ),
+      true,
+      text,
     );
   } finally {
     await removeDirRetry(root);
