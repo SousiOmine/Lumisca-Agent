@@ -5,6 +5,7 @@ import {
   emptyStellaState,
   entryKey,
   prependOlderEntries,
+  readBackToEntry,
   type StellaConversationState,
   stellaStateOf,
   transcriptEntries,
@@ -578,6 +579,84 @@ test("prependOlderEntries: a page goes in front; an empty one ends the walk", ()
   const repeated = prependOlderEntries(current, current.entries, "cursor-b");
   assertEquals(repeated.entries, current.entries);
   assertEquals(repeated.older, null);
+});
+
+test("readBackToEntry: walks the pages until the entry is found", async () => {
+  const target = entry("user", "探している発言", 1);
+  const pages: Record<
+    string,
+    { entries: ReturnType<typeof entry>[]; older: string | null }
+  > = {
+    "cursor-b": { entries: [entry("user", "手前", 2)], older: "cursor-a" },
+    "cursor-a": { entries: [target], older: null },
+  };
+  const read: string[] = [];
+  const applied: string[] = [];
+  const found = await readBackToEntry(
+    { entries: [entry("user", "最新", 3)], older: "cursor-b" },
+    entryKey(target),
+    async (cursor) => {
+      read.push(cursor);
+      return pages[cursor]!;
+    },
+    (cursor) => {
+      applied.push(cursor);
+    },
+    10,
+  );
+  assertEquals(found, true);
+  assertEquals(read, ["cursor-b", "cursor-a"]);
+  assertEquals(applied, ["cursor-b", "cursor-a"]);
+});
+
+test("readBackToEntry: a loaded entry needs no read", async () => {
+  const loaded = entry("user", "画面にある", 3);
+  const found = await readBackToEntry(
+    { entries: [loaded], older: "cursor-b" },
+    entryKey(loaded),
+    () => {
+      throw new Error("no page should be read");
+    },
+    () => {
+      throw new Error("nothing should be applied");
+    },
+    10,
+  );
+  assertEquals(found, true);
+});
+
+test("readBackToEntry: the walk stops at the beginning of the history", async () => {
+  const applied: string[] = [];
+  const found = await readBackToEntry(
+    { entries: [entry("user", "最新", 3)], older: "cursor-b" },
+    entryKey(entry("user", "存在しない", 1)),
+    async () => ({ entries: [entry("user", "手前", 2)], older: null }),
+    (cursor) => {
+      applied.push(cursor);
+    },
+    10,
+  );
+  assertEquals(found, false);
+  assertEquals(applied, ["cursor-b"]);
+});
+
+test("readBackToEntry: the page cap bounds a long walk", async () => {
+  let reads = 0;
+  const found = await readBackToEntry(
+    { entries: [entry("user", "最新", 3)], older: "cursor-0" },
+    entryKey(entry("user", "遠い", 1)),
+    async (cursor) => {
+      reads += 1;
+      return {
+        entries: [entry("user", `途中${cursor}`, 2)],
+        older: `next-${cursor}`,
+      };
+    },
+    () => {},
+    3,
+  );
+  assertEquals(found, false);
+  assertEquals(reads, 3);
 });
 
 test("applyStellaEvent: two sends in one millisecond stay two entries", () => {

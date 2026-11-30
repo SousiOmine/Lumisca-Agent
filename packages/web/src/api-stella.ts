@@ -56,12 +56,21 @@ export const stellaApi = {
     ),
 
   /** Re-read the snapshot after a WS drop or a page reload, or read the
-   * window before a cursor (see StellaConversationSnapshot.older). */
-  getSnapshot: (agentId: string, window: { older?: string } = {}) => {
-    const query =
-      window.older === undefined
-        ? ""
-        : `?older=${encodeURIComponent(window.older)}`;
+   * window before a cursor (see StellaConversationSnapshot.older). `limit`
+   * asks for more than the default window, which a search jump uses to reach
+   * a match in few reads; the server clamps it to its largest window. */
+  getSnapshot: (
+    agentId: string,
+    window: { older?: string; limit?: number } = {},
+  ) => {
+    const params: string[] = [];
+    if (window.older !== undefined) {
+      params.push(`older=${encodeURIComponent(window.older)}`);
+    }
+    if (window.limit !== undefined) {
+      params.push(`limit=${window.limit}`);
+    }
+    const query = params.length === 0 ? "" : `?${params.join("&")}`;
     return request<StellaConversationSnapshot>(
       conversationPath(paths.conversationMessages, agentId, query),
       { method: "GET" },

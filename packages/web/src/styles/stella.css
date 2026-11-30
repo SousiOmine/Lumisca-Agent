@@ -1220,10 +1220,27 @@
   color: var(--text);
 }
 
+.stella-search-hit-aside {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .stella-search-hit-time {
   font-size: var(--type-11);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
+}
+
+/* The hit whose jump is reading older pages: the press is not instant when
+ * the match is older than the loaded window. */
+.stella-search-hit-status {
+  font-size: var(--type-11);
+  color: var(--text-dim);
+}
+
+.stella-search-hit:disabled {
+  cursor: default;
 }
 
 .stella-search-hit-text {

@@ -524,6 +524,14 @@ export const chat = {
   },
   "chat.stella.search.count": { ja: "{count}件", en: "{count} results" },
   "chat.stella.search.you": { ja: "あなた", en: "You" },
+  /** Shown on the hit whose jump is reading older pages. A match can be
+   * older than the loaded window, so the press is not always instant. */
+  "chat.stella.search.jumping": { ja: "移動中…", en: "Jumping…" },
+  /** The jump read as far back as it goes without reaching the entry. */
+  "chat.stella.search.unreachable": {
+    ja: "この候補は読み込み済みの範囲より前にあります",
+    en: "This match is older than the history this view has loaded",
+  },
   "chat.stella.search.failed": {
     ja: "検索できませんでした",
     en: "Search failed",

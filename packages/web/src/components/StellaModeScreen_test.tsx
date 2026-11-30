@@ -43,6 +43,7 @@ function hook(overrides: Partial<StellaHook>): StellaHook {
     provideEnv: () => Promise.resolve(),
     declineEnv: () => Promise.resolve(),
     loadOlder: () => false,
+    loadOlderUntil: () => Promise.resolve(false),
     loadingOlder: false,
     error: null,
     loading: false,

@@ -12,9 +12,10 @@ export interface StellaSearchBarProps {
   agentId: string;
   agentName: string;
   onClose: () => void;
-  /** Jump to a matching entry in the transcript if it is currently loaded.
-   * Returns true when the entry was found and scrolled into view. */
-  onJumpToEntry: (key: string) => boolean;
+  /** Jump to a matching entry, reading the history before the loaded window
+   * when the entry is older than it. Returns true when the entry was found
+   * and scrolled into view. */
+  onJumpToEntry: (key: string) => Promise<boolean>;
 }
 
 /** In-conversation search bar for stella mode: queries the server across the
@@ -33,6 +34,11 @@ export function StellaSearchBar({
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  /** The hit whose jump is in flight: the entry may be older than the loaded
+   * window, so reaching it can take a few reads. */
+  const [jumpingKey, setJumpingKey] = useState<string | null>(null);
+  /** The last jump could not reach its entry. */
+  const [unreachable, setUnreachable] = useState(false);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -45,11 +51,14 @@ export function StellaSearchBar({
       setSearching(false);
       setFailed(false);
       setExpandedKey(null);
+      setUnreachable(false);
       return;
     }
     let cancelled = false;
     setSearching(true);
     setFailed(false);
+    // A note about the previous query's jump does not describe this search.
+    setUnreachable(false);
     const timer = setTimeout(() => {
       void stellaApi
         .search(agentId, trimmed)
@@ -72,10 +81,21 @@ export function StellaSearchBar({
     };
   }, [agentId, query]);
 
-  const handleSelect = (entry: StellaEntry) => {
+  const handleSelect = async (entry: StellaEntry) => {
+    if (jumpingKey !== null) return;
     const key = entryKey(entry);
-    if (onJumpToEntry(key)) return;
-    setExpandedKey((prev) => (prev === key ? null : key));
+    setJumpingKey(key);
+    setUnreachable(false);
+    try {
+      if (await onJumpToEntry(key)) return;
+      // The entry is further back than the reads reached. Show what the hit
+      // says and say why the transcript did not move; a press that changes
+      // nothing reads as a broken control.
+      setExpandedKey((prev) => (prev === key ? null : key));
+      setUnreachable(true);
+    } finally {
+      setJumpingKey(null);
+    }
   };
 
   return (
@@ -123,6 +143,11 @@ export function StellaSearchBar({
           {t("chat.stella.search.failed")}
         </p>
       )}
+      {unreachable && (
+        <p className="stella-search-note" role="status">
+          {t("chat.stella.search.unreachable")}
+        </p>
+      )}
       {results !== null && !failed && results.length === 0 && !searching && (
         <p className="stella-search-note" role="status">
           {t("chat.stella.search.empty")}
@@ -147,12 +172,21 @@ export function StellaSearchBar({
                 type="button"
                 className={`stella-search-hit${expanded ? " expanded" : ""}`}
                 onClick={() => handleSelect(entry)}
+                disabled={jumpingKey !== null}
+                aria-busy={jumpingKey === key || undefined}
               >
                 <span className="stella-search-hit-meta">
                   <span className="stella-search-hit-speaker">{speaker}</span>
-                  <span className="stella-search-hit-time">
-                    {formatDaySeparator(entry.timestamp, locale)}{" "}
-                    {formatClockTime(entry.timestamp, locale)}
+                  <span className="stella-search-hit-aside">
+                    <span className="stella-search-hit-time">
+                      {formatDaySeparator(entry.timestamp, locale)}{" "}
+                      {formatClockTime(entry.timestamp, locale)}
+                    </span>
+                    {jumpingKey === key && (
+                      <span className="stella-search-hit-status">
+                        {t("chat.stella.search.jumping")}
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="stella-search-hit-text">{body}</span>

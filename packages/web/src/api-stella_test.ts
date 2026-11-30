@@ -59,6 +59,22 @@ test("stella prompt: an image with no text is still a body", async () => {
   });
 });
 
+test("stella snapshot: a jump asks for a larger page", async () => {
+  // The search jump reads the history between the loaded window and a match;
+  // without the larger page its walk would be five times as many requests.
+  const plain = await record(() =>
+    stellaApi.getSnapshot("a1", { older: "c1" }),
+  );
+  assertEquals(plain.path, "/api/stella/conversations/a1/messages?older=c1");
+  const wide = await record(() =>
+    stellaApi.getSnapshot("a1", { older: "c1", limit: 200 }),
+  );
+  assertEquals(
+    wide.path,
+    "/api/stella/conversations/a1/messages?older=c1&limit=200",
+  );
+});
+
 test("stella prompt: the token rides every request", async () => {
   const sent = await record(() => stellaApi.prompt("a1", "x"));
   assertEquals(sent.headers.get("x-lumisca-token"), "test-token");

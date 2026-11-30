@@ -25,6 +25,7 @@ import {
 import {
   applyStellaEvent,
   prependOlderEntries,
+  readBackToEntry,
   type StellaConversationState,
   stellaStateOf,
   truncateFrom,
@@ -38,6 +39,15 @@ import type {
 } from "../types.ts";
 import { startRevisionProbe } from "./useRevisionProbe.ts";
 import { createStreamController } from "./useStreamController.ts";
+
+/** Entries one search-jump page asks for: the server's largest window (see
+ * the core's MAX_TRANSCRIPT_WINDOW_ITEMS). */
+const JUMP_PAGE_ITEMS = 200;
+
+/** Pages a search jump reads before it answers "not reachable": 2000 entries
+ * back. A hit further than this is old enough that reading to it page by page
+ * is not a jump any more. */
+const JUMP_MAX_PAGES = 10;
 
 /**
  * One stella conversation: the state the transcript draws, the event stream
@@ -88,6 +98,11 @@ export type StellaConversationHook = {
   lendShare: (toolCallId: string) => Promise<void>;
   declineShare: (toolCallId: string) => Promise<void>;
   loadOlder: () => boolean;
+  /** Read the pages before the loaded window until `key` is among them. A
+   * search hit can name an entry the transcript has not drawn (the window is
+   * 40 entries, the search reads the whole history); jumping there reads the
+   * pages between. True when the entry is now in the conversation. */
+  loadOlderUntil: (key: string) => Promise<boolean>;
   loadingOlder: boolean;
   /** The open is in flight (the server starts the machine on it). */
   loading: boolean;
@@ -686,6 +701,71 @@ export function useStellaConversation(
     return true;
   }, [activeAgentId, conversationAgentId, conversation?.older]);
 
+  /** Take the one older-page read, waiting for a page already in flight.
+   *
+   * The scroll trigger and a search jump share the cursor, so a jump waits
+   * for a page the reader's scroll started rather than reading the same page
+   * twice. The wait is bounded: a read that never settles must not leave the
+   * jump hanging, and the caller then answers that it could not reach the
+   * entry. */
+  const takeOlderRead = useCallback(async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (!olderInFlight.current) {
+        olderInFlight.current = true;
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return false;
+  }, []);
+
+  /** Read back until a search hit is loaded (see StellaConversationHook). */
+  const loadOlderUntil = useCallback(
+    async (key: string): Promise<boolean> => {
+      const agentId = activeAgentId;
+      const start = conversationRef.current;
+      if (
+        agentId === null ||
+        conversationAgentId !== agentId ||
+        start === null
+      ) {
+        return false;
+      }
+      if (!(await takeOlderRead())) return false;
+      setLoadingOlder(true);
+      try {
+        return await readBackToEntry(
+          start,
+          key,
+          (older) =>
+            stellaApi.getSnapshot(agentId, {
+              older,
+              limit: JUMP_PAGE_ITEMS,
+            }),
+          (cursor, entries, older) => {
+            // Each page lands on the live state: a run may have appended
+            // entries since the jump started, and those must stay.
+            setConversation((current) =>
+              current === null || current.older !== cursor
+                ? current
+                : prependOlderEntries(current, entries, older),
+            );
+          },
+          JUMP_MAX_PAGES,
+        );
+      } catch {
+        // A cursor that no longer exists (a rewind) or a dropped connection:
+        // the reader can press the hit again, and the next read starts from
+        // whatever the conversation holds then.
+        return false;
+      } finally {
+        olderInFlight.current = false;
+        setLoadingOlder(false);
+      }
+    },
+    [activeAgentId, conversationAgentId, takeOlderRead],
+  );
+
   // What the transcript draws for the address this render names. The live
   // state is returned only while it belongs to that agent; the page's cached
   // copy answers the frames before the read lands; otherwise the answer is
@@ -716,6 +796,7 @@ export function useStellaConversation(
     lendShare,
     declineShare,
     loadOlder,
+    loadOlderUntil,
     loadingOlder,
     // The effect that starts the read runs after this render, so without
     // this the first frame of a selection has neither state nor a wait to

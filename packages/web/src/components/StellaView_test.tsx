@@ -71,6 +71,7 @@ function render(
       onRewind: () => Promise.resolve(),
       onUploadFile: () => ({ done: Promise.resolve(""), cancel: () => {} }),
       onLoadOlder: () => false,
+      onLoadOlderUntil: () => Promise.resolve(false),
       loadingOlder: false,
       onFinishHandover: () => Promise.resolve(),
       onProvideEnv: () => Promise.resolve(),

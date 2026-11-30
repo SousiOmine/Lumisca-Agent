@@ -189,6 +189,43 @@ export function prependOlderEntries(
   return { ...state, entries: merged.items, older: merged.older };
 }
 
+/** Read the pages before the loaded window until one holds `key`.
+ *
+ * A conversation's transcript holds one window (see the core's
+ * session/transcript-window.ts) while search reads the whole stored history,
+ * so a match can name an entry the client has not loaded. Jumping there means
+ * reading the pages between the window and that entry; this walks them
+ * newest-first, hands each page to `apply` as it lands, and stops at the
+ * entry or at the history's beginning. `maxPages` bounds the walk: a hit
+ * further back is answered as unreachable rather than read page by page.
+ *
+ * `apply` is a callback rather than a merge done here because the caller
+ * applies each page to the LIVE state: a run may append entries while the
+ * walk is in flight, and a state rebuilt from `start` would drop them.
+ * `readPage` returns the page before its cursor, with the cursor that
+ * follows it (see StellaConversationSnapshot). */
+export async function readBackToEntry(
+  start: Pick<StellaConversationState, "entries" | "older">,
+  key: string,
+  readPage: (
+    cursor: string,
+  ) => Promise<{ entries: StellaEntry[]; older: string | null }>,
+  apply: (cursor: string, entries: StellaEntry[], older: string | null) => void,
+  maxPages: number,
+): Promise<boolean> {
+  if (start.entries.some((entry) => entryKey(entry) === key)) return true;
+  let cursor = start.older;
+  for (let page = 0; page < maxPages; page += 1) {
+    if (cursor === null) return false;
+    const read = await readPage(cursor);
+    if (read.entries.length === 0) return false;
+    apply(cursor, read.entries, read.older);
+    if (read.entries.some((entry) => entryKey(entry) === key)) return true;
+    cursor = read.older;
+  }
+  return false;
+}
+
 /** Identity of an entry for dedup.
  *
  * An entry arrives more than once — the synthetic start/end pair an injected

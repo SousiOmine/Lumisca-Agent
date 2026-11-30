@@ -86,7 +86,10 @@ export type StellaHook = {
   /** Read the entries before the loaded window (the reader reached the top
    * of the conversation). Returns whether a read started. */
   loadOlder: () => boolean;
-  /** Whether that read is still in flight. */
+  /** Read back until a search hit's entry is loaded, then report whether it
+   * is in the conversation now (see useStellaConversation). */
+  loadOlderUntil: (key: string) => Promise<boolean>;
+  /** Whether an older read is still in flight. */
   loadingOlder: boolean;
   /** Why the conversation could not be opened, or null. A failed prompt or
    * abort is NOT this: that failure leaves the conversation open and is shown
@@ -153,6 +156,7 @@ export function useStella(
     lendShare,
     declineShare,
     loadOlder,
+    loadOlderUntil,
     loadingOlder,
     loading,
   } = useStellaConversation(
@@ -207,6 +211,7 @@ export function useStella(
     activeAgentId,
     conversation,
     loadOlder,
+    loadOlderUntil,
     loadingOlder,
     sessionId,
     prompt,

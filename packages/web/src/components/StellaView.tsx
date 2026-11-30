@@ -88,7 +88,11 @@ interface StellaViewProps {
   /** Read the entries before the loaded window (the reader reached the top
    * of the conversation). Returns whether a read started. */
   onLoadOlder: () => boolean;
-  /** Whether that read is still in flight. */
+  /** Read back until a search hit's entry is loaded. A conversation holds one
+   * window while search reads the whole history, so a hit can name a message
+   * the transcript has not drawn; this is how the jump reaches it. */
+  onLoadOlderUntil: (key: string) => Promise<boolean>;
+  /** Whether an older read is still in flight. */
   loadingOlder: boolean;
   /** The user finished at the screen (the `vm_ask_user` hand-over). */
   onFinishHandover: (note: string, toolCallId: string) => Promise<void>;
@@ -119,6 +123,18 @@ export function opensPaneForLoans(
   hadLoans: boolean,
 ): boolean {
   return !narrow && loans > 0 && !hadLoans;
+}
+
+/** Resolve after the browser has painted the next frame. A row the jump just
+ * read is in the state but not in the document until then. */
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => resolve());
+      return;
+    }
+    setTimeout(resolve, 16);
+  });
 }
 
 /**
@@ -167,6 +183,7 @@ export function StellaView({
   onEnableAgent,
   onRewind,
   onLoadOlder,
+  onLoadOlderUntil,
   loadingOlder,
   onFinishHandover,
   onProvideEnv,
@@ -204,7 +221,8 @@ export function StellaView({
     return () => globalThis.removeEventListener("keydown", onKeyDown);
   }, [agent, onSearchOpenChange]);
 
-  const jumpToEntry = (key: string): boolean => {
+  /** Scroll the entry with this key into view, if the transcript draws it. */
+  const scrollToEntry = (key: string): boolean => {
     const root = mainRef.current;
     if (root === null) return false;
     const nodes = root.querySelectorAll<HTMLElement>("[data-entry-key]");
@@ -218,6 +236,27 @@ export function StellaView({
         highlightTimer.current = null;
       }, 1800);
       return true;
+    }
+    return false;
+  };
+
+  /** Jump to a search hit.
+   *
+   * The transcript draws one window of the conversation while search reads
+   * the whole stored history, so a hit is often an entry the client has not
+   * loaded. The pages between are read first (see onLoadOlderUntil), and the
+   * jump is made once the rows are drawn. Returns false when the entry is
+   * out of reach, so the search bar can say so instead of pretending the
+   * press did nothing. */
+  const jumpToEntry = async (key: string): Promise<boolean> => {
+    if (scrollToEntry(key)) return true;
+    if (!(await onLoadOlderUntil(key))) return false;
+    // The entry is in the state; the rows are drawn by the commit that
+    // follows. Waiting for the paint is what makes the scroll land on a
+    // layout that includes the new rows.
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      await nextFrame();
+      if (scrollToEntry(key)) return true;
     }
     return false;
   };

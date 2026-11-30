@@ -128,6 +128,7 @@ export function StellaModeScreen({
         onEnableAgent={(id) => stella.setAgentEnabled(id, true)}
         onRewind={(timestamp) => stella.rewind(timestamp)}
         onLoadOlder={stella.loadOlder}
+        onLoadOlderUntil={stella.loadOlderUntil}
         loadingOlder={stella.loadingOlder}
         onFinishHandover={(note, toolCallId) =>
           stella.finishHandover(note, toolCallId)
