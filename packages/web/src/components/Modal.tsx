@@ -207,12 +207,28 @@ export function Modal({
     setFinished(true);
   };
 
+  // Whether the press that produced the next click began on the backdrop
+  // itself. A drag that starts inside the sheet and is released over the
+  // backdrop is dispatched as a click ON the backdrop: it is the nearest
+  // common ancestor of the press and the release. Selecting text in a field
+  // and moving past the sheet's edge therefore looked like a click outside
+  // and dismissed the dialog mid-selection. Only a press that began on the
+  // backdrop counts.
+  const pressOnBackdrop = useRef(false);
+
   // The backdrop's click is wrapped: `requestClose` takes an optional
   // callback, and a bare handler would pass the click event as that callback.
   return (
     <div
       className={`modal-backdrop${exiting ? " closing" : ""}`}
-      onClick={() => requestClose()}
+      onPointerDown={(event) => {
+        pressOnBackdrop.current = event.target === event.currentTarget;
+      }}
+      onClick={() => {
+        if (!pressOnBackdrop.current) return;
+        pressOnBackdrop.current = false;
+        requestClose();
+      }}
     >
       <div
         ref={dialogRef}
