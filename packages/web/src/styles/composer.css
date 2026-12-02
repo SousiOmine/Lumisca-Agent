@@ -690,7 +690,14 @@
  * their own size here). Attachments and their remove buttons grow to match
  * the fingertip that drops and removes them. */
 @media (hover: none), (pointer: coarse) {
+  /* The focus selectors are part of the list: the field's own rule above
+   * writes 14px under `.input-box:focus`, and a pseudo-class outranks the
+   * bare class here. Without them the field dropped to 14px the moment it
+   * took focus, and iOS Safari zooms a page whose focused field is under
+   * 16px, so the text also jumped while the keyboard opened. */
   .input-box,
+  .input-box:focus,
+  .input-box:focus-visible,
   .input-box.large {
     font-size: var(--type-16);
   }
@@ -723,10 +730,15 @@
   }
 
   .input-box,
+  .input-box:focus,
+  .input-box:focus-visible,
   .input-box.large {
     font-size: var(--type-16);
     /* Horizontal only: the top padding is what centres the first line in the
-     * attach square (above), and it follows the bigger type by itself. */
+     * attach square (above), and it follows the bigger type by itself. The
+     * focus selectors keep the sides as well: the shared rule writes the
+     * whole `padding` shorthand under `.input-box:focus`, which would put
+     * the 4px sides back while the reader types. */
     padding-left: 8px;
     padding-right: 8px;
   }

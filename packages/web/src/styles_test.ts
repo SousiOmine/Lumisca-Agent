@@ -833,6 +833,31 @@ test("the message field keeps one type size between the two views", async () => 
   );
 });
 
+test("the message field keeps its 16px touch size while focused", async () => {
+  // A phone and a touch device raise the field to 16px. The shared rule
+  // writes its 14px under `.input-box:focus`, and a pseudo-class outranks
+  // the bare class the media overrides use, so the field fell back to 14px
+  // the moment it took focus. iOS Safari zooms a page whose focused field is
+  // under 16px, so the text also jumped as the keyboard opened.
+  const css = await fsp.readFile(
+    new URL("./styles/composer.css", import.meta.url),
+    "utf8",
+  );
+  const sized = cssRules(css).filter(
+    (rule) =>
+      rule.selector.includes(".input-box") &&
+      /font-size:\s*var\(--type-16\)/.test(rule.body),
+  );
+  assertEquals(sized.length > 0, true, "the 16px overrides are missing");
+  for (const rule of sized) {
+    assertEquals(
+      rule.selector.includes(".input-box:focus"),
+      true,
+      `the focused field falls back to the shared size: ${rule.selector}`,
+    );
+  }
+});
+
 test("the composer field grows to twelve lines and then scrolls", async () => {
   // The field follows the message (hooks/useAutoGrow.ts writes its height
   // from `scrollHeight`) up to a ceiling the sheet owns. Two things break the
