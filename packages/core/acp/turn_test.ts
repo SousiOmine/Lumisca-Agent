@@ -173,6 +173,8 @@ function fixture(
     },
     harnessMissing: () => "harness missing",
     machineMissing: () => "machine missing",
+    permissionText: () => "permission?",
+    signInRequired: (record) => `sign in with ${record.name}`,
     permissionTimeoutMs: 50,
   };
   return {
@@ -306,10 +308,11 @@ test("acp turn: a permission request becomes a question and its answer selects t
   const events = await collect(f.runner, context("do it"));
 
   // One question, the ACP options as its labels, the ask id tied to the
-  // tool call.
+  // tool call; the question text comes from the localized title builder.
   assertEquals(f.asks.length, 1);
   assertEquals(f.asks[0]!.id, "acp-tc-9");
   assertEquals(f.asks[0]!.questions.length, 1);
+  assertEquals(f.asks[0]!.questions[0]!.question, "permission?");
   assertEquals(
     f.asks[0]!.questions[0]!.options.map((option) => option.label),
     ["Allow once", "Refuse"],
@@ -411,5 +414,36 @@ test("acp turn: a gone harness fails the turn cleanly", async () => {
   assertEquals(
     (events[0] as { errorMessage: string }).errorMessage,
     "harness missing",
+  );
+});
+
+test("acp turn: an auth-shaped failure surfaces the sign-in hint", async () => {
+  const f = fixture();
+  f.host.promptBehavior = () =>
+    Promise.reject(new Error("agent error: 401 Unauthorized"));
+  const events: StreamEvent[] = [];
+  for await (const event of f.runner.stream(MODEL, context("hi"))) {
+    events.push(event);
+  }
+  assertEquals(events.length, 1);
+  assertEquals(events[0]?.type, "error");
+  assertEquals(
+    (events[0] as { errorMessage: string }).errorMessage,
+    "sign in with Fake",
+  );
+});
+
+test("acp turn: a non-auth failure surfaces the raw message", async () => {
+  const f = fixture();
+  f.host.promptBehavior = () =>
+    Promise.reject(new Error("the agent closed its output"));
+  const events: StreamEvent[] = [];
+  for await (const event of f.runner.stream(MODEL, context("hi"))) {
+    events.push(event);
+  }
+  assertEquals(events.at(-1)?.type, "error");
+  assertEquals(
+    (events.at(-1) as { errorMessage: string }).errorMessage,
+    "the agent closed its output",
   );
 });

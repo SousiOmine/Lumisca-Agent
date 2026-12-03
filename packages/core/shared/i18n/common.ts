@@ -231,6 +231,52 @@ export const common = {
     ja: "このエージェントの実行環境が利用できません",
     en: "The environment this agent runs in is not available",
   },
+  /** The session error for an `acp:` turn the agent refused because it is
+   * not signed in: names the harness and the CLI line that signs it in. */
+  "common.acpSignInRequired": {
+    ja: "{name}へのサインインが必要です。{command}を実行してください。",
+    en: "{name} needs a sign-in. Run: {command}",
+  },
+  // Permission cards: one line naming what the agent wants to do with the
+  // thing in {detail} (a command or a path). Used by acp/permission.ts for
+  // toolCalls that arrive without a title (devin sends none).
+  "common.acpPermExecute": {
+    ja: "実行の許可: {detail}",
+    en: "Permission to run: {detail}",
+  },
+  "common.acpPermEdit": {
+    ja: "編集の許可: {detail}",
+    en: "Permission to edit: {detail}",
+  },
+  "common.acpPermDelete": {
+    ja: "削除の許可: {detail}",
+    en: "Permission to delete: {detail}",
+  },
+  "common.acpPermRead": {
+    ja: "読み取りの許可: {detail}",
+    en: "Permission to read: {detail}",
+  },
+  "common.acpPermMove": {
+    ja: "移動の許可: {detail}",
+    en: "Permission to move: {detail}",
+  },
+  "common.acpPermSearch": {
+    ja: "検索の許可: {detail}",
+    en: "Permission to search: {detail}",
+  },
+  "common.acpPermFetch": {
+    ja: "取得の許可: {detail}",
+    en: "Permission to fetch: {detail}",
+  },
+  "common.acpPermOther": {
+    ja: "操作の許可: {detail}",
+    en: "Permission to act: {detail}",
+  },
+  /** The permission card's question when the request says nothing else. */
+  "common.acpPermAsk": {
+    ja: "エージェントが操作の許可を求めています。",
+    en: "The agent asks for permission.",
+  },
 
   // --- desktop notifications (web/src/notify.ts) ----------------------------
   /** Name used for a session without a title in a notification. */

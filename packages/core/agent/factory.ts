@@ -1,4 +1,6 @@
 import { tmpdir } from "node:os";
+import { signInCommandOf } from "../acp/auth.ts";
+import { acpPermissionText } from "../acp/permission.ts";
 import { AcpTurnRunner } from "../acp/turn.ts";
 import { WORK_COMPACTION_STYLE } from "../ai/compaction-style.ts";
 import type { AgentMessage } from "../domain/message.ts";
@@ -300,6 +302,13 @@ export class AgentFactory {
         translate(deps.getLanguage(), "common.acpHarnessMissing"),
       machineMissing: () =>
         translate(deps.getLanguage(), "common.acpMachineMissing"),
+      permissionText: (toolCall) =>
+        acpPermissionText(toolCall, deps.getLanguage()),
+      signInRequired: (record) =>
+        translate(deps.getLanguage(), "common.acpSignInRequired", {
+          name: record.name,
+          command: signInCommandOf(record),
+        }),
     });
   }
 

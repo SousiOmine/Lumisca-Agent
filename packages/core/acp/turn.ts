@@ -45,6 +45,7 @@ import { acpHarnessIdOf } from "../shared/acp.ts";
 import { sleep } from "../shared/misc.ts";
 import type { AskQuestion } from "../shared/mod.ts";
 import type { AskHub } from "../tools/ask.ts";
+import { isAuthFailure } from "./auth.ts";
 import type { AcpHost, AcpHostPool } from "./host.ts";
 import { thinkingOptionOf } from "./provider.ts";
 import type { AcpHarnessRecord } from "./store.ts";
@@ -92,6 +93,12 @@ export interface AcpTurnDeps {
   /** The localized failure for an "agent"-placed harness whose machine
    * cannot run it. */
   machineMissing(): string;
+  /** One line naming what a permission request wants to do (see
+   * acp/permission.ts — devin sends toolCalls without titles). */
+  permissionText(toolCall: unknown): string;
+  /** The localized failure for a run the agent refused because it is not
+   * signed in: names the harness and the sign-in command. */
+  signInRequired(record: AcpHarnessRecord): string;
   /** How long a permission request waits for an answer before refusing
    * (injectable for tests). */
   permissionTimeoutMs?: number;
@@ -180,15 +187,18 @@ export class AcpTurnRunner {
       out.end();
       return;
     }
-    const bound = await this.bind(model.provider, record);
-    await this.applyConfig(bound, record, model, context);
-
-    const prompt = this.promptText(bound, context);
-    bound.text = "";
-    bound.out = out;
-    const onAbort = () => bound.host.cancel(bound.acpSessionId);
+    let bound: BoundSession | undefined;
+    const onAbort = () => {
+      if (bound !== undefined) bound.host.cancel(bound.acpSessionId);
+    };
     options?.signal?.addEventListener("abort", onAbort);
     try {
+      bound = await this.bind(model.provider, record);
+      await this.applyConfig(bound, record, model, context);
+
+      const prompt = this.promptText(bound, context);
+      bound.text = "";
+      bound.out = out;
       const result = await this.promptOnce(bound, prompt.text);
       // The remote saw these messages (a cancelled prompt included), so
       // they leave the unseen set; a failed prompt stays unseen and the
@@ -213,11 +223,21 @@ export class AcpTurnRunner {
           : {}),
       };
       out.push({ type: "done", message: assistant });
+    } catch (error) {
+      // A refusal whose text says the agent is not signed in names the
+      // harness and its sign-in line instead of the protocol detail.
+      const raw = errorMessage(error);
+      out.push({
+        type: "error",
+        errorMessage: isAuthFailure(raw)
+          ? this.deps.signInRequired(record)
+          : raw,
+      });
     } finally {
       options?.signal?.removeEventListener("abort", onAbort);
       // A turn abandoned on abort can still be unwinding while the next
       // one already claimed the stream — clear only our own.
-      if (bound.out === out) bound.out = undefined;
+      if (bound !== undefined && bound.out === out) bound.out = undefined;
       out.end();
     }
   }
@@ -569,10 +589,6 @@ export class AcpTurnRunner {
     });
     if (options.length === 0) return cancelled;
     const toolCall = isRecord(params.toolCall) ? params.toolCall : {};
-    const title =
-      typeof toolCall.title === "string" && toolCall.title !== ""
-        ? toolCall.title
-        : "The agent asks for permission";
     const askId = `acp-${
       typeof toolCall.toolCallId === "string"
         ? toolCall.toolCallId
@@ -580,7 +596,7 @@ export class AcpTurnRunner {
     }`;
     const question: AskQuestion = {
       id: "permission",
-      question: title,
+      question: this.deps.permissionText(params.toolCall),
       options: options.map((option) => ({ label: option.name })),
     };
     const reject = options.find((option) => option.kind === "reject_once");
