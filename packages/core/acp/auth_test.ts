@@ -96,3 +96,30 @@ test("isAuthFailure matches auth wording but not look-alikes", () => {
     assert(!isAuthFailure(text), text);
   }
 });
+
+test("authStatusCommandOf recognises devin behind a windows path", () => {
+  assertEquals(
+    authStatusCommandOf({ command: "C:\\Users\\x\\bin\\devin.exe" }),
+    ["C:\\Users\\x\\bin\\devin.exe", "auth", "status"],
+  );
+  assertEquals(authStatusCommandOf({ command: "C:/Users/x/bin/devin.exe" }), [
+    "C:/Users/x/bin/devin.exe",
+    "auth",
+    "status",
+  ]);
+  // A unix full path keeps working, and a devin-named shim of another
+  // flavour (devin-next) still does not count.
+  assertEquals(authStatusCommandOf({ command: "/opt/devin" }), [
+    "/opt/devin",
+    "auth",
+    "status",
+  ]);
+  assertEquals(authStatusCommandOf({ command: "devin-next" }), undefined);
+});
+
+test("signInCommandOf keeps the manual-token flow for a windows devin path", () => {
+  assertEquals(
+    signInCommandOf({ command: "C:\\Users\\x\\bin\\devin.exe" }),
+    "C:\\Users\\x\\bin\\devin.exe auth login --force-manual-token-flow",
+  );
+});

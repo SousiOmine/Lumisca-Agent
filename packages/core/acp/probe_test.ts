@@ -276,3 +276,33 @@ test("a session/new without model data yields an empty catalog", () => {
   assertEquals(catalog.models, []);
   assertEquals(catalog.configOptions, []);
 });
+
+test("a vendor-prefixed image flag still marks the model", () => {
+  const catalog = catalogFromHandshake(
+    {},
+    {
+      sessionId: "s",
+      configOptions: [
+        {
+          id: "model",
+          name: "Model",
+          category: "model",
+          options: [
+            {
+              value: "vis",
+              name: "Vision",
+              _meta: { "cognition.ai/supportsImages": true },
+            },
+            {
+              value: "plain",
+              name: "Plain",
+              _meta: { "cognition.ai/supportsImages": false },
+            },
+          ],
+        },
+      ],
+    },
+  );
+  assertEquals(catalog.models[0]!.image, true);
+  assertEquals(catalog.models[1]!.image, undefined);
+});

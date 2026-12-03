@@ -179,12 +179,16 @@ function optionValuesOf(raw: unknown): AcpConfigOptionValue[] {
 
 /** Whether a config option value says the model sees images. The ACP spec
  * has no field for it; agents that publish one do it in `_meta`, under the
- * few names in use (`image`, `images`, `supportsImages`, `vision`). */
+ * few names in use (`image`, `images`, `supportsImages`, `vision`) —
+ * namespaced or not: devin writes `cognition.ai/supportsImages`, so the
+ * comparison is against the key's final slash segment. */
 function imageFlagOf(raw: unknown): boolean {
   if (!isRecord(raw) || !isRecord(raw._meta)) return false;
   const meta: Record<string, unknown> = raw._meta;
-  return ["image", "images", "supportsImages", "vision"].some(
-    (key) => meta[key] === true,
+  const names = ["image", "images", "supportsImages", "vision"];
+  return Object.entries(meta).some(
+    ([key, value]) =>
+      value === true && names.includes(key.slice(key.lastIndexOf("/") + 1)),
   );
 }
 

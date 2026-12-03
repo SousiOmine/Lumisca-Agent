@@ -111,10 +111,13 @@ export interface AcpAuthCheck {
 }
 
 /** Whether the command line is devin's CLI (its `auth status`/`auth login`
- * convention is what the default status check and sign-in guidance use). */
+ * convention is what the default status check and sign-in guidance use).
+ * Windows installs are addressed by a full path to `devin.exe` — with
+ * either separator — so the basename comparison drops both. */
 export function isDevinAcpCommand(command: string): boolean {
-  const base = command.split("/").filter(Boolean).pop() ?? command;
-  return base === "devin";
+  const base = command.split(/[\\/]/).filter(Boolean).pop() ?? command;
+  const lowered = base.toLowerCase();
+  return lowered === "devin" || lowered === "devin.exe";
 }
 
 /** A harness as the API reports it: the stored config plus the cached
