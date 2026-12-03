@@ -82,3 +82,43 @@ test("session repo: only an agent's conversation borrows its name", () => {
     db.close();
   }
 });
+
+/** The remote ACP session ids a session is bound to persist per provider:
+ * set, update and removal all round-trip through the row. */
+test("session repo: updateAcpSession keeps a per-provider remote id map", () => {
+  const db = LumiscaDb.openInMemory();
+  try {
+    const workspace = createWorkspaceRepo(db).create("W", []);
+    const sessions = createSessionRepo(db);
+    const session = sessions.create({
+      workspaceId: workspace.id,
+      name: "S",
+      modelProvider: "acp:one",
+      modelId: "m",
+    });
+    assertEquals(session.acpSessions, undefined);
+
+    sessions.updateAcpSession(session.id, "acp:one", "remote-1");
+    sessions.updateAcpSession(session.id, "acp:two", "remote-2");
+    assertEquals(sessions.get(session.id)?.acpSessions, {
+      "acp:one": "remote-1",
+      "acp:two": "remote-2",
+    });
+
+    // Rebinding overwrites; undefined removes; the last removal drops the
+    // column back to NULL.
+    sessions.updateAcpSession(session.id, "acp:one", "remote-3");
+    sessions.updateAcpSession(session.id, "acp:two", undefined);
+    assertEquals(sessions.get(session.id)?.acpSessions, {
+      "acp:one": "remote-3",
+    });
+    sessions.updateAcpSession(session.id, "acp:one", undefined);
+    assertEquals(sessions.get(session.id)?.acpSessions, undefined);
+    const row = db.db
+      .prepare("SELECT acp_sessions FROM sessions WHERE id = ?")
+      .get(session.id) as { acp_sessions: string | null };
+    assertEquals(row.acp_sessions, null);
+  } finally {
+    db.close();
+  }
+});

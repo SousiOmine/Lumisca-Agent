@@ -273,6 +273,10 @@ test("migrate stamps existing agents as already set up", () => {
  * position 19). */
 const PRE_SESSION_REBUILD_VERSION = 19;
 
+/** user_version one below the migration that moved messages onto their
+ * session's main agent (append-only list position 22). */
+const PRE_MAIN_AGENTS_VERSION = 22;
+
 /** Insert a message row that satisfies the rebuild's references; the payload
  * is never read by it, but a real row is what must survive the table swap. */
 function insertMessages(db: Database, sessionId: string, ids: string[]): void {
@@ -385,7 +389,7 @@ test("migrate moves every message to its session's main agent", () => {
   try {
     // A database one migration short of this one: messages still belong to
     // the session, as the build before this change wrote them.
-    applyMigrations(db, MIGRATIONS.slice(0, MIGRATIONS.length - 1));
+    applyMigrations(db, MIGRATIONS.slice(0, PRE_MAIN_AGENTS_VERSION));
     db.exec(`
       INSERT INTO workspaces (id, name, created_at, chat)
         VALUES ('w', 'W', 0, 0);

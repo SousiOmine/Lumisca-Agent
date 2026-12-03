@@ -46,4 +46,9 @@ export interface SessionInfo {
   /** The stella persona whose conversation this is (absent for every other
    * session). */
   personaId?: string;
+  /** The ACP conversation ids this session's runs opened on external
+   * harnesses, keyed by provider id (`acp:<harnessId>` → the harness's own
+   * session id). Absent on a session that never ran on a harness; a stale
+   * id is harmless — reopening it falls back to a fresh remote session. */
+  acpSessions?: Record<string, string>;
 }

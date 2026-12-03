@@ -45,6 +45,15 @@ export interface SessionRepo {
   updateModel(id: string, provider: string, modelId: string): void;
   rename(id: string, name: string): void;
   updateSystemPrompt(id: string, systemPrompt: string): void;
+  /** Record the remote conversation a harness opened for this session
+   * (see SessionInfo.acpSessions). `acpSessionId` of undefined removes
+   * the entry — the remote conversation is gone, so reopening must not
+   * ask for it again. */
+  updateAcpSession(
+    id: string,
+    providerId: string,
+    acpSessionId: string | undefined,
+  ): void;
 }
 
 interface SessionRow {
@@ -59,8 +68,25 @@ interface SessionRow {
   model_provider: string;
   model_id: string;
   system_prompt: string | null;
+  acp_sessions: string | null;
   created_at: number;
   updated_at: number;
+}
+
+/** The stored `acp_sessions` JSON as a provider→remote-id map; a corrupt
+ * value reads as no remote sessions (a hand edit must not break a read). */
+function parseAcpSessions(raw: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
 }
 
 function toSession(row: SessionRow): SessionRecord {
@@ -90,6 +116,9 @@ function toSession(row: SessionRow): SessionRecord {
     modelProvider: row.model_provider,
     modelId: row.model_id,
     systemPrompt: row.system_prompt ?? undefined,
+    ...(row.acp_sessions != null && row.acp_sessions !== ""
+      ? { acpSessions: parseAcpSessions(row.acp_sessions) }
+      : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -147,6 +176,9 @@ export function createSessionRepo(db: LumiscaDb): SessionRepo {
   );
   const updateSystemPromptStmt = db.db.prepare(
     "UPDATE sessions SET system_prompt = ? WHERE id = ?",
+  );
+  const updateAcpSessionsStmt = db.db.prepare(
+    "UPDATE sessions SET acp_sessions = ? WHERE id = ?",
   );
 
   return {
@@ -224,6 +256,23 @@ export function createSessionRepo(db: LumiscaDb): SessionRepo {
 
     updateSystemPrompt(id: string, systemPrompt: string): void {
       updateSystemPromptStmt.run(systemPrompt, id);
+    },
+
+    updateAcpSession(id, providerId, acpSessionId): void {
+      const row = db.db
+        .prepare("SELECT acp_sessions FROM sessions WHERE id = ?")
+        .get(id) as { acp_sessions: string | null } | undefined;
+      if (row === undefined) return;
+      const map =
+        row.acp_sessions !== null && row.acp_sessions !== ""
+          ? parseAcpSessions(row.acp_sessions)
+          : {};
+      if (acpSessionId === undefined) delete map[providerId];
+      else map[providerId] = acpSessionId;
+      updateAcpSessionsStmt.run(
+        Object.keys(map).length === 0 ? null : JSON.stringify(map),
+        id,
+      );
     },
   };
 }
