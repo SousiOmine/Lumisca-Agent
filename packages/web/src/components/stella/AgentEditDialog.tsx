@@ -21,6 +21,7 @@ import { Modal } from "../Modal.tsx";
 import { ModelPickerPopover } from "../ModelPickerPopover.tsx";
 import { ThinkingLevelSelect } from "../ThinkingLevelSelect.tsx";
 import { AgentAvatar } from "./AgentAvatar.tsx";
+import { AgentDialogActions } from "./AgentDialogActions.tsx";
 
 export interface AgentEditDialogProps {
   agent: StellaAgentSummary;
@@ -365,24 +366,12 @@ export function AgentEditDialog({
                 {error}
               </p>
             )}
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => close()}
-              >
-                {t("common.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={!canSave}
-                onClick={() => void save()}
-              >
-                {busy ? t("common.saving") : t("common.save")}
-              </button>
-            </div>
+            <AgentDialogActions
+              busy={busy}
+              canSave={canSave}
+              onCancel={() => close()}
+              onSave={save}
+            />
           </>
         );
       }}

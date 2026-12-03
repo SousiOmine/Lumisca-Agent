@@ -417,3 +417,55 @@ test("an agent's read reaches the folder through the whole chain", async () => {
     await removeDirRetry(lent);
   }
 });
+
+// ---- the shell's side of the stdin/stdout contract --------------------------
+
+/**
+ * The lending child's line protocol is written down twice: here, in the
+ * `LenderCommand`/`LocalGrant` types the child parses, and in the desktop
+ * shell's `share.rs`, which serializes the same lines. Nothing else compares
+ * the two, and a drift is invisible until a lending silently never arrives —
+ * the way the browser protocol is pinned (see core/browser/types_test.ts),
+ * these tests read the Rust mirror as text and compare.
+ */
+const SHARE_RS_URL = new URL(
+  "../desktop/src-tauri/src/share.rs",
+  import.meta.url,
+);
+
+function rustSource(): string {
+  return fsSync.readFileSync(SHARE_RS_URL, "utf8");
+}
+
+test("the shell's GrantLine carries LocalGrant's fields", () => {
+  const rust = rustSource();
+  const struct = rust.match(/struct GrantLine<'a> \{([\s\S]*?)\n\}/);
+  assert(struct !== null, "share.rs declares no GrantLine struct");
+  // serde's camelCase rename turns `session_id` into `sessionId`; the line
+  // is the child's contract, so the comparison happens after the rename.
+  const fields = [...struct[1]!.matchAll(/(\w+):/g)].map((match) =>
+    match[1]!.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
+  );
+  for (const expected of ["id", "sessionId", "path", "write", "group"]) {
+    assert(
+      fields.includes(expected),
+      `GrantLine is missing LocalGrant's ${expected} (has: ${fields})`,
+    );
+  }
+});
+
+test("the shell and the child spell the line types the same", () => {
+  const rust = rustSource();
+  // The shell writes hello and grants and reads expired; the child parses
+  // the first two and writes the third. A drift in any of the three is a
+  // lending channel that never connects.
+  for (const frameType of ['"hello"', '"grants"', '"expired"']) {
+    assert(
+      rust.includes(frameType),
+      `share.rs does not mention the ${frameType} line`,
+    );
+  }
+  // The idle deadline travels with the grants line, camelCased in serde's
+  // output as the child parses it.
+  assert(rust.includes('"idleMs"'), "share.rs sends no idleMs");
+});

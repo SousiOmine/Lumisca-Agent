@@ -11,6 +11,7 @@
  * instead (the token guard's 401).
  */
 import {
+  escapeHtml,
   type Locale,
   shellHeadTags,
   THEME_COLORS,
@@ -162,16 +163,6 @@ export function renderDesktopDocument(): string {
   </body>
 </html>
 `;
-}
-
-/** Escape the characters that would otherwise be parsed as markup. The only
- * catalogue messages that need it are the URL examples (they contain the
- * placeholders in angle brackets). */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }
 
 /** The document an unauthenticated request gets instead of the app (401):

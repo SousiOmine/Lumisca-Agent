@@ -1,4 +1,5 @@
 import {
+  escapeHtml,
   MAX_VISUAL_SVG_BYTES,
   parseVisualRef,
   type Translator,
@@ -6,15 +7,6 @@ import {
 import { Marked, Renderer, type RendererObject, type Tokens } from "marked";
 import { withToken } from "./api-client.ts";
 import { markedMath } from "./math.ts";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 const SAFE_PROTOCOLS = /^(https?:|mailto:)/;
 

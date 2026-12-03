@@ -40,16 +40,18 @@ function section(
 ): string {
   return renderToString(
     createElement(UpdateSection, {
-      status: update,
-      source,
-      bridgeError: null,
-      failure,
-      onSetAuto: () => {},
-      onSetAutoRestart: () => {},
-      onCheck: () => {},
-      onDownload: () => {},
-      onInstall: () => {},
-      onRestart: () => {},
+      update: {
+        status: update,
+        source,
+        error: null,
+        failure,
+        setAuto: () => {},
+        setAutoRestart: () => {},
+        check: () => {},
+        download: () => {},
+        install: () => {},
+        restart: () => {},
+      },
     }),
   );
 }

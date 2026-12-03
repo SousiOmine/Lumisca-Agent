@@ -1,10 +1,6 @@
 import { LOCALES } from "@lumisca/core/shared";
-import type {
-  UpdateFailureKind,
-  UpdateSource,
-} from "../../hooks/useUpdateStatus.ts";
+import type { UpdateControls } from "../../hooks/useUpdateStatus.ts";
 import { useT } from "../../i18n.ts";
-import type { UpdateStatus } from "../../shell.ts";
 import type { Locale } from "../../types.ts";
 import { Select } from "../Select.tsx";
 import { SettingRow } from "../SettingRow.tsx";
@@ -12,19 +8,11 @@ import { LANGUAGE_OPTION_KEYS } from "./language-options.ts";
 import { UpdateSection } from "./UpdateSection.tsx";
 
 interface OverviewPanelProps {
-  status: UpdateStatus | null;
-  source: UpdateSource | null;
-  bridgeError: string | null;
-  failure: UpdateFailureKind | null;
+  /** The updater's state and actions, passed to the section as they are. */
+  update: UpdateControls;
   language: Locale;
   languageError: string | null;
   onLanguageChange: (language: Locale) => void;
-  onSetAuto: (enabled: boolean) => void;
-  onSetAutoRestart: (enabled: boolean) => void;
-  onCheck: () => void;
-  onDownload: () => void;
-  onInstall: () => void;
-  onRestart: () => void;
 }
 
 /**
@@ -43,19 +31,10 @@ interface OverviewPanelProps {
  * cannot update.
  */
 export function OverviewPanel({
-  status,
-  source,
-  bridgeError,
-  failure,
+  update,
   language,
   languageError,
   onLanguageChange,
-  onSetAuto,
-  onSetAutoRestart,
-  onCheck,
-  onDownload,
-  onInstall,
-  onRestart,
 }: OverviewPanelProps) {
   const t = useT();
 
@@ -81,21 +60,10 @@ export function OverviewPanel({
         </p>
       )}
 
-      {source === "shell" ? (
+      {update.source === "shell" ? (
         <p className="settings-note">{t("settings.overview.managedByApp")}</p>
       ) : (
-        <UpdateSection
-          status={status}
-          source={source}
-          bridgeError={bridgeError}
-          failure={failure}
-          onSetAuto={onSetAuto}
-          onSetAutoRestart={onSetAutoRestart}
-          onCheck={onCheck}
-          onDownload={onDownload}
-          onInstall={onInstall}
-          onRestart={onRestart}
-        />
+        <UpdateSection update={update} />
       )}
     </div>
   );

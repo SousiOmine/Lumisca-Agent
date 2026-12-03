@@ -125,16 +125,7 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
       <AppPanel
         theme={props.theme}
         onThemeChange={props.onThemeChange}
-        status={props.update.status}
-        source={props.update.source}
-        bridgeError={props.update.error}
-        failure={props.update.failure}
-        onSetAuto={props.update.setAuto}
-        onSetAutoRestart={props.update.setAutoRestart}
-        onCheck={props.update.check}
-        onDownload={props.update.download}
-        onInstall={props.update.install}
-        onRestart={props.update.restart}
+        update={props.update}
       />
     ),
   },
@@ -164,19 +155,10 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
     labelKey: "settings.nav.overview",
     render: ({ props }) => (
       <OverviewPanel
-        status={props.update.status}
-        source={props.update.source}
-        bridgeError={props.update.error}
-        failure={props.update.failure}
+        update={props.update}
         language={props.language}
         languageError={props.languageError}
         onLanguageChange={props.onLanguageChange}
-        onSetAuto={props.update.setAuto}
-        onSetAutoRestart={props.update.setAutoRestart}
-        onCheck={props.update.check}
-        onDownload={props.update.download}
-        onInstall={props.update.install}
-        onRestart={props.update.restart}
       />
     ),
   },

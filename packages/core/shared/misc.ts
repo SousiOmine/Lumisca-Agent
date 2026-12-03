@@ -69,6 +69,23 @@ export function decodeUtf8(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
+/** Escape text for interpolation into HTML markup. All five replacements
+ * are always applied — covering element content AND double- and
+ * single-quoted attribute values at once — so a caller never has to know
+ * which context its interpolation lands in. The one home for the pattern:
+ * the markdown renderer, the server's shell pages and the OAuth callback
+ * page all interpolate untrusted text, and a copy per module is how the
+ * covered character set drifts (one copy forgot the quotes, another the
+ * apostrophe). */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /** `YYYY-MM-DD HH:MM` on the MACHINE's clock (local time, not UTC). Shared
  * by the history search's head lines and the routine list's times so both
  * read the same clock the user does. Mixing UTC dates with local weekday

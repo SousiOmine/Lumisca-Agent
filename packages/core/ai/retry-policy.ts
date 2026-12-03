@@ -160,28 +160,31 @@ export function buildContextOverflowRetryNotification(
   });
 }
 
-// ---- 予算表 ---------------------------------------------------------------
+// ---- budgets --------------------------------------------------------------
 
-/** 429（レート制限）で1回の呼び出しをやり直す回数。 */
+/** Retries of one call after a 429 (rate limit). */
 export const MAX_RATE_LIMIT_RETRIES = 5;
-/** レート制限の初回バックオフ（以降は倍々）。 */
+/** First rate-limit backoff (doubling from there). */
 export const RATE_LIMIT_BASE_DELAY_MS = 2000;
-/** バックオフの上限。 */
+/** Backoff ceiling. */
 export const RATE_LIMIT_MAX_DELAY_MS = 60_000;
 
-/** AI SDK自身が初回リクエストに対して行う試行回数（`StreamOptions.maxRetries`）。 */
+/** Attempts the AI SDK itself makes on the initial request
+ * (`StreamOptions.maxRetries`). */
 export const PROVIDER_DEFAULT_MAX_RETRIES = 5;
 
-/** コンテキスト超過から復帰する回数。1回で足りる（強制圧縮が履歴を縮める）。
- * 2回目の拒否は圧縮で足りなかったということなので、プロバイダーのエラーを表に出す。 */
+/** Recoveries from a context overflow. One is enough (the forced compaction
+ * shrinks the history): a second rejection means compaction was not enough,
+ * so the provider's error is surfaced instead. */
 export const MAX_OVERFLOW_RETRIES = 1;
 
-/** 出力上限で切られた回答を続けさせる回数。 */
+/** Continuations of an answer the output cap cut off. */
 export const MAX_OUTPUT_CAP_RETRIES = 2;
 
-// ---- 判定関数 -------------------------------------------------------------
+// ---- classifiers ----------------------------------------------------------
 
-/** アカウント/購読の上限。一時的な絞りではないので即座に失敗させる。 */
+/** Account/subscription limits. Not a transient throttle, so the call fails
+ * immediately rather than burning through the retry budget. */
 const NON_RETRYABLE_PATTERN = buildPattern([
   "insufficient_quota",
   "out of budget",
@@ -193,7 +196,8 @@ const NON_RETRYABLE_PATTERN = buildPattern([
   "available balance",
 ]);
 
-/** やり直せるレート制限の署名: 429 の文言とゲートウェイの言い回し。 */
+/** Signatures of a retryable rate limit: the 429 wording and the gateways'
+ * phrasings. */
 const RETRYABLE_PATTERN = buildPattern([
   "rate.?limit",
   "rate_limit_exceeded",
@@ -205,8 +209,9 @@ function buildPattern(patterns: string[]): RegExp {
   return new RegExp(patterns.join("|"), "i");
 }
 
-/** 生のエラーメッセージを分類する。Error 版と assistant メッセージ版が
- * 同じ判定を通るので、両者が食い違うことはない。 */
+/** Classify a raw error message. The Error variant and the assistant-message
+ * variant both go through this one judgement, so the two can never
+ * disagree. */
 export function isRetryableRateLimitMessage(message: string): boolean {
   if (NON_RETRYABLE_PATTERN.test(message)) return false;
   return RETRYABLE_PATTERN.test(message);
@@ -217,13 +222,13 @@ export function isRetryableRateLimitError(error: unknown): boolean {
   return isRetryableRateLimitMessage(error.message);
 }
 
-/** エラー停止したターンがやり直せるレート制限か。 */
+/** Whether an error-stopped turn is a retryable rate limit. */
 export function isRetryableRateLimit(message: AssistantMessage): boolean {
   if (message.stopReason !== "error" || !message.errorMessage) return false;
   return isRetryableRateLimitMessage(message.errorMessage);
 }
 
-/** 試行回数 n のバックオフ（-25%までの揺らぎ付き、上限あり）。 */
+/** Backoff for attempt n (with up to -25% jitter, capped). */
 export function rateLimitRetryDelayMs(attempt: number): number {
   return Math.round(
     Math.min(
@@ -234,8 +239,8 @@ export function rateLimitRetryDelayMs(attempt: number): number {
   );
 }
 
-/** バックオフの待機が中断されたときに投げるエラー。呼び出し側はこれを自分の
- * 終了状態（中断・断念）へ読み替える。 */
+/** Thrown when the backoff wait is interrupted; the caller maps it onto its
+ * own end state (aborted, given up). */
 export class RetryAbortError extends Error {
   constructor() {
     super("Aborted during rate-limit retry backoff");
@@ -243,7 +248,7 @@ export class RetryAbortError extends Error {
   }
 }
 
-/** `signal` が発火したら RetryAbortError で拒否する待機。 */
+/** A wait that rejects with RetryAbortError when `signal` fires. */
 export function sleepAbortable(
   ms: number,
   signal?: AbortSignal,
@@ -251,13 +256,13 @@ export function sleepAbortable(
   return sleepAbortableShared(ms, signal, () => new RetryAbortError());
 }
 
-/** すべてのLLM呼び出しにプロバイダーの試行回数を載せる。 */
+/** Put the provider's attempt count on every LLM call. */
 export function withProviderRetryDefaults(base: StreamFn): StreamFn {
   return (model, context, options) =>
     base(model, context, applyProviderRetryDefaults(options));
 }
 
-/** 呼び出し側が指定していないときだけプロバイダーの既定値を埋める。 */
+/** Fill in the provider's default only where the caller did not say. */
 export function applyProviderRetryDefaults(
   options: Parameters<StreamFn>[2],
 ): Parameters<StreamFn>[2] {
@@ -270,46 +275,48 @@ export function applyProviderRetryDefaults(
   return options;
 }
 
-/** 次の試行の作り方。何を次に送り、どれだけ待つか、なぜやり直すのか。
- * `RetryManager` はこれを返すだけで、ループは `driveRetries` が回す。 */
+/** How the next attempt is shaped: what is sent next, how long to wait, and
+ * why the retry happens. `RetryManager` only returns these; the loop itself
+ * is `driveRetries`'s to run. */
 export interface RetryAttempt {
   notification: NotificationMessage;
-  /** この試行の前に待つミリ秒（0 ならすぐ次を試す）。 */
+  /** Milliseconds to wait before this attempt (0 = try at once). */
   delayMs: number;
-  /** 何をやり直すのか: 呼び出し側の後始末（空ターンの除去、履歴の圧縮）が
-   * これで決まる。 */
+  /** What is being retried: the caller's cleanup (removing the vacant turn,
+   * compacting the history) is keyed on this. */
   reason: "vacant" | "interrupted" | "output-cap" | "rate-limit" | "overflow";
 }
 
-/** 1回の試行の結果。失敗も値として返す: ループと待機はドライバが持ち、
- * 何をやり直すかはポリシーが決める。 */
+/** The result of one attempt, failure included as a value: the loop and the
+ * waiting belong to the driver, what to retry belongs to the policy. */
 export type RetryOutcome<T> = { value: T } | { error: unknown };
 
-/** リトライのドライバが呼ぶ3つの関数。何を次に試すかは `plan`、1回試すのは
- * `perform`、待機は `delayMs`。 */
+/** The three functions the retry driver calls: `plan` decides what to try
+ * next, `perform` tries it once, `delayMs` is the wait before it. */
 export interface RetryDriver<A> {
-  /** 次に試すこと。null で終わり（成功・打ち切り・予算切れ）。 */
+  /** What to try next; null ends the loop (success, cut short, budget spent). */
   plan(): A | null;
-  /** 1回試す。false を返すと打ち切る（中断・競合）。 */
+  /** Try once. Returning false cuts the loop short (abort, conflict). */
   perform(attempt: A): Promise<boolean>;
-  /** 試行の前に待つミリ秒。 */
+  /** Milliseconds to wait before the attempt. */
   delayMs(attempt: A): number;
 }
 
 export interface RetryLoopOptions {
-  /** バックオフの待機（テストで差し替える）。既定は sleepAbortable。 */
+  /** The backoff wait (swapped out in tests). Defaults to sleepAbortable. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  /** 中断シグナル。待機の前に発火していたら待たずに降りる。 */
+  /** Abort signal. Already fired before the wait → bail out without waiting. */
   signal?: AbortSignal;
 }
 
-/** すべてのリトライ経路が通る唯一のループ。`plan` → 待機 → `perform` を
- * `plan` が null を返すまで繰り返す。戻り値は最後まで走れたか（false は
- * 中断か競合で降りたことを意味する）。
+/** The single loop every retry path goes through: `plan` → wait → `perform`,
+ * repeated until `plan` returns null. The return value is whether the loop
+ * ran to its end (false = bailed out on an abort or a conflict).
  *
- * 補助呼び出しの全体再試行（streamText）、セッションの再開（RetryManager）、
- * サブエージェントの再実行（SubagentRunner）が同じループを通るので、待機と
- * 中断の扱いが1箇所に収まる。 */
+ * The whole-call retry of an auxiliary call (streamText), a session's
+ * restart (RetryManager) and a sub-agent's re-run (SubagentRunner) all go
+ * through the same loop, so the waiting and the abort handling live in one
+ * place. */
 export async function driveRetries<A>(
   driver: RetryDriver<A>,
   opts: RetryLoopOptions = {},
@@ -324,7 +331,8 @@ export async function driveRetries<A>(
       try {
         await sleepFn(delayMs, opts.signal);
       } catch {
-        // 待機中の中断: やり直さずに降りる（元の失敗が表に出る）。
+        // Interrupted mid-wait: bail out without retrying (the original
+        // failure is what surfaces).
         return false;
       }
     }
@@ -332,18 +340,20 @@ export async function driveRetries<A>(
   }
 }
 
-/** 1回の試行の実行結果を覚えておく枠。`plan` はここを見て次を決める。 */
+/** The slot one attempt's outcome is kept in; `plan` reads it to decide what
+ * comes next. */
 interface AttemptState<T> {
   outcome: RetryOutcome<T> | null;
 }
 
-/** レート制限の再試行ポリシー: ドライバに渡す予算。 */
+/** The rate-limit retry policy's budget, handed to the driver. */
 export interface RateLimitRetryOptions extends RetryLoopOptions {
   maxRetries?: number;
 }
 
-/** 429（レート制限）で失敗した呼び出しを共有のドライバでやり直す。
- * `isRetryable` は経路ごとに違う（Error か assistant メッセージか）ので注入する。 */
+/** Retry a call that failed with a 429 (rate limit) through the shared
+ * driver. `isRetryable` is injected because it differs per path (an Error
+ * or an assistant message). */
 export async function retryOnRateLimitError<T>(
   attempt: () => Promise<T>,
   isRetryable: (error: unknown) => boolean,
@@ -383,8 +393,8 @@ export async function retryOnRateLimitError<T>(
   const outcome = state.outcome as RetryOutcome<T> | null;
   if (abortedBeforeRetry) throw new RetryAbortError();
   if (outcome === null) throw new Error("retryOnRateLimitError ran no attempt");
-  // 待機中の中断は最後の失敗をそのまま返す: 呼び出し側には「やり直せなかった
-  // 理由」だけが要る。
+  // An interruption mid-wait returns the last failure as it is: the caller
+  // only needs the reason the call could not be retried.
   if ("error" in outcome) throw outcome.error;
   return outcome.value;
 }

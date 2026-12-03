@@ -1,30 +1,27 @@
 import { formatBytes, type Translator } from "@lumisca/core/shared";
 import type { ReactNode } from "preact/compat";
-import type {
-  UpdateFailureKind,
-  UpdateSource,
-} from "../../hooks/useUpdateStatus.ts";
+import type { UpdateControls } from "../../hooks/useUpdateStatus.ts";
 import { useT } from "../../i18n.ts";
-import type { UpdateStatus } from "../../shell.ts";
 import { SettingRow, Toggle } from "../SettingRow.tsx";
 
-interface UpdateSectionProps {
-  /** null = no updater reachable (a browser against a development server). */
-  status: UpdateStatus | null;
-  /** Which updater answered ("shell" = the desktop app the user launched,
-   * "server" = the standalone server hosting this page). */
-  source: UpdateSource | null;
-  /** Last bridge/API failure, if any (the status may be stale). */
-  bridgeError: string | null;
-  /** Why the server's updater could not be read, when that is what failed. */
-  failure: UpdateFailureKind | null;
-  onSetAuto: (enabled: boolean) => void;
-  onSetAutoRestart: (enabled: boolean) => void;
-  onCheck: () => void;
-  onDownload: () => void;
-  onInstall: () => void;
-  onRestart: () => void;
-}
+/** The slice of the updater's controls this section reads and invokes. The
+ * bundle travels as ONE object from the hook through the settings pages:
+ * passed down prop by prop, each page between the hook and this section
+ * re-declared every field, and a copy per page is how a new control gets
+ * wired in one page and forgotten in the other. */
+export type UpdateSectionControls = Pick<
+  UpdateControls,
+  | "status"
+  | "source"
+  | "error"
+  | "failure"
+  | "setAuto"
+  | "setAutoRestart"
+  | "check"
+  | "download"
+  | "install"
+  | "restart"
+>;
 
 /**
  * The updater of one program: the desktop app or the server.
@@ -41,18 +38,19 @@ interface UpdateSectionProps {
  * update is applied. Splitting those across a page made an available update
  * read apart from the number it replaces.
  */
-export function UpdateSection({
-  status,
-  source,
-  bridgeError,
-  failure,
-  onSetAuto,
-  onSetAutoRestart,
-  onCheck,
-  onDownload,
-  onInstall,
-  onRestart,
-}: UpdateSectionProps) {
+export function UpdateSection({ update }: { update: UpdateSectionControls }) {
+  const {
+    status,
+    source,
+    error: bridgeError,
+    failure,
+    setAuto: onSetAuto,
+    setAutoRestart: onSetAutoRestart,
+    check: onCheck,
+    download: onDownload,
+    install: onInstall,
+    restart: onRestart,
+  } = update;
   const t = useT();
   const server = source === "server";
 

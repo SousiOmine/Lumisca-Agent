@@ -1,6 +1,7 @@
 import type { ClientEvent } from "../domain/event.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import { CoreError } from "../errors.ts";
+import { createLogger } from "../log.ts";
 import { isThinkingLevel } from "../models/thinking.ts";
 import type { MessageRepo } from "../session/messages.ts";
 import type { SessionRepo } from "../session/repo.ts";
@@ -34,6 +35,8 @@ import { latestPreview } from "../stella/previews.ts";
  * case-insensitively — "Researcher" and "researcher" are one row in the
  * sidebar) and a name nobody chose (the default, then "Agent 2", …).
  */
+const log = createLogger("stella-agents");
+
 export class StellaAgentService {
   constructor(
     private readonly deps: {
@@ -149,7 +152,7 @@ export class StellaAgentService {
       await this.deps.prepareAgentFolder(stored.id);
       return stored;
     } catch (error) {
-      console.warn("starter agent icon could not be stored:", error);
+      log.error("starter agent icon could not be stored", error);
       await this.deps.prepareAgentFolder(starter.id);
       return starter;
     }
@@ -288,7 +291,7 @@ export class StellaAgentService {
       this.deps.startOnboarding(session.id, STELLA_ONBOARDING_PROMPT);
     } catch (error) {
       this.clearOnboarded(agentId);
-      console.warn("stella setup turn did not start:", error);
+      log.error("stella setup turn did not start", error);
       return false;
     }
     return true;

@@ -37,6 +37,7 @@ import type {
   PromptUploadHandle,
   StellaEvent,
 } from "../types.ts";
+import { readOlderPage } from "./readOlderPage.ts";
 import { startRevisionProbe } from "./useRevisionProbe.ts";
 import { createStreamController } from "./useStreamController.ts";
 
@@ -675,24 +676,26 @@ export function useStellaConversation(
     setLoadingOlder(true);
     void (async () => {
       try {
-        const snapshot = await stellaApi.getSnapshot(agentId, { older });
-        setConversation((current) => {
-          // A resync may have replaced the history while the page was in
-          // flight: placing it would splice two conversations together.
-          if (current === null || current.older !== older) return current;
-          return prependOlderEntries(current, snapshot.entries, snapshot.older);
+        await readOlderPage({
+          cursor: older,
+          read: (cursor) => stellaApi.getSnapshot(agentId, { older: cursor }),
+          apply: (snapshot, cursor) =>
+            setConversation((current) =>
+              current === null || current.older !== cursor
+                ? current
+                : prependOlderEntries(
+                    current,
+                    snapshot.entries,
+                    snapshot.older,
+                  ),
+            ),
+          recover: async () => {
+            const snapshot = await stellaApi.getSnapshot(agentId);
+            setConversation((current) =>
+              current === null ? current : stellaStateOf(snapshot, current),
+            );
+          },
         });
-      } catch {
-        // The conversation moved under the cursor (a rewind): re-read the
-        // newest window, which leaves a cursor that exists.
-        try {
-          const snapshot = await stellaApi.getSnapshot(agentId);
-          setConversation((current) =>
-            current === null ? current : stellaStateOf(snapshot, current),
-          );
-        } catch {
-          // The next scroll attempt tries again.
-        }
       } finally {
         olderInFlight.current = false;
         setLoadingOlder(false);

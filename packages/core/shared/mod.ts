@@ -211,6 +211,7 @@ export {
   abortError,
   decodeUtf8,
   errorMessage,
+  escapeHtml,
   formatLocalDate,
   formatLocalDateTime,
   formatLocalDay,

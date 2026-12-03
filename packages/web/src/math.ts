@@ -1,3 +1,4 @@
+import { escapeHtml } from "@lumisca/core/shared";
 import katex from "katex";
 import type {
   MarkedExtension,
@@ -36,15 +37,6 @@ export interface MathToken extends Tokens.Generic {
  * would freeze the frame that draws it; past this length the source is shown
  * as code, which is still readable. */
 const MAX_SOURCE = 4000;
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 /** The environments a model writes that KaTeX does not know, mapped to the
  * ones it does.

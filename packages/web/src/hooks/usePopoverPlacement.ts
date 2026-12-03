@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "preact/hooks";
+import { onRelayout } from "./relayout.ts";
 
 /**
  * Placement of the model picker's popover.
@@ -311,29 +312,7 @@ export function usePopoverPlacement(
       );
     };
     update();
-
-    // Scrolls arrive in bursts; one measurement per frame is plenty.
-    let frame = 0;
-    const schedule = () => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-
-    const viewport = globalThis.visualViewport;
-    globalThis.addEventListener("resize", schedule);
-    document.addEventListener("scroll", schedule, true);
-    viewport?.addEventListener("resize", schedule);
-    viewport?.addEventListener("scroll", schedule);
-    return () => {
-      if (frame !== 0) cancelAnimationFrame(frame);
-      globalThis.removeEventListener("resize", schedule);
-      document.removeEventListener("scroll", schedule, true);
-      viewport?.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("scroll", schedule);
-    };
+    return onRelayout(update);
   }, [anchor, open, prefer]);
 
   return placement;

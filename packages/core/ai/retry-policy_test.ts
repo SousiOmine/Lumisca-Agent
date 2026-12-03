@@ -335,12 +335,13 @@ test("retryOnRateLimitError aborts during backoff with RetryAbortError", async (
   assertEquals((err as Error).message, "429 rate_limit_exceeded");
 });
 
-// ---- プロバイダーの既定値 ---------------------------------------------------
+// ---- provider defaults ------------------------------------------------------
 
-/** 分類器の文言表（どの429をやり直し、どの上限はやり直さないか）は、この
- * ファイルの「レート制限の再試行」節が一度だけ固定している。ここで確かめるのは
- * メッセージ版の契約（エラー停止したターンだけが候補）と、呼び出し側の
- * オプションを壊さずに既定値を埋めることだけ。 */
+/** The classifier's wording table (which 429s to retry, which limits not
+ * to) is pinned once in this file's rate-limit-retry section. What is
+ * verified here is only the message variant's contract (error-stopped
+ * turns alone qualify) and that the defaults are filled in without
+ * breaking the caller's options. */
 
 /** An error-stopped turn carrying a 429 (retryable wording). */
 function rateLimited(message: string) {
@@ -351,8 +352,9 @@ function rateLimited(message: string) {
 }
 
 test("isRetryableRateLimit reaches the shared classifier", () => {
-  // やり直せる文言と除外する上限は1つの判定: 両方向に1往復すれば、メッセージの
-  // 形が剥がされて同じ判定へ渡っていることが示せる。
+  // Retryable wording and excluded limits are one judgement: one round trip
+  // in each direction shows the message shape is stripped and handed to the
+  // same classifier.
   assertEquals(
     isRetryableRateLimit(
       rateLimited("OpenAI API error (429): rate_limit_exceeded"),

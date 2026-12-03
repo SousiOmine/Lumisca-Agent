@@ -19,6 +19,7 @@ import type { AuthInteraction } from "../../ai/catalog.ts";
 import { errorMessage, isAddrInUseError } from "../../errors.ts";
 import { isRecord } from "../../fs.ts";
 import type { SettingsRepo } from "../../settings/repo.ts";
+import { escapeHtml } from "../../shared/misc.ts";
 import { CHATGPT_HOST_ID_KEY } from "../../shared/settings-keys.ts";
 import { type FetchLike, requestSignal, truncateBody } from "./http.ts";
 
@@ -823,12 +824,4 @@ function page(status: number, title: string, body: string): Response {
         "default-src 'none'; style-src 'unsafe-inline'",
     },
   });
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }

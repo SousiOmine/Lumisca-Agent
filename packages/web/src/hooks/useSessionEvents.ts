@@ -11,6 +11,7 @@ import { describeError, useT } from "../i18n.ts";
 import { maybeNotifyAgentEnd, maybeNotifyQuestion } from "../notify.ts";
 import { keysForPeer, tabKey } from "../tabs.ts";
 import type { ClientEvent, SessionView, TodoPhase } from "../types.ts";
+import { readOlderPage } from "./readOlderPage.ts";
 import { startRevisionProbe } from "./useRevisionProbe.ts";
 import { createStreamController } from "./useStreamController.ts";
 
@@ -262,35 +263,33 @@ export function useSessionEvents(
       const view = viewsRef.current.get(key);
       if (view === undefined || view.older === null) return false;
       if (loadingOlder.current.has(key)) return false;
+      const cursor = view.older;
       loadingOlder.current.add(key);
       markLoading(key, true);
       void (async () => {
         try {
-          const page = await sessionApi(key).getMessages({
-            older: view.older ?? undefined,
+          await readOlderPage({
+            cursor,
+            read: (at) => sessionApi(key).getMessages({ older: at }),
+            apply: (page, at) =>
+              setViews((prev) => {
+                const current = prev.get(key);
+                if (current === undefined || current.older !== at) {
+                  return prev;
+                }
+                const history = prependOlderWindow(
+                  current,
+                  page.messages,
+                  page.older,
+                );
+                if (history === current) return prev;
+                const next = new Map(prev);
+                next.set(key, { ...current, ...history });
+                return next;
+              }),
+            // The reader's position is kept by the scroll hook.
+            recover: () => syncState([key]),
           });
-          setViews((prev) => {
-            const current = prev.get(key);
-            if (current === undefined || current.older !== view.older) {
-              // The tab was replaced (or synced to a newer cursor) while the
-              // page was in flight: placing it would splice two histories.
-              return prev;
-            }
-            const history = prependOlderWindow(
-              current,
-              page.messages,
-              page.older,
-            );
-            if (history === current) return prev;
-            const next = new Map(prev);
-            next.set(key, { ...current, ...history });
-            return next;
-          });
-        } catch {
-          // A conflict (the cursor's message is gone) or a dropped connection:
-          // re-read the newest window, which leaves the tab with a cursor that
-          // exists. The reader's position is kept by the scroll hook.
-          await syncState([key]);
         } finally {
           loadingOlder.current.delete(key);
           markLoading(key, false);

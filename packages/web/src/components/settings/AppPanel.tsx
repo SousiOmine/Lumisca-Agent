@@ -1,9 +1,6 @@
-import type {
-  UpdateFailureKind,
-  UpdateSource,
-} from "../../hooks/useUpdateStatus.ts";
+import type { UpdateControls } from "../../hooks/useUpdateStatus.ts";
 import { useT } from "../../i18n.ts";
-import { inDesktopShell, type UpdateStatus } from "../../shell.ts";
+import { inDesktopShell } from "../../shell.ts";
 import type { ThemeSetting } from "../../types.ts";
 import { AppearancePanel } from "./AppearancePanel.tsx";
 import { SharingPanel } from "./SharingPanel.tsx";
@@ -13,16 +10,8 @@ interface AppPanelProps {
   /** The theme this client draws with (see AppearancePanel). */
   theme: ThemeSetting;
   onThemeChange: (theme: ThemeSetting) => void;
-  status: UpdateStatus | null;
-  source: UpdateSource | null;
-  bridgeError: string | null;
-  failure: UpdateFailureKind | null;
-  onSetAuto: (enabled: boolean) => void;
-  onSetAutoRestart: (enabled: boolean) => void;
-  onCheck: () => void;
-  onDownload: () => void;
-  onInstall: () => void;
-  onRestart: () => void;
+  /** The updater's state and actions, passed to the section as they are. */
+  update: UpdateControls;
 }
 
 /**
@@ -43,46 +32,22 @@ interface AppPanelProps {
  * plain browser has no app to update at all: it gets the theme and nothing
  * else, rather than an updater panel explaining a program that is not there.
  */
-export function AppPanel({
-  theme,
-  onThemeChange,
-  status,
-  source,
-  bridgeError,
-  failure,
-  onSetAuto,
-  onSetAutoRestart,
-  onCheck,
-  onDownload,
-  onInstall,
-  onRestart,
-}: AppPanelProps) {
+export function AppPanel({ theme, onThemeChange, update }: AppPanelProps) {
   const t = useT();
-  const update = !inDesktopShell() ? null : source === "shell" ||
-    source === null ? (
-    <UpdateSection
-      status={status}
-      source={source}
-      bridgeError={bridgeError}
-      failure={failure}
-      onSetAuto={onSetAuto}
-      onSetAutoRestart={onSetAutoRestart}
-      onCheck={onCheck}
-      onDownload={onDownload}
-      onInstall={onInstall}
-      onRestart={onRestart}
-    />
+  const section = !inDesktopShell() ? null : update.source === "shell" ||
+    update.source === null ? (
+    <UpdateSection update={update} />
   ) : (
     <>
       <p className="settings-note">{t("settings.app.noShell")}</p>
-      {bridgeError !== null && <p className="error-text">{bridgeError}</p>}
+      {update.error !== null && <p className="error-text">{update.error}</p>}
     </>
   );
   return (
     <>
       <AppearancePanel theme={theme} onThemeChange={onThemeChange} />
       <SharingPanel />
-      {update !== null && <div className="settings-pane">{update}</div>}
+      {section !== null && <div className="settings-pane">{section}</div>}
     </>
   );
 }

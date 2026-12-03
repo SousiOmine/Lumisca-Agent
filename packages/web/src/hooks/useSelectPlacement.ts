@@ -1,5 +1,6 @@
 import type { RefObject } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { onRelayout } from "./relayout.ts";
 
 /**
  * Which side a `Select` list opens on, measured per opening.
@@ -245,29 +246,7 @@ export function useSelectPlacement(
       );
     };
     update();
-
-    // Layout changes arrive in bursts (a resize, a keyboard, a scroll of an
-    // ancestor); one measurement per frame is plenty.
-    let frame = 0;
-    const schedule = () => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-    const viewport = globalThis.visualViewport;
-    globalThis.addEventListener("resize", schedule);
-    document.addEventListener("scroll", schedule, true);
-    viewport?.addEventListener("resize", schedule);
-    viewport?.addEventListener("scroll", schedule);
-    return () => {
-      if (frame !== 0) cancelAnimationFrame(frame);
-      globalThis.removeEventListener("resize", schedule);
-      document.removeEventListener("scroll", schedule, true);
-      viewport?.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("scroll", schedule);
-    };
+    return onRelayout(update);
   }, [open, preferred, optionCount, trigger, list]);
 
   return placement;

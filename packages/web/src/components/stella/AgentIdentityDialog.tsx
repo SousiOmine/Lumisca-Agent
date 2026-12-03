@@ -4,6 +4,7 @@ import { api } from "../../api.ts";
 import { useT } from "../../i18n.ts";
 import type { StellaAgentSummary } from "../../types.ts";
 import { Modal } from "../Modal.tsx";
+import { AgentDialogActions } from "./AgentDialogActions.tsx";
 
 export interface AgentIdentityDialogProps {
   agent: StellaAgentSummary;
@@ -120,24 +121,12 @@ export function AgentIdentityDialog({
                 )}
               </p>
             )}
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
-                onClick={() => close()}
-              >
-                {t("common.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={!canSave}
-                onClick={() => void save()}
-              >
-                {busy ? t("common.saving") : t("common.save")}
-              </button>
-            </div>
+            <AgentDialogActions
+              busy={busy}
+              canSave={canSave}
+              onCancel={() => close()}
+              onSave={save}
+            />
           </>
         );
       }}

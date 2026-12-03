@@ -101,6 +101,9 @@ Lumisca code と Lumisca の違いを「どこでファイルとコマンドを�
 
 - **スキル（`skills/`）**：専用の作成ツールは設けず、通常のファイル操作ツールと組み込みスキル `skill-authoring`（`packages/core/skills/builtin/skill-authoring.ts`）で `SKILL.md` を読み書きします。
   Lumisca 用スキルフォルダーは `Sandbox` の `extraRoots` に絶対パス専用で追加し、ワークスペース内の同名ディレクトリとの衝突を避けます。
+- **プラグイン（`plugins/`）**：`.agents/plugins/<name>/`（ワークスペースのリポジトリチェーンと `~/.agents/plugins`）を Agent Plugins 1.0.0 の `plugin.json` マニフェストつきで発見し、同梱の `skills/` と `mcp.json` をスキル一覧とセッション MCP 設定へ合成します。
+  スキルと MCP の配布単位を個別設定ではなく 1 つのパッケージにまとめる仕組みで、スキーマはローカル検証のみとし（読み込み時に外部へスキーマを取りに行かない）、`PLUGIN_ROOT` / `PLUGIN_DATA` の環境変数はクライアント側が予約してプラグインの上書きを防ぎます。
+  同名の解決はワークスペース側をグローバルより優先し、MCP サーバー名は明示設定をプラグインより優先します。
 - **Web 検索（`websearch/`、`tools/web.ts`）**：Exa、Tavily、Brave、Perplexity、TinyFish に対応し、保存前の疎通確認を通ったプロバイダーのみ登録できます。
   直接フェッチ（`websearch/direct-fetch.ts`）では SSRF 防止のためリダイレクト先を含めて `localhost` とプライベート IP を拒否します。
 - **アセットと画像保存（`session/asset-dir.ts`、`packages/core/media/stored-image.ts`）**：DB のメッセージ履歴に入る画像は容量肥大化を防ぐため長辺 1568px、1 MiB 以下に縮小して保存し、ユーザーへ渡す添付ファイル（`tools/attach.ts`：1 件 4 MiB、1 回 10 件、合計 16 MiB 上限、累計上限なし）や `visual` 画像は専用ディレクトリへ原寸のまま複製します。
@@ -214,3 +217,6 @@ Lumisca code と Lumisca の違いを「どこでファイルとコマンドを�
 - **`browser-rpc` クレートの `src-tauri` への統合**：独立クレートにしておくことで、TypeScript 側とのプロトコル定数突き合わせテスト（`packages/core/browser/types_test.ts`）が境界検査として機能します。
 - **フォルダー共有（`/lend`）の別方式**：Rust 側でのファイルやシェルの再実装（`HostFileBackend` 等との二重実装になる）、サーバー DB への貸出状態保存（アプリ終了後も存在しないパスを指し続ける）、WebView 経由での中継（リロードで切断され大容量転送に向かない）、ローカルサーバー常時起動によるフェデレーション（共有のためだけに DB 付きサーバーを二重起動することになる）はいずれも採らず、`lumisca-server share` サブコマンド方式を採用しています。
 - **`AGENTS.md` と `ARCHITECTURE.md` の統合**：作業中に参照する手順や制約と、設計の背景理由では読者と読むタイミングが異なり、統合すると毎回のエージェントコンテキストを圧迫するため分離を維持します。
+- **ツールスキーマの zod 化**：zod は `@ai-sdk/*` の peer dependency として依存ツリーに必ず存在しますが、ツール定義を zod スキーマで書くことは採用しません。
+  `ports/tool.ts` の DSL（約 220 行）は plain JSON Schema を直接生成し型推論も効くため、プロバイダーへ渡す最終形にSDK非依存のまま到達でき、zod 経由で得られるものが残りません。
+  なお `package.json` で zod を直接宣言しているのは、AI SDK の型定義が zod の型を参照するため型検査に実体が必要なためであって、アプリのコードが zod を使わないのは意図的です。

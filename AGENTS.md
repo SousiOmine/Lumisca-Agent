@@ -257,6 +257,8 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
 
 ## 7. ツール、メディア、認証の実装規約
 
+- **マイグレーションは追加のみ**：`packages/core/db/schema.ts` の `MIGRATIONS` は位置インデックスで適用されるため、一度リリース（または配布）したマイグレーションは削除も差し替えもしません。
+  取り消したい場合は後続の補償マイグレーション（no-op でも可）を追加します。適用済みの `user_version` を持つ DB は、番号を再利用すると新しい方を永久にスキップし、それ以降だけが適用されてスキーマが壊れます。
 - **保存画像の縮小**：DB に残す画像は必ず `packages/core/media/stored-image.ts` の `prepareStoredImage`（長辺 1568px、1 MiB 上限、プロンプト添付は `packages/server/routes/session-requests.ts` の `preparePromptImages`）を通し、ツール応答の注記には縮小後の寸法と座標倍率を記載します。
   `chat_attach`、`send_chat`、`visual` で配信する元ファイルは加工しません。
 - **スキル探索と作成**：スキル一覧は呼び出しごとに再探索し、同一 run 内で作成した `SKILL.md` を即座に読める状態を保ちます。
