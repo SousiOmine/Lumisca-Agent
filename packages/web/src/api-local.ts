@@ -16,6 +16,9 @@ import {
 } from "./api-client.ts";
 import { conversationCalls, sessionFamily } from "./api-conversation.ts";
 import type {
+  AcpHarnessInput,
+  AcpHarnessPatch,
+  AcpHarnessView,
   AgentMcpView,
   BackgroundCommandInfo,
   CatalogStatus,
@@ -457,6 +460,34 @@ export const api = {
     request<{ ok: boolean }>(`/api/providers/user/${id}`, {
       method: "DELETE",
     }),
+
+  // --- ACP harnesses ---------------------------------------------------------
+  // Env var values never leave the server: views carry env key names only.
+  listAcpHarnesses: () =>
+    request<{ harnesses: AcpHarnessView[] }>(`/api${paths.acpHarnesses}`),
+  /** Create, then probe: the response's status/models ARE the probe result
+   * the form shows inline. */
+  createAcpHarness: (input: AcpHarnessInput) =>
+    request<{ harness: AcpHarnessView }>(`/api${paths.acpHarnesses}`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateAcpHarness: (id: string, patch: AcpHarnessPatch) =>
+    request<{ harness: AcpHarnessView }>(
+      `/api${apiPathOf(paths.acpHarness, { id: enc(id) })}`,
+      { method: "PUT", body: JSON.stringify(patch) },
+    ),
+  deleteAcpHarness: (id: string) =>
+    request<{ ok: boolean }>(
+      `/api${apiPathOf(paths.acpHarness, { id: enc(id) })}`,
+      { method: "DELETE" },
+    ),
+  /** Re-run the handshake and return the refreshed harness view. */
+  probeAcpHarness: (id: string) =>
+    request<{ harness: AcpHarnessView }>(
+      `/api${apiPathOf(paths.acpHarnessProbe, { id: enc(id) })}`,
+      { method: "POST" },
+    ),
   setModelThinkingLevel: (
     providerId: string,
     modelId: string,

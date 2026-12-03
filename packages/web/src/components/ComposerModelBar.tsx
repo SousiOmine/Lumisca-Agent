@@ -2,6 +2,7 @@ import { IconChevronRight } from "@tabler/icons-preact";
 import { createPortal, type RefObject } from "preact";
 import type { PopoverPlacement } from "../hooks/usePopoverPlacement.ts";
 import { useT } from "../i18n.ts";
+import { useProviderModels } from "../providers.ts";
 import type { ModelInfo, ThinkingLevel } from "../types.ts";
 import { ModelPicker } from "./ModelPicker.tsx";
 import { ThinkingLevelSelect } from "./ThinkingLevelSelect.tsx";
@@ -74,6 +75,13 @@ export function ComposerModelBar({
   placement,
 }: ComposerModelBarProps) {
   const t = useT();
+  // Provider ids are internals (`anthropic`, `acp:devin`); the trigger names
+  // the provider the way the settings screen does. An id the catalog does
+  // not know (peer loading, retired provider) degrades to the id itself.
+  const { providers } = useProviderModels(peerId ?? "");
+  const providerLabel = model
+    ? (providers.find((p) => p.id === model.provider)?.name ?? model.provider)
+    : null;
   if (mode === "none") return null;
   // Only models that can actually think (more than just "off") get the
   // control, and only where the caller can persist a change.
@@ -90,7 +98,7 @@ export function ComposerModelBar({
       >
         <span className="mono">
           {model
-            ? `${model.provider}/${model.modelId}`
+            ? `${providerLabel}/${model.modelId}`
             : t("chat.composer.modelSelect")}
         </span>
         <span className={`chevron${open ? " open" : ""}`}>

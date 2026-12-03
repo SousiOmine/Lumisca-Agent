@@ -1,6 +1,7 @@
 import { IconX } from "@tabler/icons-preact";
 import type { ReactNode } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
+import { reloadAcpHarnesses } from "../acp.ts";
 import { useCodeModeEnabled } from "../codeMode.ts";
 import { useConnectionSwitch } from "../hooks/useConnectionSwitch.ts";
 import { COMPACT_QUERY, useMediaQuery } from "../hooks/useMediaQuery.ts";
@@ -11,6 +12,9 @@ import { reloadCatalog, useUserProviders } from "../providers.ts";
 import { inDesktopShell } from "../shell.ts";
 import type { Locale, ThemeSetting } from "../types.ts";
 import { Modal } from "./Modal.tsx";
+import { AcpHarnessDetail } from "./settings/AcpHarnessDetail.tsx";
+import { AcpHarnessForm } from "./settings/AcpHarnessForm.tsx";
+import { AcpHarnessList } from "./settings/AcpHarnessList.tsx";
 import { AddProviderFlow } from "./settings/AddProviderFlow.tsx";
 import { AddUserProviderForm } from "./settings/AddUserProviderForm.tsx";
 import { AppPanel } from "./settings/AppPanel.tsx";
@@ -94,7 +98,9 @@ type ProvidersView =
   | { kind: "add" }
   | { kind: "detail"; providerId: string; from: "list" | "add" }
   | { kind: "addUser" }
-  | { kind: "editUser"; providerId: string };
+  | { kind: "editUser"; providerId: string }
+  | { kind: "addAcp" }
+  | { kind: "acpDetail"; harnessId: string };
 
 /**
  * The navigation table, in reading order: this device's pages, then the
@@ -209,6 +215,12 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
                   }
                 }}
               />
+              <AcpHarnessList
+                onAdd={() => setProvidersView({ kind: "addAcp" })}
+                onOpen={(harnessId) =>
+                  setProvidersView({ kind: "acpDetail", harnessId })
+                }
+              />
               <WebSearchPanel />
             </>
           );
@@ -223,6 +235,7 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
                 })
               }
               onAddUser={() => setProvidersView({ kind: "addUser" })}
+              onAddAcp={() => setProvidersView({ kind: "addAcp" })}
               onBack={() => setProvidersView({ kind: "list" })}
             />
           );
@@ -276,6 +289,31 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
             />
           );
         }
+        case "addAcp":
+          return (
+            <AcpHarnessForm
+              onBack={() => setProvidersView({ kind: "list" })}
+              onDone={() => {
+                reloadAcpHarnesses();
+                // A successful probe registered an `acp:` provider: the
+                // catalog store must reload before the pickers can list it.
+                reloadCatalog();
+                setProvidersView({ kind: "list" });
+              }}
+            />
+          );
+        case "acpDetail":
+          return (
+            <AcpHarnessDetail
+              key={providersView.harnessId}
+              harnessId={providersView.harnessId}
+              onBack={() => setProvidersView({ kind: "list" })}
+              onChanged={() => {
+                reloadAcpHarnesses();
+                reloadCatalog();
+              }}
+            />
+          );
       }
     },
   },

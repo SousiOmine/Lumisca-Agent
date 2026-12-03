@@ -173,7 +173,19 @@ export interface PendingFile {
  * card). Defined in `@lumisca/core/shared/stella-preview.ts`, because the
  * server projects the preview with the same functions the client uses to
  * update the row it has open. */
+/** ACP harness wire shapes (the /acp routes and the client share them; see
+ * core/shared/acp.ts). */
 export type {
+  AcpAuthMethodSummary,
+  AcpConfigOptionSummary,
+  AcpConfigOptionValue,
+  AcpHarnessInput,
+  AcpHarnessPatch,
+  AcpHarnessStatus,
+  AcpHarnessView,
+  AcpModelSummary,
+  AcpModesSummary,
+  AcpPlacement,
   InitialData,
   RoutineView,
   StellaAgentSummary,

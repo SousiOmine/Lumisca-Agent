@@ -1,4 +1,8 @@
-import { formatModelMeta, type Translator } from "@lumisca/core/shared";
+import {
+  formatModelMeta,
+  isAcpProviderId,
+  type Translator,
+} from "@lumisca/core/shared";
 import { IconCheck, IconSettings } from "@tabler/icons-preact";
 import { useMemo, useState } from "preact/hooks";
 import { useT } from "../i18n.ts";
@@ -70,6 +74,13 @@ export function ModelPicker({
     error,
   } = useProviderModels(peerId);
   const [search, setSearch] = useState("");
+  // The harness tab: "lumisca" (every API provider) or one ACP harness. An
+  // ACP selection reopens on its own harness.
+  const [harness, setHarness] = useState<string>(
+    value !== null && isAcpProviderId(value.provider)
+      ? value.provider
+      : "lumisca",
+  );
   // Read once per opening: a pick records itself and closes the panel, so
   // nothing else can change the list while it is open.
   const [recent] = useState(() => recentModels(peerId));
@@ -92,10 +103,25 @@ export function ModelPicker({
     return configured;
   }, [fetchedProviders, value?.provider]);
 
+  const acpHarnesses = useMemo(
+    () => providers.filter((p) => isAcpProviderId(p.id)),
+    [providers],
+  );
+  const activeHarness = acpHarnesses.some((p) => p.id === harness)
+    ? harness
+    : "lumisca";
+  const harnessProviders = useMemo(
+    () =>
+      activeHarness === "lumisca"
+        ? providers.filter((p) => !isAcpProviderId(p.id))
+        : providers.filter((p) => p.id === activeHarness),
+    [providers, activeHarness],
+  );
+
   const list = useMemo(
     () =>
       buildModelList({
-        providers,
+        providers: harnessProviders,
         modelsByProvider,
         current: value,
         recent,
@@ -104,7 +130,7 @@ export function ModelPicker({
         imageOnly,
       }),
     [
-      providers,
+      harnessProviders,
       modelsByProvider,
       value,
       recent,
@@ -149,6 +175,31 @@ export function ModelPicker({
 
   return (
     <div className="model-picker">
+      {acpHarnesses.length > 0 && (
+        <div className="mp-harnesses" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeHarness === "lumisca"}
+            className={`mp-harness${activeHarness === "lumisca" ? " selected" : ""}`}
+            onClick={() => setHarness("lumisca")}
+          >
+            Lumisca
+          </button>
+          {acpHarnesses.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={activeHarness === p.id}
+              className={`mp-harness${activeHarness === p.id ? " selected" : ""}`}
+              onClick={() => setHarness(p.id)}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
       <input
         className="mp-model-search"
         placeholder={t("chrome.modelPicker.search")}
