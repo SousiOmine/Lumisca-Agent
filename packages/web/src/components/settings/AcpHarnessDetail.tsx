@@ -150,6 +150,8 @@ export function AcpHarnessDetail({
                   : t("settings.acp.authSignInGeneric")}
               </p>
             ) : (
+              (harness.auth === undefined ||
+                harness.auth.state === "unknown") &&
               harness.authMethods.length > 0 && (
                 <p className="settings-note">
                   {harness.authMethods.map((a) => a.name).join(" · ")}
