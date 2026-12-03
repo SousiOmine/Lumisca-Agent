@@ -52,6 +52,12 @@ const AGENT = "agent-a";
  * on. */
 const RENDER = "/dev/dri/renderD128";
 
+/** The platform every machine here is stated against. The verdicts these
+ * tests assert are the local runtime's — on darwin and win32 a missing
+ * podman is a missing machine and a managed VM's memory is asked about, and
+ * neither branch is what this file pins down. */
+const PLATFORM = "linux";
+
 /** One agent's machine. Every test here drives one machine; the host it comes
  * from is what owns podman and the image. */
 function machineOf(options: {
@@ -63,9 +69,11 @@ function machineOf(options: {
   gpu?: () => string | null;
 }) {
   const { gpu, ...rest } = options;
-  return createVmHost({ ...rest, gpuDevice: gpu ?? (() => null) }).machine(
-    AGENT,
-  );
+  return createVmHost({
+    ...rest,
+    gpuDevice: gpu ?? (() => null),
+    platform: PLATFORM,
+  }).machine(AGENT);
 }
 
 /** A host, for the tests that need the shared side (retiring the old
@@ -77,7 +85,11 @@ function hostOf(options: {
   gpu?: () => string | null;
 }) {
   const { gpu, ...rest } = options;
-  return createVmHost({ ...rest, gpuDevice: gpu ?? (() => null) });
+  return createVmHost({
+    ...rest,
+    gpuDevice: gpu ?? (() => null),
+    platform: PLATFORM,
+  });
 }
 
 interface Script {
@@ -119,9 +131,11 @@ function makeRunner(script: Script): {
   const run: VmCommandRunner = (command) => {
     const argv = [...command];
     // argv[0] may be an absolute path (podman resolution answers the binary
-    // it found); the answers and call assertions all write `podman ...`,
-    // so the basename is what is matched and recorded.
-    argv[0] = argv[0]?.replace(/^.*[\\/]/, "") ?? "";
+    // it found — on a host that has one installed, the real filesystem is
+    // what decides the form); the answers and call assertions all write
+    // `podman ...`, so the basename is what is matched and recorded, with
+    // Windows' `podman.exe` folded onto the same name.
+    argv[0] = argv[0]?.replace(/^.*[\\/]/, "").replace(/\.exe$/i, "") ?? "";
     calls.push(argv);
     const joined = argv.join(" ");
     for (const answer of script.answers) {
