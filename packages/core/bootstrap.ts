@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AcpHostPool, type AcpSpawnFn } from "./acp/host.ts";
 import { AcpService, type AcpServiceDeps } from "./acp/service.ts";
 import { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore, Model } from "./ai/catalog.ts";
@@ -312,6 +313,8 @@ export interface CoreGraph {
   attachments: SessionAttachmentStore;
   agentIcons: AgentIconStore;
   dbPath: string | undefined;
+  /** The resident ACP agent processes, one per scope (see acp/host.ts). */
+  acpHosts: AcpHostPool;
   pool: SessionPool;
   mcp: McpService;
   modelService: ModelService;
@@ -387,6 +390,10 @@ export interface CoreOverrides {
   webSearchFetch?: FetchLike;
   /** Test seam for the ACP probe (see AcpServiceDeps.probe). */
   acpProbe?: AcpServiceDeps["probe"];
+  /** Test seams for the run-time ACP processes: a pool of fakes, or the
+   * spawn that builds them (see AcpHostPool). */
+  acpHosts?: AcpHostPool;
+  acpSpawn?: AcpSpawnFn;
   stellaRun?: {
     run: VmCommandRunner;
     runBytes: VmCommandBytesRunner;
@@ -545,6 +552,7 @@ export function createCoreGraph(
       join(tmpdir(), `lumisca-agent-icons-${crypto.randomUUID()}`),
     );
   graph.dbPath = overrides.dbPath;
+  graph.acpHosts = overrides.acpHosts ?? new AcpHostPool(overrides.acpSpawn);
   graph.pool =
     overrides.pool ??
     new SessionPool({
@@ -594,6 +602,14 @@ export function createCoreGraph(
       // started there.
       loadAgentMcp: (agentId) => graph.mcp.loadAgentConfig(agentId),
       machineRunner: (agentId) => mcpMachineRunner(graph.stella, agentId),
+      // The ACP run path (see acp/turn.ts): the harness record the
+      // session's `acp:` model points at (resolved lazily — the service
+      // lives in graph.services, built below), the scope's resident
+      // processes, and where bound remote session ids persist.
+      acpHarness: (id) => graph.services.acp.record(id),
+      acpHosts: graph.acpHosts,
+      saveAcpSession: (sessionId, providerId, acpSessionId) =>
+        graph.sessions.updateAcpSession(sessionId, providerId, acpSessionId),
       // The agent's own MCP administration (mcp_add / mcp_remove /
       // mcp_list) goes through the same service the settings routes use, so
       // a change made from a conversation is applied exactly like one made

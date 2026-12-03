@@ -1,3 +1,5 @@
+import type { AcpHostPool } from "../acp/host.ts";
+import type { AcpHarnessRecord } from "../acp/store.ts";
 import type { Model } from "../ai/catalog.ts";
 import type { StreamFn } from "../ai/transport.ts";
 import type { BrowserBackend } from "../browser/types.ts";
@@ -194,6 +196,20 @@ export interface AgentRuntime {
   stellaAgentPersona?: (
     session: SessionInfo,
   ) => { role: string; identity: string; id: string } | undefined;
+  /** The stored record of an ACP harness (command/env/placement/catalog),
+   * for a session whose model points at `acp:<id>` (see acp/turn.ts).
+   * Absent → the session is built without an ACP transport and its run
+   * fails at the provider's own guard instead of starting a process. */
+  acpHarness?(harnessId: string): AcpHarnessRecord | undefined;
+  /** The resident ACP agent processes, one per scope (see acp/host.ts). */
+  acpHosts?: AcpHostPool;
+  /** Persist the remote session id an ACP run bound for a session (see
+   * SessionRepo.updateAcpSession). */
+  saveAcpSession?(
+    sessionId: string,
+    providerId: string,
+    acpSessionId: string,
+  ): void;
   /** Global skills directory override (default ~/.agents/skills).
    * LumiscaCore.forTesting passes an empty list, so a test's skill catalog
    * is built from its own fixture only. */

@@ -1,3 +1,4 @@
+import type { AcpTurnRunner } from "../acp/turn.ts";
 import { Agent } from "../ai/agent.ts";
 import type { RequestShape } from "../ai/agent-types.ts";
 import type { Model } from "../ai/catalog.ts";
@@ -60,6 +61,15 @@ export interface SessionAgentOptions {
   /** Reasoning level for every run of this session ("off" = no thinking). */
   thinkingLevel?: ThinkingLevel;
   streamFn: StreamFn;
+  /** The stream the agent's turns run on when it differs from `streamFn`
+   * (which stays the LLM transport the analyzer, title and compaction
+   * calls use): a session whose model is an ACP harness runs each turn as
+   * a `session/prompt` (see acp/turn.ts); every other model keeps the
+   * provider stream. */
+  runStreamFn?: StreamFn;
+  /** The ACP turn runner serving this session (see acp/turn.ts): disposed
+   * with the agent so its remote-session routing is unregistered. */
+  acpTurns?: AcpTurnRunner;
   messageRepo: MessageRepo;
   onEvent: (event: ClientEvent) => void;
   /** The configured image-analysis model: interprets images as text when
@@ -259,6 +269,9 @@ export class SessionAgent {
   private readonly shouldPruneCondensed: () => boolean;
   /** What a prune freed in the store (see SessionAgentOptions.onFreedBytes). */
   private readonly onFreedBytes: ((bytes: number) => void) | undefined;
+  /** The ACP turn runner serving this session, when its model is a harness
+   * (see SessionAgentOptions.acpTurns). */
+  private readonly acpTurns: AcpTurnRunner | undefined;
 
   constructor(options: SessionAgentOptions) {
     this.sessionId = options.sessionId;
@@ -320,10 +333,16 @@ export class SessionAgent {
         messages: options.messages ?? [],
         thinkingLevel: options.thinkingLevel ?? "off",
       },
-      streamFn: options.streamFn,
+      streamFn: options.runStreamFn ?? options.streamFn,
       sessionId: options.sessionId,
       convertToLlm: (messages) => this.llmView.convert(messages),
-      beforeStep: (signal) => this.compaction.beforeStep(signal),
+      // An ACP-run session has no Lumisca context window to compact — the
+      // harness owns its context (and the compaction call would run on the
+      // acp provider, which has no LLM transport).
+      beforeStep: (signal) =>
+        options.acpTurns === undefined
+          ? this.compaction.beforeStep(signal)
+          : Promise.resolve(),
       ...(options.onRequestShape !== undefined
         ? { onRequest: options.onRequestShape }
         : {}),
@@ -378,6 +397,7 @@ export class SessionAgent {
     );
     this.shouldPruneCondensed = options.shouldPruneCondensed ?? (() => false);
     this.onFreedBytes = options.onFreedBytes;
+    this.acpTurns = options.acpTurns;
     this.contexts = new ContextPublisher(options.contextProviders ?? [], {
       append: (message) => this.agent.appendMessage(message),
       announce: (message) => this.events.announce(message),
@@ -601,6 +621,7 @@ export class SessionAgent {
     this.agent.abort();
     this.backgroundUnsubscribe?.();
     this.taskHub?.setParentDelivery(null);
+    this.acpTurns?.dispose();
   }
 
   /** Live MCP server status of this session (null when no MCP config or

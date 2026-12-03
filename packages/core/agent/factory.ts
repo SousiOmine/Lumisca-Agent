@@ -1,14 +1,20 @@
+import { tmpdir } from "node:os";
+import { AcpTurnRunner } from "../acp/turn.ts";
 import { WORK_COMPACTION_STYLE } from "../ai/compaction-style.ts";
 import type { AgentMessage } from "../domain/message.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import type { Workspace } from "../domain/workspace.ts";
 import { createLogger } from "../log.ts";
+import { isAcpProviderId } from "../shared/acp.ts";
 import { errorMessage } from "../shared/misc.ts";
+import { translate } from "../shared/mod.ts";
+import type { AskHub } from "../tools/ask.ts";
 import type { SessionPoolDeps } from "./deps.ts";
+import { languageInstruction } from "./language-context.ts";
 import type { SessionAgent } from "./session-agent.ts";
 import { SessionAgent as SessionAgentImpl } from "./session-agent.ts";
 import { buildSessionHubs } from "./session-hubs.ts";
-import { resolveSessionWhere } from "./session-location.ts";
+import { resolveSessionWhere, type SessionWhere } from "./session-location.ts";
 import {
   ensureMcpAttachment,
   mergedMcpForSession,
@@ -131,6 +137,10 @@ export class AgentFactory {
       registries,
       model,
     );
+    // A session whose model is an ACP harness runs each turn as a
+    // `session/prompt` on the scope's resident process; the runner keeps
+    // the remote session binding across turns.
+    const acpTurns = this.acpTurnsOf(session, workspace, where, hubs.ask);
     const agent = new SessionAgentImpl({
       sessionId: session.id,
       agentId: session.mainAgentId,
@@ -144,6 +154,12 @@ export class AgentFactory {
         session.modelId,
       ),
       streamFn: this.deps.streamFn,
+      ...(acpTurns !== undefined
+        ? {
+            runStreamFn: (m, c, o) => acpTurns.stream(m, c, o),
+            acpTurns,
+          }
+        : {}),
       messageRepo: this.deps.messageRepo,
       // Record what the model was sent, as far as prompt-cache reuse is
       // concerned: the first request of the session and every request whose
@@ -208,7 +224,12 @@ export class AgentFactory {
             // the point where the history behind it was replaced anyway.
             refreshSystemPrompt: () =>
               ensureSystemPrompt(this.deps, session, workspace, code.sdk),
-            idleCompaction: STELLA_IDLE_COMPACTION,
+            // An ACP harness owns its context: condensing the transcript
+            // for it is meaningless (and would run on a provider that has
+            // no LLM transport).
+            ...(acpTurns === undefined
+              ? { idleCompaction: STELLA_IDLE_COMPACTION }
+              : {}),
             // A stella conversation is the only one whose transcript outlives
             // every window it crosses, so it is the only one that may drop
             // what a checkpoint covered (see session/prune.ts). Read at every
@@ -235,6 +256,74 @@ export class AgentFactory {
     agent.attachMcp(mcp);
     runtime.agent = agent;
     return agent;
+  }
+
+  /** The turn runner of a session whose model is an ACP harness, or
+   * undefined for every other session — and for a pool built without the
+   * ACP wiring, whose `acp:` provider keeps its own guard stream. */
+  private acpTurnsOf(
+    session: SessionInfo,
+    workspace: Workspace,
+    where: SessionWhere,
+    ask: AskHub,
+  ): AcpTurnRunner | undefined {
+    const deps = this.deps;
+    if (
+      !isAcpProviderId(session.modelProvider) ||
+      deps.acpHarness === undefined ||
+      deps.acpHosts === undefined
+    ) {
+      return undefined;
+    }
+    return new AcpTurnRunner(session.id, {
+      harness: (id) => deps.acpHarness?.(id),
+      hosts: deps.acpHosts,
+      // A stella session's machine is where "agent"-placed harnesses run;
+      // every other session has none (its harnesses spawn on the host).
+      machine: () =>
+        where.stella === undefined || session.personaId === undefined
+          ? undefined
+          : {
+              id: session.personaId,
+              runner: deps.machineRunner?.(session.personaId),
+            },
+      ask,
+      cwd: (scope) =>
+        scope === "agent"
+          ? (where.stella?.cwd ?? workspace.folders[0] ?? tmpdir())
+          : (workspace.folders[0] ?? tmpdir()),
+      preamble: () => this.acpPreamble(session, where),
+      storedSessions: () => session.acpSessions ?? {},
+      saveSession: (providerId, acpSessionId) =>
+        deps.saveAcpSession?.(session.id, providerId, acpSessionId),
+      harnessMissing: () =>
+        translate(deps.getLanguage(), "common.acpHarnessMissing"),
+      machineMissing: () =>
+        translate(deps.getLanguage(), "common.acpMachineMissing"),
+    });
+  }
+
+  /** The persona + language preamble a fresh remote session's first prompt
+   * leads with — the harness has no system prompt of its own, so a
+   * brand-new ACP session is told who it answers as and which language to
+   * write in. A session that was `session/load`ed already knows and gets
+   * neither. */
+  private acpPreamble(session: SessionInfo, where: SessionWhere): string {
+    const parts: string[] = [];
+    if (where.stella !== undefined) {
+      const persona = this.deps.stellaAgentPersona?.(session);
+      if (persona !== undefined) {
+        parts.push(
+          `You are ${session.name}, a personal agent inside this app.` +
+            (persona.role !== "" ? ` Your role: ${persona.role}.` : "") +
+            (persona.identity !== ""
+              ? `\n\nAbout yourself: ${persona.identity}`
+              : ""),
+        );
+      }
+    }
+    parts.push(languageInstruction(this.deps.getLanguage()));
+    return parts.join("\n\n");
   }
 
   /** Rebuild an open session's agent in place, keeping the hubs and the
