@@ -296,12 +296,6 @@ export const CONNECTIONS_KEY = "connections";
 /** Settings-table key holding the array of user provider configs (JSON). */
 export const USER_PROVIDERS_KEY = "user_providers";
 
-/** Settings-table key holding the ACP harness records (JSON, see
- * shared/acp.ts). Environment variable values in a record are secrets, so
- * the key is encrypted and hidden from the generic settings surface; the
- * /acp routes own every read and write. */
-export const ACP_HARNESSES_KEY = "acp_harnesses";
-
 /** Prefix of the per-model enablement key (`model_enabled:<provider>:<model>`);
  * the value is "1" for enabled, absent for the default. */
 export const MODEL_ENABLED_PREFIX = "model_enabled:";

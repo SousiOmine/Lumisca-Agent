@@ -1,5 +1,4 @@
 import * as fsp from "node:fs/promises";
-import type { AcpHostPool } from "../acp/host.ts";
 import type { SessionPool } from "../agent/pool.ts";
 import type { CoreState } from "../bootstrap.ts";
 import type { LumiscaDb } from "../db/mod.ts";
@@ -19,7 +18,6 @@ export interface CoreLifecycleDeps {
   routines: { close(): void };
   mcp: Pick<McpService, "close">;
   shareHub: Pick<ShareHub, "close">;
-  acpHosts: Pick<AcpHostPool, "stopAll">;
   pool: Pick<SessionPool, "closeAll">;
   events: Pick<EventHub, "sessionIds">;
   handovers: Pick<HandoverRegistry, "sessionIds">;
@@ -40,9 +38,6 @@ export async function closeCore(deps: CoreLifecycleDeps): Promise<void> {
   deps.mcp.close();
   deps.shareHub.close();
   await deps.pool.closeAll();
-  // After the sessions: an open run may still be prompting its harness,
-  // and a stopped process cannot answer it.
-  await deps.acpHosts.stopAll();
   const forgotten = new Set([
     ...deps.events.sessionIds(),
     ...deps.handovers.sessionIds(),

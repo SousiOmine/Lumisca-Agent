@@ -61,7 +61,6 @@ const conversation = "/stella/conversations/{agentId}";
 const agent = "/stella/agents/{id}";
 const routine = "/routines/{id}";
 const upload = "/stella/conversations/{agentId}/uploads/{uploadId}";
-const acpHarness = "/acp/harnesses/{id}";
 
 /** Every API path, as the template both sides build from. */
 export const paths = {
@@ -139,11 +138,6 @@ export const paths = {
   conversationUploads: `${conversation}/uploads`,
   upload,
   uploadComplete: `${upload}/complete`,
-
-  // --- ACP harnesses -------------------------------------------------------
-  acpHarnesses: "/acp/harnesses",
-  acpHarness,
-  acpHarnessProbe: `${acpHarness}/probe`,
 } as const;
 
 /** Percent-encode one id for a path segment. The client encodes; the server

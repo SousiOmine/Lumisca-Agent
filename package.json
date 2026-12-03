@@ -51,7 +51,6 @@
     "dev:server": "bun run packages/server/mod.ts",
     "fmt": "biome check --write .",
     "fmt:check": "biome check .",
-    "probe:acp": "bun run scripts/probe-acp.ts",
     "probe:computer": "bun run scripts/probe-computer.ts",
     "probe:share": "bun run scripts/probe-share.ts",
     "probe:stella": "bun run scripts/probe-stella.ts",

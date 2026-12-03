@@ -1,34 +1,26 @@
-import { isAcpProviderId } from "@lumisca/core/shared";
-import { IconPlugConnected, IconTerminal2 } from "@tabler/icons-preact";
+import { IconPlugConnected } from "@tabler/icons-preact";
 import { useMemo, useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import { filterByQuery, useProviderModels } from "../../providers.ts";
 import { SettingsSubHeader } from "./SettingsSubHeader.tsx";
 
 /** Settings → add provider: searchable list of every known provider, plus
- * entries to add an arbitrary OpenAI-compatible provider or an ACP agent
- * by hand. */
+ * an entry to add an arbitrary OpenAI-compatible provider by hand. */
 export function AddProviderFlow({
   onSelect,
   onAddUser,
-  onAddAcp,
   onBack,
 }: {
   onSelect: (providerId: string) => void;
   onAddUser: () => void;
-  /** Omitted where the screen has no ACP form to open (first-run setup). */
-  onAddAcp?: () => void;
   onBack: () => void;
 }) {
   const t = useT();
   const { providers } = useProviderModels("");
   const [search, setSearch] = useState("");
 
-  // ACP harnesses are added through their own form, not by picking a
-  // catalog provider.
   const visible = useMemo(
-    () =>
-      filterByQuery(providers, search).filter((p) => !isAcpProviderId(p.id)),
+    () => filterByQuery(providers, search),
     [providers, search],
   );
 
@@ -69,17 +61,6 @@ export function AddProviderFlow({
         <IconPlugConnected size={14} />
         {t("settings.provider.addCustomOpenAI")}
       </button>
-      {onAddAcp !== undefined && (
-        <button
-          type="button"
-          className="btn"
-          style={{ marginLeft: 8 }}
-          onClick={onAddAcp}
-        >
-          <IconTerminal2 size={14} />
-          {t("settings.acp.add")}
-        </button>
-      )}
     </>
   );
 }

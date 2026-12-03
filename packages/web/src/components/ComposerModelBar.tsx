@@ -75,7 +75,7 @@ export function ComposerModelBar({
   placement,
 }: ComposerModelBarProps) {
   const t = useT();
-  // Provider ids are internals (`anthropic`, `acp:devin`); the trigger names
+  // Provider ids are internals (`anthropic`); the trigger names
   // the provider the way the settings screen does. An id the catalog does
   // not know (peer loading, retired provider) degrades to the id itself.
   const { providers } = useProviderModels(peerId ?? "");

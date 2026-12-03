@@ -257,36 +257,6 @@
   overflow-y: auto;
 }
 
-/* The harness tabs: Lumisca (the API providers) vs one ACP agent each.
- * Drawn only when at least one ACP harness exists — a picker with one
- * harness would spend a row of controls on a choice that changes nothing. */
-.mp-harnesses {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  margin: 8px 8px 0;
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-}
-
-.mp-harness {
-  flex: none;
-  padding: 4px 8px;
-  font-size: var(--type-12);
-  color: var(--text-faint);
-  border-bottom: 2px solid transparent;
-  white-space: nowrap;
-}
-
-.mp-harness:hover {
-  color: var(--text);
-}
-
-.mp-harness.selected {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-}
-
 .mp-model-search {
   flex: none;
   margin: 8px 8px 2px;

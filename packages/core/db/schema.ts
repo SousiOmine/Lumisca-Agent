@@ -3,7 +3,6 @@ import { migrations1to6 } from "./migrations/1to6.ts";
 import { migrations7to12 } from "./migrations/7to12.ts";
 import { migrations13to18 } from "./migrations/13to18.ts";
 import { migrations19to23 } from "./migrations/19to23.ts";
-import { migrations24 } from "./migrations/24.ts";
 
 /** Ordered schema migrations. Index i brings the DB from user_version i to
  * i+1; appending a new migration is the only thing needed to evolve the
@@ -14,7 +13,6 @@ export const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [
   ...migrations7to12,
   ...migrations13to18,
   ...migrations19to23,
-  ...migrations24,
 ];
 
 /** The `user_version` a fully migrated database carries: one per migration

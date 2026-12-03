@@ -36,7 +36,6 @@ import { MCP_OAUTH_KEY_PREFIX } from "../mcp/oauth.ts";
 import type { EnvReader } from "../models/custom.ts";
 import { safeJsonParse } from "../shared/misc.ts";
 import {
-  ACP_HARNESSES_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,
   COMPUTER_USE_SESSION_TOKEN_KEY,
@@ -97,8 +96,7 @@ export function isSecretSettingsKey(key: string): boolean {
     key === USER_PROVIDERS_KEY ||
     key === COMPUTER_USE_SESSION_TOKEN_KEY ||
     key === PUSH_VAPID_KEY ||
-    key === PUSH_SUBSCRIPTIONS_KEY ||
-    key === ACP_HARNESSES_KEY
+    key === PUSH_SUBSCRIPTIONS_KEY
   );
 }
 

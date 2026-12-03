@@ -1,4 +1,3 @@
-import type { AcpHostPool } from "./acp/host.ts";
 import type { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore } from "./ai/catalog.ts";
 import type { CoreGraph, CoreServices, CoreState } from "./bootstrap.ts";
@@ -97,7 +96,6 @@ export class LumiscaCore {
   /** The scripting tool call's store, shared by every session's programs. */
   private readonly codeStore: CodeStoreRepo;
   private readonly pool: SessionPool;
-  private readonly acpHosts: AcpHostPool;
   /** The model operations the facade's collaborators call. */
   private readonly modelService: ModelService;
   private readonly mcp: McpService;
@@ -166,7 +164,6 @@ export class LumiscaCore {
     this.agentIcons = graph.agentIcons;
     this.dbPath = graph.dbPath;
     this.pool = graph.pool;
-    this.acpHosts = graph.acpHosts;
     this.mcp = graph.mcp;
     this.modelService = graph.modelService;
     this.workspaces = graph.workspaces;
@@ -224,7 +221,6 @@ export class LumiscaCore {
       routines: this.routines,
       mcp: this.mcp,
       shareHub: this.shareHub,
-      acpHosts: this.acpHosts,
       pool: this.pool,
       events: this.events,
       handovers: this.handovers,

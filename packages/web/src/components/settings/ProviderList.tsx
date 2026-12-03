@@ -1,4 +1,4 @@
-import { errorMessage, isAcpProviderId } from "@lumisca/core/shared";
+import { errorMessage } from "@lumisca/core/shared";
 import { IconPlus } from "@tabler/icons-preact";
 import { useState } from "preact/hooks";
 import { api } from "../../api.ts";
@@ -97,10 +97,8 @@ export function ProviderList({
   const t = useT();
   const { providers, reload } = useProviderModels("");
 
-  // ACP harnesses are catalog providers (`acp:` ids) but have their own
-  // section and detail screens below.
   const configured = providers.filter(
-    (p) => (p.configured !== false || p.userDefined) && !isAcpProviderId(p.id),
+    (p) => p.configured !== false || p.userDefined,
   );
   /** OAuth providers nobody has signed in to yet. They have no models, so
    * the configured-only rule would hide the only way to start the login. */

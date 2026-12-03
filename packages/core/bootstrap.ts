@@ -1,7 +1,5 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AcpHostPool, type AcpSpawnFn } from "./acp/host.ts";
-import { AcpService, type AcpServiceDeps } from "./acp/service.ts";
 import { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore, Model } from "./ai/catalog.ts";
 import { withProviderRetryDefaults } from "./ai/retry-policy.ts";
@@ -57,7 +55,6 @@ import type { SettingsRepo } from "./settings/repo.ts";
 import { ShareHub } from "./share/hub.ts";
 import { ShareRequestRegistry } from "./share/request.ts";
 import type { CompactionPolicyInput, Locale, Routine } from "./shared/mod.ts";
-import { translate } from "./shared/mod.ts";
 import {
   createStellaAgentRepo,
   type StellaAgentRepo,
@@ -91,8 +88,6 @@ export interface CoreServices {
   readonly push: PushSubscriptions;
   /** The dialogs a blocked run waits on: hand-over, env and folder loan. */
   readonly interruptions: SessionInterruptions;
-  /** The ACP harnesses the /api/acp routes manage. */
-  readonly acp: AcpService;
 }
 
 /**
@@ -130,11 +125,6 @@ export interface CoreServicesDeps {
   /** For per-agent settings a service must remove with its owner (a
    * deleted agent's MCP config). */
   settings: SettingsRepo;
-  /** Test seam for the ACP probe (a fake handshake instead of a real
-   * child process). */
-  acpProbe?: AcpServiceDeps["probe"];
-  /** Test seam for the sign-in status check. */
-  acpAuthCheck?: AcpServiceDeps["authCheck"];
 
   decorateSession(session: SessionInfo): SessionInfo;
   emit(event: ClientEvent): void;
@@ -204,17 +194,6 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     envRequests: deps.envRequests,
     shareRequests: deps.shareRequests,
   });
-  // Registers the harnesses' `acp:` providers as it is built, so the model
-  // catalog answers for them from the start; every later mutation re-syncs.
-  const acp = new AcpService({
-    settings: deps.settings,
-    models: deps.models,
-    runError: () => translate(deps.language(), "common.acpHarnessNotRunnable"),
-    ...(deps.acpProbe !== undefined ? { probe: deps.acpProbe } : {}),
-    ...(deps.acpAuthCheck !== undefined
-      ? { authCheck: deps.acpAuthCheck }
-      : {}),
-  });
   const deleteSession = (id: string) => sessions.deleteSession(id);
   // Assigned below, before any call can reach it: creating an agent must
   // prepare its folder in the machine, and the machine needs the agent book.
@@ -281,7 +260,6 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     savedPrompts: deps.savedPrompts,
     push: deps.push,
     interruptions,
-    acp,
   };
 }
 
@@ -318,8 +296,6 @@ export interface CoreGraph {
   attachments: SessionAttachmentStore;
   agentIcons: AgentIconStore;
   dbPath: string | undefined;
-  /** The resident ACP agent processes, one per scope (see acp/host.ts). */
-  acpHosts: AcpHostPool;
   pool: SessionPool;
   mcp: McpService;
   modelService: ModelService;
@@ -393,14 +369,6 @@ export interface CoreOverrides {
   appSkillDirs?: string[];
   env?: EnvReader;
   webSearchFetch?: FetchLike;
-  /** Test seam for the ACP probe (see AcpServiceDeps.probe). */
-  acpProbe?: AcpServiceDeps["probe"];
-  /** Test seam for the sign-in status check (see AcpServiceDeps.authCheck). */
-  acpAuthCheck?: AcpServiceDeps["authCheck"];
-  /** Test seams for the run-time ACP processes: a pool of fakes, or the
-   * spawn that builds them (see AcpHostPool). */
-  acpHosts?: AcpHostPool;
-  acpSpawn?: AcpSpawnFn;
   stellaRun?: {
     run: VmCommandRunner;
     runBytes: VmCommandBytesRunner;
@@ -559,7 +527,6 @@ export function createCoreGraph(
       join(tmpdir(), `lumisca-agent-icons-${crypto.randomUUID()}`),
     );
   graph.dbPath = overrides.dbPath;
-  graph.acpHosts = overrides.acpHosts ?? new AcpHostPool(overrides.acpSpawn);
   graph.pool =
     overrides.pool ??
     new SessionPool({
@@ -609,14 +576,6 @@ export function createCoreGraph(
       // started there.
       loadAgentMcp: (agentId) => graph.mcp.loadAgentConfig(agentId),
       machineRunner: (agentId) => mcpMachineRunner(graph.stella, agentId),
-      // The ACP run path (see acp/turn.ts): the harness record the
-      // session's `acp:` model points at (resolved lazily — the service
-      // lives in graph.services, built below), the scope's resident
-      // processes, and where bound remote session ids persist.
-      acpHarness: (id) => graph.services.acp.record(id),
-      acpHosts: graph.acpHosts,
-      saveAcpSession: (sessionId, providerId, acpSessionId) =>
-        graph.sessions.updateAcpSession(sessionId, providerId, acpSessionId),
       // The agent's own MCP administration (mcp_add / mcp_remove /
       // mcp_list) goes through the same service the settings routes use, so
       // a change made from a conversation is applied exactly like one made
@@ -727,8 +686,6 @@ export function createCoreGraph(
     computerAvailable: () => graph.computer.hostForSession() !== undefined,
     globalSkillDirs: graph.globalSkillDirs,
     appSkillDirs: graph.appSkillDirs,
-    acpProbe: overrides.acpProbe,
-    acpAuthCheck: overrides.acpAuthCheck,
   });
   // A model change made while a run was in flight is applied once that run
   // has ended: the clients have been told the run is over, and the next run

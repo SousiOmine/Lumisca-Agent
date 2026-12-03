@@ -6,7 +6,6 @@
  * `@lumisca/core/shared`.
  *
  * Split for single responsibility without breaking importers:
- * - `./acp.ts` — ACP harness wire types and the `acp:` provider ids,
  * - `./settings-keys.ts` — settings keys, saved prompts, model prefs,
  * - `./tool-names.ts` — TOOL_* agent-visible contract constants,
  * - `./interaction.ts` — ask / todo / task shapes,
@@ -48,27 +47,6 @@
  * in the block of the module that declares it.
  */
 
-export type {
-  AcpAuthCheck,
-  AcpAuthMethodSummary,
-  AcpAuthState,
-  AcpConfigOptionSummary,
-  AcpConfigOptionValue,
-  AcpHarnessInput,
-  AcpHarnessPatch,
-  AcpHarnessStatus,
-  AcpHarnessView,
-  AcpModelSummary,
-  AcpModesSummary,
-  AcpPlacement,
-} from "./acp.ts";
-export {
-  ACP_PROVIDER_PREFIX,
-  acpHarnessIdOf,
-  acpProviderId,
-  isAcpProviderId,
-  isDevinAcpCommand,
-} from "./acp.ts";
 export {
   AGENT_ICON_FORMATS,
   AGENT_ICON_MIME_BY_EXTENSION,
@@ -307,7 +285,6 @@ export type {
   ThemeSetting,
 } from "./settings-keys.ts";
 export {
-  ACP_HARNESSES_KEY,
   AGENT_IDENTITY_EDIT_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,

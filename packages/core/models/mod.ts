@@ -135,13 +135,6 @@ export class ModelManager {
     return this.catalog.refreshCatalog(options);
   }
 
-  /** Replace the registered ACP harness providers with `providers` (see
-   * CatalogStore.syncAcpProviders). AcpService calls this on every harness
-   * mutation. */
-  syncAcpProviders(providers: readonly Provider[]): void {
-    this.catalog.syncAcpProviders(providers);
-  }
-
   /** Whether the provider id comes from Lumisca's own custom-provider
    * config (models.json / LUMISCA_* env vars, a user-defined provider)
    * rather than the SDK's built-in catalog. */
