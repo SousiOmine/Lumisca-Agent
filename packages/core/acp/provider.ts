@@ -46,16 +46,34 @@ function levelOfText(text: string): ModelThinkingLevel | undefined {
   return LEVEL_VALUES.find((level) => level === lower);
 }
 
-/** The thinking option of a catalog, or undefined when none maps its
- * values onto Lumisca's levels entirely (a partially mappable option is
- * refused rather than silently dropping a real choice). */
-function thinkingMapOf(
+/** The config option that carries thinking effort, when its values all map
+ * onto Lumisca's levels (a partially mappable option is refused rather
+ * than silently dropping a real choice). */
+export function thinkingOptionOf(
   options: readonly AcpConfigOptionSummary[],
-): ThinkingLevelMap | undefined {
+): AcpConfigOptionSummary | undefined {
   const option =
     options.find((o) => o.category === "thought_level") ??
     options.find((o) => THINKING_OPTION_IDS.includes(o.id));
   if (option === undefined || option.values.length === 0) return undefined;
+  for (const value of option.values) {
+    if (
+      levelOfText(value.value) === undefined &&
+      levelOfText(value.name) === undefined
+    ) {
+      return undefined;
+    }
+  }
+  return option;
+}
+
+/** The thinking option of a catalog as a level→option-value map, or
+ * undefined when none maps cleanly (see thinkingOptionOf). */
+function thinkingMapOf(
+  options: readonly AcpConfigOptionSummary[],
+): ThinkingLevelMap | undefined {
+  const option = thinkingOptionOf(options);
+  if (option === undefined) return undefined;
   const map: ThinkingLevelMap = {};
   for (const value of option.values) {
     const level = levelOfText(value.value) ?? levelOfText(value.name);

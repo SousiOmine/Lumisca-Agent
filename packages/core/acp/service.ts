@@ -57,6 +57,13 @@ export class AcpService {
     return record === undefined ? undefined : harnessViewOf(record);
   }
 
+  /** The stored record itself — command, env (secrets) and catalog. For
+   * the run path, which spawns the harness; never reaches the API (the
+   * views above are what clients see). */
+  record(id: string): AcpHarnessRecord | undefined {
+    return this.store.get(id);
+  }
+
   /** Persist a new harness and register its (empty) provider. The caller
    * decides when to probe — the route probes right after creating. */
   create(input: AcpHarnessInput): AcpHarnessView {

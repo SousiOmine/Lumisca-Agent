@@ -211,12 +211,25 @@ export const common = {
     ja: "UIの生成に失敗しました: {problem}",
     en: "Could not generate the UI: {problem}",
   },
-  /** Why a run on an `acp:` model ended: the harness is configured and its
-   * models are selectable, but ACP execution is not built yet (Stage B).
-   * The provider's stub stream answers every request with this. */
+  /** Why a run on an `acp:` model ended without the ACP transport (a pool
+   * built without ACP wiring, e.g. a test): the provider's stub stream
+   * answers every request with this. */
   "common.acpHarnessNotRunnable": {
     ja: "このエージェントはまだ実行できません",
     en: "This agent cannot run yet",
+  },
+  /** Why a run on an `acp:` model failed before it started: the session's
+   * model points at a harness the settings no longer list (it was deleted
+   * after the model was picked). */
+  "common.acpHarnessMissing": {
+    ja: "このACPエージェントは登録されていません。設定のプロバイダーで追加し直してください。",
+    en: "This ACP agent is not registered. Add it again in Settings → providers.",
+  },
+  /** Why an `acp:` run on an agent-placed harness failed: the session's
+   * machine cannot run processes (stopped or detached). */
+  "common.acpMachineMissing": {
+    ja: "このエージェントの実行環境が利用できません",
+    en: "The environment this agent runs in is not available",
   },
 
   // --- desktop notifications (web/src/notify.ts) ----------------------------

@@ -36,6 +36,11 @@ export interface AcpCatalogRecord {
   configOptions: AcpConfigOptionSummary[];
   authMethods: AcpAuthMethodSummary[];
   modes?: AcpModesSummary;
+  /** The configOption id whose values are the model list — needed by
+   * `session/set_config_option` at run time ("model" by convention, but an
+   * agent may name it differently). Absent on catalogs captured before
+   * this field existed; the runner falls back to "model". */
+  modelOptionId?: string;
 }
 
 /** One harness as persisted. `catalog` is absent until a probe succeeds;

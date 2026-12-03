@@ -7,9 +7,10 @@
  * interleaved with a pending request, and lines that are not JSON at all
  * (an agent printing a banner to stdout must not kill the handshake).
  * Agent→client requests (`fs/read_text_file`, `session/request_permission`,
- * …) are answered with MethodNotFound: a probe offers no client
- * capabilities, and a runtime stream that ever needs them will implement
- * them there.
+ * …) go to the `onRequest` handler when one is given and are answered with
+ * MethodNotFound otherwise (a probe offers no client capabilities).
+ * Notifications (`session/update`, …) go to `onNotification` and are
+ * dropped without one.
  */
 
 import { errorMessage } from "../errors.ts";
@@ -33,6 +34,17 @@ interface PendingCall {
   reject(error: Error): void;
 }
 
+/** Agent→client requests and notifications the peer delivers. */
+export interface AcpPeerHandlers {
+  /** A server→client request (`session/request_permission` and friends).
+   * The return value becomes the response's `result`; `undefined` answers
+   * MethodNotFound (a method the client does not implement), and a throw
+   * becomes an internal-error response. */
+  onRequest?: (method: string, params: unknown) => Promise<unknown>;
+  /** A notification (`session/update` and friends); dropped when unset. */
+  onNotification?: (method: string, params: unknown) => void;
+}
+
 export class AcpPeer {
   private nextId = 1;
   private readonly pending = new Map<number, PendingCall>();
@@ -41,7 +53,10 @@ export class AcpPeer {
   /** Resolves once stdout ends (or the read fails): the agent is gone. */
   readonly closed: Promise<void>;
 
-  constructor(private readonly child: AcpChild) {
+  constructor(
+    private readonly child: AcpChild,
+    private readonly handlers: AcpPeerHandlers = {},
+  ) {
     this.closed = this.readLoop();
   }
 
@@ -62,6 +77,16 @@ export class AcpPeer {
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
+  }
+
+  /** Send a notification (no id, no response — `session/cancel`). */
+  notify(method: string, params: unknown): void {
+    try {
+      this.send({ jsonrpc: "2.0", method, params });
+    } catch {
+      // A dead child's stdin throws on write; the pending calls are
+      // already being failed by the read loop's close.
+    }
   }
 
   /** Fail every outstanding call (shutdown, or the caller's cleanup). */
@@ -116,11 +141,7 @@ export class AcpPeer {
     }
     if (!isRecord(message) || message.jsonrpc !== "2.0") return;
     if ("method" in message && "id" in message) {
-      this.send({
-        jsonrpc: "2.0",
-        id: message.id,
-        error: { code: -32601, message: "client capability not implemented" },
-      });
+      void this.answerRequest(message.id as number, message);
       return;
     }
     if ("id" in message) {
@@ -140,8 +161,54 @@ export class AcpPeer {
       }
       return;
     }
-    // A notification (session/update and friends): the probe does not
-    // subscribe to them, so they are dropped here.
+    // A notification (session/update and friends).
+    if ("method" in message && typeof message.method === "string") {
+      try {
+        this.handlers.onNotification?.(message.method, message.params);
+      } catch {
+        // A handler failure must not kill the read loop: the pending
+        // calls behind it still need their responses.
+      }
+    }
+  }
+
+  /** Answer one agent→client request: the handler's result or thrown
+   * error becomes the response; without a handler the answer is
+   * MethodNotFound (the client advertises no capabilities). */
+  private async answerRequest(
+    id: number,
+    message: Record<string, unknown>,
+  ): Promise<void> {
+    const handler = this.handlers.onRequest;
+    if (handler === undefined || typeof message.method !== "string") {
+      this.send({
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32601, message: "client capability not implemented" },
+      });
+      return;
+    }
+    try {
+      const result = await handler(message.method, message.params);
+      if (result === undefined) {
+        this.send({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32601,
+            message: "client capability not implemented",
+          },
+        });
+        return;
+      }
+      this.send({ jsonrpc: "2.0", id, result });
+    } catch (error) {
+      this.send({
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32603, message: errorMessage(error) },
+      });
+    }
   }
 
   private failAll(error: Error): void {

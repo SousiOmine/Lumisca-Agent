@@ -332,5 +332,6 @@ export function catalogFromHandshake(
     configOptions: options.filter((o) => o !== modelOption),
     authMethods: authMethodsOf(initializeResult),
     ...(modes !== undefined ? { modes } : {}),
+    ...(modelOption !== undefined ? { modelOptionId: modelOption.id } : {}),
   };
 }
