@@ -225,12 +225,16 @@ export function ModelPicker({
                 onClick={() => choose(row)}
               >
                 <span className="mp-model-id">
-                  {group.kind === "recent"
-                    ? `${row.provider}/${row.model.id}`
-                    : row.model.id}
+                  {isAcpProviderId(row.provider)
+                    ? (row.model.name ?? row.model.id)
+                    : group.kind === "recent"
+                      ? `${row.provider}/${row.model.id}`
+                      : row.model.id}
                 </span>
                 <span className="mp-model-meta">
-                  {formatModelMeta(row.model.contextWindow)}
+                  {isAcpProviderId(row.provider)
+                    ? row.model.id
+                    : formatModelMeta(row.model.contextWindow)}
                 </span>
                 {isCurrent(row) && <IconCheck size={14} className="mp-check" />}
               </button>
