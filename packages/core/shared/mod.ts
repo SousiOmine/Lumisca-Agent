@@ -49,7 +49,9 @@
  */
 
 export type {
+  AcpAuthCheck,
   AcpAuthMethodSummary,
+  AcpAuthState,
   AcpConfigOptionSummary,
   AcpConfigOptionValue,
   AcpHarnessInput,
@@ -65,6 +67,7 @@ export {
   acpHarnessIdOf,
   acpProviderId,
   isAcpProviderId,
+  isDevinAcpCommand,
 } from "./acp.ts";
 export {
   AGENT_ICON_FORMATS,

@@ -30,6 +30,8 @@ const acpStore = createResourceStore<AcpHarnessesValue, string>({
         h.placement === o.placement &&
         h.models.length === o.models.length &&
         h.configOptions.length === o.configOptions.length &&
+        h.auth?.state === o.auth?.state &&
+        h.auth?.detail === o.auth?.detail &&
         Object.keys(h.configDefaults).length ===
           Object.keys(o.configDefaults).length
       );

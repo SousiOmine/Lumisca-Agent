@@ -82,6 +82,9 @@ export function acpRoutes(core: AcpApi): Hono {
         : {}),
       ...(env !== undefined ? { env } : {}),
       ...(placement !== undefined ? { placement } : {}),
+      ...(body.authStatus !== undefined
+        ? { authStatus: requireStringArray(body.authStatus, "authStatus") }
+        : {}),
     });
     const harness = await core.probe(created.id);
     return c.json({ harness });
@@ -108,6 +111,9 @@ export function acpRoutes(core: AcpApi): Hono {
       ...(env !== undefined ? { env } : {}),
       ...(placement !== undefined ? { placement } : {}),
       ...(configDefaults !== undefined ? { configDefaults } : {}),
+      ...(body.authStatus !== undefined
+        ? { authStatus: requireStringArray(body.authStatus, "authStatus") }
+        : {}),
     };
     return c.json({ harness: core.update(c.req.param("id"), patch) });
   });

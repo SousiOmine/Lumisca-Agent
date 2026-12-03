@@ -634,9 +634,23 @@ export const settings = {
   },
   "settings.acp.modelImage": { ja: "画像", en: "image" },
   "settings.acp.modesTitle": { ja: "モード", en: "Modes" },
-  "settings.acp.authNote": {
-    ja: "このエージェントはコンテナ内のブラウザでのログインが必要です。",
-    en: "This agent needs a browser sign-in inside its container.",
+  "settings.acp.authTitle": { ja: "サインイン", en: "Sign-in" },
+  "settings.acp.authSignedIn": { ja: "サインイン済み", en: "Signed in" },
+  "settings.acp.authSignedOut": {
+    ja: "サインインが必要です",
+    en: "Sign-in required",
+  },
+  "settings.acp.authUnknown": {
+    ja: "確認できません",
+    en: "Could not be checked",
+  },
+  "settings.acp.authSignInHint": {
+    ja: "コンテナ内でdevin auth login --force-manual-token-flowを実行し、表示されたコードを貼り付けてください。",
+    en: "Run devin auth login --force-manual-token-flow inside the container and paste the code it prints.",
+  },
+  "settings.acp.authSignInGeneric": {
+    ja: "エージェントのコマンドでサインインしてください。",
+    en: "Sign in with the agent's command-line tool.",
   },
   "settings.acp.defaultsTitle": {
     ja: "オプションの既定値",

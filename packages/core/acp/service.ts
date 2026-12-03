@@ -19,6 +19,7 @@ import type {
   AcpHarnessPatch,
   AcpHarnessView,
 } from "../shared/acp.ts";
+import { checkAcpAuth } from "./auth.ts";
 import { probeAcpHarness } from "./probe.ts";
 import { acpProviderOf } from "./provider.ts";
 import {
@@ -36,15 +37,19 @@ export interface AcpServiceDeps {
   runError: () => string;
   /** Test seam: replace the real spawn+handshake. */
   probe?: typeof probeAcpHarness;
+  /** Test seam: replace the real sign-in status command. */
+  authCheck?: typeof checkAcpAuth;
 }
 
 export class AcpService {
   private readonly store: AcpHarnessStore;
   private readonly probeImpl: typeof probeAcpHarness;
+  private readonly authCheckImpl: typeof checkAcpAuth;
 
   constructor(private readonly deps: AcpServiceDeps) {
     this.store = new AcpHarnessStore(deps.settings);
     this.probeImpl = deps.probe ?? probeAcpHarness;
+    this.authCheckImpl = deps.authCheck ?? checkAcpAuth;
     this.syncProviders();
   }
 
@@ -95,15 +100,22 @@ export class AcpService {
    * shows the same state it will list next time. */
   async probe(id: string): Promise<AcpHarnessView> {
     const record = this.require(id);
-    const result = await this.probeImpl(
-      { command: record.command, args: record.args, env: record.env },
-      {},
-    );
+    // The model handshake and the sign-in check are independent: a
+    // signed-out agent may still fail the handshake, and a broken
+    // handshake says nothing about sign-in.
+    const [result, auth] = await Promise.all([
+      this.probeImpl(
+        { command: record.command, args: record.args, env: record.env },
+        {},
+      ),
+      this.authCheckImpl(record),
+    ]);
     if (result.ok) {
       this.store.saveCatalog(id, result.catalog);
     } else {
       this.store.saveProbeError(id, result.error);
     }
+    this.store.saveAuth(id, auth);
     this.syncProviders();
     return harnessViewOf(this.require(id));
   }

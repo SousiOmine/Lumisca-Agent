@@ -1,4 +1,4 @@
-import { errorMessage } from "@lumisca/core/shared";
+import { errorMessage, isDevinAcpCommand } from "@lumisca/core/shared";
 import { IconCheck, IconRefresh, IconTrash } from "@tabler/icons-preact";
 import { useState } from "preact/hooks";
 import { useAcpHarnesses } from "../../acp.ts";
@@ -130,12 +130,32 @@ export function AcpHarnessDetail({
           </p>
         </Field>
 
-        {harness.authMethods.length > 0 && (
+        {(harness.auth !== undefined || harness.authMethods.length > 0) && (
           <div>
-            <p className="settings-note">{t("settings.acp.authNote")}</p>
-            <p className="settings-note">
-              {harness.authMethods.map((a) => a.name).join(" · ")}
-            </p>
+            <p className="settings-note">{t("settings.acp.authTitle")}</p>
+            {harness.auth !== undefined && (
+              <p className="settings-note">
+                {harness.auth.state === "signed-in"
+                  ? t("settings.acp.authSignedIn")
+                  : harness.auth.state === "signed-out"
+                    ? t("settings.acp.authSignedOut")
+                    : t("settings.acp.authUnknown")}
+                {harness.auth.detail !== "" && ` · ${harness.auth.detail}`}
+              </p>
+            )}
+            {harness.auth?.state === "signed-out" ? (
+              <p className="settings-note">
+                {isDevinAcpCommand(harness.command)
+                  ? t("settings.acp.authSignInHint")
+                  : t("settings.acp.authSignInGeneric")}
+              </p>
+            ) : (
+              harness.authMethods.length > 0 && (
+                <p className="settings-note">
+                  {harness.authMethods.map((a) => a.name).join(" · ")}
+                </p>
+              )
+            )}
           </div>
         )}
 

@@ -133,6 +133,8 @@ export interface CoreServicesDeps {
   /** Test seam for the ACP probe (a fake handshake instead of a real
    * child process). */
   acpProbe?: AcpServiceDeps["probe"];
+  /** Test seam for the sign-in status check. */
+  acpAuthCheck?: AcpServiceDeps["authCheck"];
 
   decorateSession(session: SessionInfo): SessionInfo;
   emit(event: ClientEvent): void;
@@ -209,6 +211,9 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     models: deps.models,
     runError: () => translate(deps.language(), "common.acpHarnessNotRunnable"),
     ...(deps.acpProbe !== undefined ? { probe: deps.acpProbe } : {}),
+    ...(deps.acpAuthCheck !== undefined
+      ? { authCheck: deps.acpAuthCheck }
+      : {}),
   });
   const deleteSession = (id: string) => sessions.deleteSession(id);
   // Assigned below, before any call can reach it: creating an agent must
@@ -390,6 +395,8 @@ export interface CoreOverrides {
   webSearchFetch?: FetchLike;
   /** Test seam for the ACP probe (see AcpServiceDeps.probe). */
   acpProbe?: AcpServiceDeps["probe"];
+  /** Test seam for the sign-in status check (see AcpServiceDeps.authCheck). */
+  acpAuthCheck?: AcpServiceDeps["authCheck"];
   /** Test seams for the run-time ACP processes: a pool of fakes, or the
    * spawn that builds them (see AcpHostPool). */
   acpHosts?: AcpHostPool;
@@ -721,6 +728,7 @@ export function createCoreGraph(
     globalSkillDirs: graph.globalSkillDirs,
     appSkillDirs: graph.appSkillDirs,
     acpProbe: overrides.acpProbe,
+    acpAuthCheck: overrides.acpAuthCheck,
   });
   // A model change made while a run was in flight is applied once that run
   // has ended: the clients have been told the run is over, and the next run

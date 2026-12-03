@@ -134,3 +134,41 @@ test("malformed stored entries are skipped, valid ones survive", () => {
   assertEquals(list.length, 1);
   assertEquals(list[0]!.id, "ok");
 });
+test("authStatus and auth round-trip through persistence and the view", () => {
+  const { settings, store } = setup();
+  store.create({
+    name: "Devin",
+    command: "devin",
+    args: ["acp"],
+    authStatus: ["devin", "auth", "status", "--json"],
+  });
+  store.saveAuth("devin", {
+    state: "signed-out",
+    detail: "Not logged in.",
+    checkedAt: 42,
+  });
+  const reread = new AcpHarnessStore(settings);
+  const record = reread.get("devin");
+  assert(record !== undefined);
+  assertEquals(record.authStatus, ["devin", "auth", "status", "--json"]);
+  assertEquals(record.auth, {
+    state: "signed-out",
+    detail: "Not logged in.",
+    checkedAt: 42,
+  });
+  const view = harnessViewOf(record);
+  assertEquals(view.authStatus, ["devin", "auth", "status", "--json"]);
+  assertEquals(view.auth?.state, "signed-out");
+});
+
+test("a spawn-spec change drops the stored sign-in check too", () => {
+  const { store } = setup();
+  store.create({ name: "a", command: "x", args: [] });
+  store.saveAuth("a", { state: "signed-in", detail: "user@x", checkedAt: 1 });
+  const updated = store.update("a", { args: ["acp"] });
+  assertEquals(updated?.auth, undefined);
+  // A patch that leaves the spec alone keeps it.
+  store.saveAuth("a", { state: "signed-in", detail: "user@x", checkedAt: 1 });
+  store.update("a", { name: "b" });
+  assert(store.get("a")!.auth !== undefined);
+});

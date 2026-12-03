@@ -97,6 +97,26 @@ export interface AcpAuthMethodSummary {
   description?: string;
 }
 
+/** What the last sign-in status check could tell. "unknown" covers a
+ * command that failed to run or whose output says nothing recognizable. */
+export type AcpAuthState = "signed-in" | "signed-out" | "unknown";
+
+/** The stored result of running the harness's sign-in status command
+ * (`authStatus`, or `<command> auth status` for devin). `detail` is the
+ * output's first line — a clue for the user, never a secret. */
+export interface AcpAuthCheck {
+  state: AcpAuthState;
+  detail: string;
+  checkedAt: number;
+}
+
+/** Whether the command line is devin's CLI (its `auth status`/`auth login`
+ * convention is what the default status check and sign-in guidance use). */
+export function isDevinAcpCommand(command: string): boolean {
+  const base = command.split("/").filter(Boolean).pop() ?? command;
+  return base === "devin";
+}
+
 /** A harness as the API reports it: the stored config plus the cached
  * catalog. Env var VALUES are never included — only their names — because
  * they are secrets (the stored record is encrypted at rest). */
@@ -120,6 +140,11 @@ export interface AcpHarnessView {
   configDefaults: Record<string, string>;
   authMethods: AcpAuthMethodSummary[];
   modes?: AcpModesSummary;
+  /** The configured sign-in status command (empty when the default —
+   * `<command> auth status` for devin — applies). */
+  authStatus?: string[];
+  /** The last sign-in status check's outcome; absent until one ran. */
+  auth?: AcpAuthCheck;
 }
 
 /** What `POST /acp/harnesses` accepts. */
@@ -129,6 +154,9 @@ export interface AcpHarnessInput {
   args?: string[];
   env?: Record<string, string>;
   placement?: AcpPlacement;
+  /** Command line that reports the sign-in state (default:
+   * `<command> auth status` for a devin binary). */
+  authStatus?: string[];
 }
 
 /** What `PUT /acp/harnesses/:id` accepts; absent fields keep their value. */
@@ -139,4 +167,5 @@ export interface AcpHarnessPatch {
   env?: Record<string, string>;
   placement?: AcpPlacement;
   configDefaults?: Record<string, string>;
+  authStatus?: string[];
 }

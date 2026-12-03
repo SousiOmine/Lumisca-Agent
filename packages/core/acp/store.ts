@@ -17,6 +17,7 @@ import { CoreError } from "../errors.ts";
 import { isRecord } from "../fs.ts";
 import type { SettingsRepo } from "../settings/repo.ts";
 import type {
+  AcpAuthCheck,
   AcpAuthMethodSummary,
   AcpConfigOptionSummary,
   AcpHarnessInput,
@@ -53,6 +54,11 @@ export interface AcpHarnessRecord {
   env: Record<string, string>;
   placement: AcpPlacement;
   configDefaults: Record<string, string>;
+  /** Command line that reports the sign-in state; empty means the
+   * default (`<command> auth status` for a devin binary). */
+  authStatus?: string[];
+  /** The last sign-in status check; absent until one ran. */
+  auth?: AcpAuthCheck;
   catalog?: AcpCatalogRecord;
   probedAt?: number;
   probeError?: string;
@@ -122,6 +128,24 @@ function isAuthMethodSummary(value: unknown): value is AcpAuthMethodSummary {
   );
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry) => typeof entry === "string" && entry !== "")
+  );
+}
+
+function isAuthCheck(value: unknown): value is AcpAuthCheck {
+  return (
+    isRecord(value) &&
+    (value.state === "signed-in" ||
+      value.state === "signed-out" ||
+      value.state === "unknown") &&
+    typeof value.detail === "string" &&
+    typeof value.checkedAt === "number"
+  );
+}
+
 function isCatalog(value: unknown): value is AcpCatalogRecord {
   return (
     isRecord(value) &&
@@ -163,6 +187,10 @@ function parseHarnessRecord(value: unknown): AcpHarnessRecord | undefined {
     configDefaults: isStringRecord(value.configDefaults)
       ? { ...value.configDefaults }
       : {},
+    ...(isStringArray(value.authStatus)
+      ? { authStatus: [...value.authStatus] }
+      : {}),
+    ...(isAuthCheck(value.auth) ? { auth: { ...value.auth } } : {}),
     ...(isCatalog(catalog) ? { catalog } : {}),
     ...(typeof value.probedAt === "number" ? { probedAt: value.probedAt } : {}),
     ...(typeof value.probeError === "string"
@@ -233,6 +261,10 @@ export function harnessViewOf(record: AcpHarnessRecord): AcpHarnessView {
     models: catalog?.models ?? [],
     configOptions: catalog?.configOptions ?? [],
     configDefaults: { ...record.configDefaults },
+    ...(record.authStatus !== undefined
+      ? { authStatus: [...record.authStatus] }
+      : {}),
+    ...(record.auth !== undefined ? { auth: { ...record.auth } } : {}),
     authMethods: catalog?.authMethods ?? [],
     ...(catalog?.modes !== undefined ? { modes: catalog.modes } : {}),
   };
@@ -267,6 +299,9 @@ export class AcpHarnessStore {
       id,
       ...spec,
       configDefaults: {},
+      ...(isStringArray(input.authStatus)
+        ? { authStatus: [...input.authStatus] }
+        : {}),
     };
     this.persist([...all, record]);
     return record;
@@ -288,6 +323,13 @@ export class AcpHarnessStore {
             configDefaults: isStringRecord(patch.configDefaults)
               ? { ...patch.configDefaults }
               : current.configDefaults,
+          }
+        : {}),
+      ...(patch.authStatus !== undefined
+        ? {
+            authStatus: isStringArray(patch.authStatus)
+              ? [...patch.authStatus]
+              : [],
           }
         : {}),
     };
@@ -314,6 +356,8 @@ export class AcpHarnessStore {
       delete next.catalog;
       delete next.probedAt;
       delete next.probeError;
+      // And the measured sign-in state belonged to the old command.
+      delete next.auth;
     }
     all[index] = next;
     this.persist(all);
@@ -343,6 +387,11 @@ export class AcpHarnessStore {
    * picker still lists what the harness last offered. */
   saveProbeError(id: string, error: string): void {
     this.writeRecord(id, (record) => ({ ...record, probeError: error }));
+  }
+
+  /** Store the sign-in status check's outcome (see acp/auth.ts). */
+  saveAuth(id: string, auth: AcpAuthCheck): void {
+    this.writeRecord(id, (record) => ({ ...record, auth }));
   }
 
   private writeRecord(

@@ -4,6 +4,7 @@ import type { CredentialStore } from "../ai/catalog.ts";
 import type { StreamEvent } from "../ai/transport.ts";
 import { ModelManager } from "../models/mod.ts";
 import { createInMemorySettingsRepo } from "../settings/repo.ts";
+import type { AcpAuthCheck } from "../shared/acp.ts";
 import { AcpService } from "./service.ts";
 import type { AcpCatalogRecord } from "./store.ts";
 
@@ -39,7 +40,11 @@ const CATALOG: AcpCatalogRecord = {
   },
 };
 
-function setup(catalog: AcpCatalogRecord | null = CATALOG) {
+function setup(
+  catalog: AcpCatalogRecord | null = CATALOG,
+  authCheck: () => Promise<AcpAuthCheck> = () =>
+    Promise.resolve({ state: "unknown", detail: "", checkedAt: 1 }),
+) {
   const settings = createInMemorySettingsRepo();
   const models = new ModelManager(emptyCredentials, settings, () => ({}));
   const acp = new AcpService({
@@ -52,6 +57,7 @@ function setup(catalog: AcpCatalogRecord | null = CATALOG) {
           ? { ok: false as const, error: "probe failed" }
           : { ok: true as const, catalog },
       ),
+    authCheck,
   });
   return { settings, models, acp };
 }
@@ -139,6 +145,20 @@ test("update and remove of a missing harness are not_found", () => {
     }
     assertEquals(kind, "not_found");
   }
+});
+
+test("probe also runs the sign-in check and stores its outcome", async () => {
+  const checked = {
+    state: "signed-out",
+    detail: "Not logged in.",
+    checkedAt: 7,
+  };
+  const { acp } = setup(CATALOG, () =>
+    Promise.resolve(checked as AcpAuthCheck),
+  );
+  acp.create({ name: "Devin", command: "devin", args: ["acp"] });
+  const view = await acp.probe("devin");
+  assertEquals(view.auth, checked);
 });
 
 test("configDefaults persist through the service", async () => {
