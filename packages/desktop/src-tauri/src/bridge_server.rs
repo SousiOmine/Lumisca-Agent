@@ -43,10 +43,23 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// is what authenticates those.
 const ALLOWED_ORIGINS: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
 
+/// Origins the bundled UI is served from only in development: `tauri dev`
+/// has no devUrl configured, so its built-in dev server serves the frontend
+/// directory from loopback port 1430 instead of the tauri scheme, and every
+/// bridge call of a dev build carries one of these. They are admitted only
+/// under debug_assertions: a release build never serves the UI from here,
+/// and admitting them there would let any local process that binds the port
+/// drive the shell when the key gate is open. The server API's own CORS
+/// list (packages/server/security.ts) spells the same pair.
+const DEV_ORIGINS: [&str; 2] = ["http://localhost:1430", "http://127.0.0.1:1430"];
+
 fn origin_allowed(origin: Option<&str>) -> bool {
     match origin {
         None => true,
-        Some(origin) => ALLOWED_ORIGINS.contains(&origin),
+        Some(origin) => {
+            ALLOWED_ORIGINS.contains(&origin)
+                || (cfg!(debug_assertions) && DEV_ORIGINS.contains(&origin))
+        }
     }
 }
 
@@ -288,6 +301,21 @@ mod tests {
         assert!(origin_allowed(Some("http://tauri.localhost")));
         assert!(!origin_allowed(Some("https://evil.example.com")));
         assert!(!origin_allowed(Some("http://127.0.0.1:8000")));
+    }
+
+    /// `tauri dev` serves the UI from its loopback dev server instead of
+    /// the tauri scheme; the dev build must admit that origin or every
+    /// bridge call of `bun run dev:desktop` is answered 403. (Tests compile
+    /// with debug_assertions, so the development arm is what runs here.)
+    #[test]
+    fn the_tauri_dev_server_origin_is_accepted_in_debug_builds() {
+        assert!(cfg!(debug_assertions));
+        assert!(origin_allowed(Some("http://localhost:1430")));
+        assert!(origin_allowed(Some("http://127.0.0.1:1430")));
+        // Near misses stay refused: another port, or the dev server over
+        // https, is not the bundled UI.
+        assert!(!origin_allowed(Some("http://localhost:1431")));
+        assert!(!origin_allowed(Some("https://localhost:1430")));
     }
 
     /// The script carries both facts the page reads before it renders: the
