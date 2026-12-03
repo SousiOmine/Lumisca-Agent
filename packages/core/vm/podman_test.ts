@@ -209,7 +209,7 @@ test("darwin: a running machine under 4 GiB is machine_low_memory", async () => 
     },
     {
       match: /machine inspect/,
-      result: ok(JSON.stringify([{ Resources: { Memory: 2048 } }])),
+      result: ok(JSON.stringify([{ Resources: { Memory: 2 * 1024 ** 3 } }])),
     },
   ]);
   assertEquals((await probe(run, "darwin").read()).state, "machine_low_memory");
@@ -224,7 +224,7 @@ test("darwin: a readable machine lets the read continue", async () => {
     },
     {
       match: /machine inspect/,
-      result: ok(JSON.stringify([{ Resources: { Memory: 8192 } }])),
+      result: ok(JSON.stringify([{ Resources: { Memory: 8 * 1024 ** 3 } }])),
     },
     // The runtime probe then answers what kind of unusable this is.
     { match: /run --rm/, result: fail("cannot connect to podman socket") },
@@ -276,7 +276,7 @@ test("darwin: the non-default machine is picked only when none is default", asyn
     },
     {
       match: /machine inspect/,
-      result: ok(JSON.stringify([{ Memory: 8192 }])),
+      result: ok(JSON.stringify([{ Memory: 8 * 1024 ** 3 }])),
     },
     { match: /image exists/, result: fail("no image") },
   ]);
@@ -315,7 +315,7 @@ test("startMachine runs podman machine start and invalidates the verdict", async
     },
     {
       match: /machine inspect/,
-      result: ok(JSON.stringify([{ Resources: { Memory: 8192 } }])),
+      result: ok(JSON.stringify([{ Resources: { Memory: 8 * 1024 ** 3 } }])),
     },
     { match: /run --rm/, result: fail("still broken") },
   ]);

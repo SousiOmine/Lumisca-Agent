@@ -332,13 +332,13 @@ export const chat = {
   /** macOS/Windows: the machine exists but is asleep; the notice offers a
    * start button, so the sentence only needs to say it is stopped. */
   "chat.stella.unavailable.machineStopped": {
-    ja: "Podmanマシンが停止しています。起動するとLumiscaモードを使えます。",
+    ja: "Podmanのマシンが停止しています。起動するとLumiscaモードを使えます。",
     en: "The Podman machine is stopped. Start it and Lumisca mode is ready.",
   },
   /** macOS/Windows: the machine runs but cannot fit the container's 3 GiB
    * next to its own OS; the fix is one command line. */
   "chat.stella.unavailable.machineLowMemory": {
-    ja: "Podmanマシンのメモリが足りません。podman machine set --memory 6144を実行してマシンを再起動してください。",
+    ja: "Podmanのマシンのメモリが足りません。podman machine set --memory 6144を実行して、マシンを起動し直してください。",
     en: "The Podman machine needs more memory. Run podman machine set --memory 6144 and restart the machine.",
   },
   /** The notice's action when the verdict is machine_stopped. */

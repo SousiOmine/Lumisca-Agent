@@ -22,9 +22,9 @@ import { podman } from "./podman.ts";
 import type { VmHostStatus } from "./types.ts";
 
 /** The memory a podman machine must own before a 3 GiB container fits with
- * headroom, in the MiB `machine inspect` reports (podman machine's own
+ * headroom, in the bytes `machine inspect` reports (podman machine's own
  * default is about 2 GiB). */
-const MACHINE_MIN_MEMORY_MIB = 4 * 1024;
+const MACHINE_MIN_MEMORY_BYTES = 4 * 1024 ** 3;
 
 /**
  * What this host has already proven, and how the verdict is read.
@@ -215,7 +215,7 @@ export function createHostStatusProbe(options: {
     );
     if (inspect.exitCode !== 0) return undefined;
     const memory = machineMemoryOf(inspect.stdout);
-    if (memory !== undefined && memory < MACHINE_MIN_MEMORY_MIB) {
+    if (memory !== undefined && memory < MACHINE_MIN_MEMORY_BYTES) {
       return "low_memory";
     }
     return undefined;
