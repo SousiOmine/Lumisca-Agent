@@ -40,6 +40,7 @@ CI では実行しない実機確認用スクリプトです（引数の詳細�
 - `bun run demo`：faux プロバイダーで動くデモサーバー（`scripts/demo-server.ts`）
 - `bun run seed:history <sessionId> [nPairs]`：長い会話履歴の投入（`scripts/seed-test-history.ts`）
 - `bun run probe:token`：認証トークン保護の確認（`scripts/token-probe.ts`）
+- `bun run probe:acp [--command <cmd>] [--prompt <text>]`：ACP ハーネスの接続確認（`scripts/probe-acp.ts`）
 - `bun run probe:computer`：Computer Use の動作確認（`scripts/probe-computer.ts`）
 - `bun run probe:stella`：stella モードの動作確認（`scripts/probe-stella.ts`）
 - `bun run probe:share --url <url> --session <id> --folder <path>`：ローカルフォルダー共有の確認（`scripts/probe-share.ts`）
