@@ -1,6 +1,7 @@
 import { CoreError } from "../errors.ts";
 import { MCP_OAUTH_KEY_PREFIX } from "../mcp/oauth.ts";
 import {
+  ACP_HARNESSES_KEY,
   AGENT_IDENTITY_EDIT_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,
@@ -66,6 +67,10 @@ export function protectedKeyReason(key: string): string | undefined {
   if (key === PUSH_SUBSCRIPTIONS_KEY) {
     // A subscription endpoint is a capability to notify a device.
     return "push subscriptions cannot be accessed through this endpoint";
+  }
+  if (key === ACP_HARNESSES_KEY) {
+    // A harness record holds env vars the agent is spawned with.
+    return "ACP harness configuration cannot be accessed through this endpoint";
   }
   return undefined;
 }

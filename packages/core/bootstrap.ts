@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AcpService, type AcpServiceDeps } from "./acp/service.ts";
 import { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore, Model } from "./ai/catalog.ts";
 import { withProviderRetryDefaults } from "./ai/retry-policy.ts";
@@ -55,6 +56,7 @@ import type { SettingsRepo } from "./settings/repo.ts";
 import { ShareHub } from "./share/hub.ts";
 import { ShareRequestRegistry } from "./share/request.ts";
 import type { CompactionPolicyInput, Locale, Routine } from "./shared/mod.ts";
+import { translate } from "./shared/mod.ts";
 import {
   createStellaAgentRepo,
   type StellaAgentRepo,
@@ -88,6 +90,8 @@ export interface CoreServices {
   readonly push: PushSubscriptions;
   /** The dialogs a blocked run waits on: hand-over, env and folder loan. */
   readonly interruptions: SessionInterruptions;
+  /** The ACP harnesses the /api/acp routes manage. */
+  readonly acp: AcpService;
 }
 
 /**
@@ -125,6 +129,9 @@ export interface CoreServicesDeps {
   /** For per-agent settings a service must remove with its owner (a
    * deleted agent's MCP config). */
   settings: SettingsRepo;
+  /** Test seam for the ACP probe (a fake handshake instead of a real
+   * child process). */
+  acpProbe?: AcpServiceDeps["probe"];
 
   decorateSession(session: SessionInfo): SessionInfo;
   emit(event: ClientEvent): void;
@@ -194,6 +201,14 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     envRequests: deps.envRequests,
     shareRequests: deps.shareRequests,
   });
+  // Registers the harnesses' `acp:` providers as it is built, so the model
+  // catalog answers for them from the start; every later mutation re-syncs.
+  const acp = new AcpService({
+    settings: deps.settings,
+    models: deps.models,
+    runError: () => translate(deps.language(), "common.acpHarnessNotRunnable"),
+    ...(deps.acpProbe !== undefined ? { probe: deps.acpProbe } : {}),
+  });
   const deleteSession = (id: string) => sessions.deleteSession(id);
   // Assigned below, before any call can reach it: creating an agent must
   // prepare its folder in the machine, and the machine needs the agent book.
@@ -260,6 +275,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     savedPrompts: deps.savedPrompts,
     push: deps.push,
     interruptions,
+    acp,
   };
 }
 
@@ -369,6 +385,8 @@ export interface CoreOverrides {
   appSkillDirs?: string[];
   env?: EnvReader;
   webSearchFetch?: FetchLike;
+  /** Test seam for the ACP probe (see AcpServiceDeps.probe). */
+  acpProbe?: AcpServiceDeps["probe"];
   stellaRun?: {
     run: VmCommandRunner;
     runBytes: VmCommandBytesRunner;
@@ -686,6 +704,7 @@ export function createCoreGraph(
     computerAvailable: () => graph.computer.hostForSession() !== undefined,
     globalSkillDirs: graph.globalSkillDirs,
     appSkillDirs: graph.appSkillDirs,
+    acpProbe: overrides.acpProbe,
   });
   // A model change made while a run was in flight is applied once that run
   // has ended: the clients have been told the run is over, and the next run

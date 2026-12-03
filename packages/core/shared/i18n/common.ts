@@ -211,6 +211,13 @@ export const common = {
     ja: "UIの生成に失敗しました: {problem}",
     en: "Could not generate the UI: {problem}",
   },
+  /** Why a run on an `acp:` model ended: the harness is configured and its
+   * models are selectable, but ACP execution is not built yet (Stage B).
+   * The provider's stub stream answers every request with this. */
+  "common.acpHarnessNotRunnable": {
+    ja: "このエージェントはまだ実行できません",
+    en: "This agent cannot run yet",
+  },
 
   // --- desktop notifications (web/src/notify.ts) ----------------------------
   /** Name used for a session without a title in a notification. */

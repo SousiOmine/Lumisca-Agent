@@ -45,6 +45,11 @@ export class CatalogStore {
   /** Ids of user-defined providers (the settings UI can add these at
    * runtime). Treated like the other custom providers for `isCustomProvider`. */
   private userProviderIds = new Set<string>();
+  /** Ids of ACP harness providers (`acp:<harnessId>`), synced by
+   * `AcpService` after every mutation. Treated like the other custom
+   * providers for `isCustomProvider`, and kept outside the refresh diff
+   * (a models.dev refresh has nothing to say about them). */
+  private acpProviderIds = new Set<string>();
   private readonly userStore: UserProviderStore;
   /** The environment the custom provider sources are read from. Stored so
    * `refreshCatalog` re-reads the same one the constructor did. */
@@ -241,11 +246,33 @@ export class CatalogStore {
     return this.getCatalogStatus();
   }
 
+  /** Replace the registered ACP harness providers with `providers`: new
+   * and changed ones are upserted, gone ones move to the retired registry
+   * so sessions that already name an `acp:` model keep resolving. The
+   * AcpService calls this with the whole set on every mutation — it is
+   * rebuilt, never diffed. */
+  syncAcpProviders(providers: readonly Provider[]): void {
+    const next = new Set(providers.map((p) => p.id));
+    for (const provider of providers) {
+      this.models.setProvider(provider);
+    }
+    for (const id of this.acpProviderIds) {
+      if (next.has(id)) continue;
+      const current = this.models.getProvider(id);
+      if (current !== undefined) this.retired.retain(current);
+      this.models.deleteProvider(id);
+    }
+    this.acpProviderIds = next;
+  }
+
   /** Whether the provider id comes from Lumisca's own custom-provider
-   * config (models.json / LUMISCA_* env vars, or a user-defined provider)
-   * rather than the SDK's built-in catalog. */
+   * config (models.json / LUMISCA_* env vars, a user-defined provider, or
+   * an ACP harness) rather than the SDK's built-in catalog. */
   isCustomProvider(providerId: string): boolean {
-    return this.customProviderIds.has(providerId);
+    return (
+      this.customProviderIds.has(providerId) ||
+      this.acpProviderIds.has(providerId)
+    );
   }
 
   /** Whether the provider was added by the user (the settings UI)

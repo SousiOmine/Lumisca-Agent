@@ -554,6 +554,105 @@ export const settings = {
   },
   "settings.userProvider.headerValuePlaceholder": { ja: "値", en: "Value" },
 
+  // --- ACP agents -----------------------------------------------------------
+  "settings.acp.sectionTitle": { ja: "ACPエージェント", en: "ACP agents" },
+  "settings.acp.noHarnesses": {
+    ja: "まだありません。「追加」からエージェントを登録してください。",
+    en: "None yet. Register an agent with Add.",
+  },
+  "settings.acp.add": {
+    ja: "ACPエージェントを追加",
+    en: "Add ACP agent",
+  },
+  "settings.acp.addTitle": {
+    ja: "ACPエージェントを追加",
+    en: "Add ACP agent",
+  },
+  "settings.acp.nameLabel": { ja: "名前", en: "Name" },
+  "settings.acp.commandLabel": { ja: "コマンド", en: "Command" },
+  "settings.acp.commandHint": {
+    ja: "例: devin。PATH上のコマンドか絶対パスです。",
+    en: "e.g. devin. A command on PATH or an absolute path.",
+  },
+  "settings.acp.argsLabel": { ja: "引数", en: "Arguments" },
+  "settings.acp.argsHint": {
+    ja: "引数は1行に1つ指定します。",
+    en: "One argument per line.",
+  },
+  "settings.acp.envHint": {
+    ja: "環境変数は任意です。値はサーバーに保存され、画面には表示されません。",
+    en: "Environment variables are optional. Values stay on the server and are never shown here.",
+  },
+  "settings.acp.envNamePlaceholder": { ja: "変数名", en: "NAME" },
+  "settings.acp.envValuePlaceholder": { ja: "値", en: "Value" },
+  "settings.acp.addEnv": { ja: "環境変数を追加", en: "Add variable" },
+  "settings.acp.duplicateEnv": {
+    ja: "環境変数「{name}」が重複しています",
+    en: 'Environment variable "{name}" is duplicated',
+  },
+  "settings.acp.placementLabel": { ja: "実行場所", en: "Runs in" },
+  "settings.acp.placementAgent": {
+    ja: "エージェントのコンテナ",
+    en: "Agent container",
+  },
+  "settings.acp.placementAgentDesc": {
+    ja: "Lumiscaの会話と同じ場所",
+    en: "Same place as Lumisca conversations",
+  },
+  "settings.acp.placementServer": { ja: "このサーバー", en: "This server" },
+  "settings.acp.placementServerDesc": {
+    ja: "Lumisca codeが動くマシン",
+    en: "The machine Lumisca code runs on",
+  },
+  "settings.acp.placementHint": {
+    ja: "接続テストはこのサーバー上で実行します。実行場所はエージェント実行に対応したときに使います。",
+    en: "The connection test runs on this server. The location takes effect once agent execution lands.",
+  },
+  "settings.acp.probeRunning": {
+    ja: "接続テスト中…",
+    en: "Testing connection…",
+  },
+  "settings.acp.probeOk": {
+    ja: "接続しました。モデル{count}件が見つかりました。",
+    en: "Connected. {count} models found.",
+  },
+  "settings.acp.probeFailed": {
+    ja: "接続できません: {error}",
+    en: "Connection failed: {error}",
+  },
+  "settings.acp.statusConnected": { ja: "接続済み", en: "Connected" },
+  "settings.acp.statusError": { ja: "エラー", en: "Error" },
+  "settings.acp.statusUnprobed": { ja: "未接続", en: "Not tested" },
+  "settings.acp.modelCount": {
+    ja: "モデル{count}件",
+    en: "{count} models",
+  },
+  "settings.acp.modelsTitle": { ja: "モデル", en: "Models" },
+  "settings.acp.noModels": {
+    ja: "モデルが見つかりませんでした",
+    en: "No models found",
+  },
+  "settings.acp.modelImage": { ja: "画像", en: "image" },
+  "settings.acp.modesTitle": { ja: "モード", en: "Modes" },
+  "settings.acp.authNote": {
+    ja: "このエージェントはコンテナ内のブラウザでのログインが必要です。",
+    en: "This agent needs a browser sign-in inside its container.",
+  },
+  "settings.acp.defaultsTitle": {
+    ja: "オプションの既定値",
+    en: "Option defaults",
+  },
+  "settings.acp.refresh": { ja: "再接続テスト", en: "Retest connection" },
+  "settings.acp.deleteConfirm": {
+    ja: "このACPエージェントを削除しますか？",
+    en: "Delete this ACP agent?",
+  },
+  "settings.acp.envKeysLabel": { ja: "環境変数", en: "Environment" },
+  "settings.acp.notFound": {
+    ja: "このACPエージェントは削除されました",
+    en: "This ACP agent was deleted",
+  },
+
   // --- model list -----------------------------------------------------------
   "settings.model.listTitle": { ja: "利用するモデル", en: "Available models" },
   "settings.model.listDescription": {

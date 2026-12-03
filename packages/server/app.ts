@@ -9,6 +9,7 @@ import { FederationClient } from "./federation.ts";
 import { initialDataFor, languageForRequest, registerPages } from "./pages.ts";
 import { createPushNotifier } from "./push.ts";
 import { DEV_RELOAD_SCRIPT } from "./render.ts";
+import { acpRoutes } from "./routes/acp.ts";
 import { attachmentRoutes } from "./routes/attachments.ts";
 import { federationRoutes } from "./routes/federation.ts";
 import { fsRoutes } from "./routes/fs.ts";
@@ -451,6 +452,7 @@ export function createApp(
   );
   const providers = providerRoutes(core.services.models);
   app.route("/api", providers.app);
+  app.route("/api", acpRoutes(core.services.acp));
   app.route(
     "/api",
     settingRoutes({
