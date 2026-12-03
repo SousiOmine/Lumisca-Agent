@@ -1028,6 +1028,40 @@ test("a square phone can scroll the machine's pane", async () => {
   );
 });
 
+test("a tablet keeps the machine's pane beside the conversation", async () => {
+  // Regression: below the compact width the pane was stacked under the
+  // conversation at 40vh. A 10-inch tablet held upright is 800-834px wide,
+  // so it landed there: the 16:10 screen became a letterbox at the bottom,
+  // and the information under it scrolled in a slot a few rows tall. The
+  // list is a screen of its own at this width, which leaves the
+  // conversation's row the whole window to share with the pane — the same
+  // column a desktop window shows.
+  const css = await fsp.readFile(
+    new URL("./styles/stella.css", import.meta.url),
+    "utf8",
+  );
+  const tablet = cssRules(css).filter(
+    (rule) => rule.media?.includes("max-width: 900px") === true,
+  );
+  const stella = tablet.filter((rule) => rule.selector === ".stella");
+  assertEquals(
+    stella.some((rule) => /flex-direction:\s*column/.test(rule.body)),
+    false,
+    "the pane must not stack under the conversation",
+  );
+  assertEquals(
+    stella.some((rule) => /flex-direction:\s*row/.test(rule.body)),
+    true,
+    "the pane and the conversation share one row",
+  );
+  const pane = tablet.filter((rule) => rule.selector === ".stella-pane");
+  assertEquals(
+    pane.some((rule) => /(width:\s*100%|max-height:\s*40vh)/.test(rule.body)),
+    false,
+    "the pane keeps its column width and height on a tablet",
+  );
+});
+
 test("the information panel's lower half scrolls as one column", async () => {
   // The pane used to scroll only the loans. The settings section lives under
   // them, and a second scroll area in a 240-560px column would make the

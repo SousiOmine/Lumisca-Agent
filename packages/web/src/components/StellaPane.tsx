@@ -6,11 +6,7 @@ import {
 } from "@tabler/icons-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useMachineClipboard } from "../hooks/useMachineClipboard.ts";
-import {
-  useCompactViewport,
-  useNarrowViewport,
-  useReducedMotion,
-} from "../hooks/useMediaQuery.ts";
+import { useNarrowViewport, useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { useT } from "../i18n.ts";
 import { EASE_OUT, EXIT_SECONDS, play } from "../motion.ts";
 import type { RfbClient } from "../stella-rfb.ts";
@@ -139,10 +135,6 @@ export function StellaPane({
   // surface. A phone's pane is the whole screen (stella.css) and travels its
   // own width; a desktop column only needs the hint of a direction.
   const narrow = useNarrowViewport();
-  // The pane sits beside the conversation only above the compact width. At
-  // and below it the pane is a strip under the conversation (a tablet) or the
-  // whole screen (a phone), so there is no column for it to trade width with.
-  const compact = useCompactViewport();
   const clientRef = useRef<RfbClient | null>(null);
   const interactive = handover !== null;
   /** The pane covers the window instead of sitting in its column. Declared
@@ -183,11 +175,9 @@ export function StellaPane({
     const element = paneRef.current;
     if (element === null || reduceMotion) return;
     const start = narrow ? "translateX(100%)" : "translateX(16px)";
-    // The pane and the conversation share a row only above the compact width;
-    // below it the pane is under the conversation or the whole screen, and a
-    // negative left margin would move it sideways instead of narrowing a
-    // column.
-    const offset = compact ? 0 : paneOffsetOf(element);
+    // A phone's pane covers the conversation instead of sharing its row, so
+    // there is no column for the margin to narrow.
+    const offset = narrow ? 0 : paneOffsetOf(element);
     // Hide it and take its width out of the row before the first paint:
     // `play` reaches the library through an import, so the animation cannot
     // start in this tick, and without this the pane would paint at its final
@@ -249,7 +239,7 @@ export function StellaPane({
       finish();
       return;
     }
-    const offset = compact || fullscreen ? 0 : paneOffsetOf(element);
+    const offset = narrow || fullscreen ? 0 : paneOffsetOf(element);
     let cancelled = false;
     void play(
       element,
@@ -289,7 +279,7 @@ export function StellaPane({
       element.style.transform = "";
       element.style.marginLeft = "";
     };
-  }, [exiting, reduceMotion, narrow, compact, fullscreen, onExitDone]);
+  }, [exiting, reduceMotion, narrow, fullscreen, onExitDone]);
 
   /** Escape leaves full screen, the way every other expanded surface in the
    * app answers Escape. The listener lives only while the mode does: the pane

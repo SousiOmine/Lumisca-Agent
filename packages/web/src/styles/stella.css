@@ -1821,11 +1821,6 @@
     padding: 0 16px;
   }
 
-  /* The machine's screen stays under the conversation when it is open. */
-  .stella {
-    flex-direction: column;
-  }
-
   /* The list is a screen of its own: the whole width, the whole height, and
    * its own scroll. It also gives up the centred offset: it is no longer a
    * column standing in the middle of a room, it is the room. */
@@ -1850,28 +1845,14 @@
     animation: none;
   }
 
-  .stella-pane {
-    width: 100%;
-    min-width: 0;
-    max-height: 40vh;
-  }
-
-  /* The pane is a strip here, shorter than the picture's own ratio would make
-   * it; the screen takes the strip and the loans scroll under it. */
-  .stella-pane-body {
-    flex: 1 1 auto;
-    aspect-ratio: auto;
-  }
-}
-
-/* A tablet keeps the pane as a strip under the conversation. With the
- * settings item open that strip was a few rows tall, and the list scrolled in
- * a slot barely taller than its heading. The pane grows while the item is
- * open. The phone below is the whole screen already and does not take this
- * rule. */
-@media (min-width: 601px) and (max-width: 900px) {
-  .stella-pane:has(.stella-settings-body) {
-    max-height: 70vh;
+  /* The machine's pane stays in the row beside the conversation. Under the
+   * conversation it was a wide, 40vh strip holding a 16:10 screen: the
+   * picture the reader opened the pane for was the smallest thing on it, and
+   * the information below it had to scroll in a slot a few rows tall. The
+   * list is a screen of its own above, so the conversation's row has the
+   * whole window to share here. */
+  .stella {
+    flex-direction: row;
   }
 }
 
