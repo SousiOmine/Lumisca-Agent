@@ -10,6 +10,7 @@
  * is a process spawn the person waits through.
  */
 
+import { isRecord } from "../fs.ts";
 import { firstLine } from "../lines.ts";
 import type { VmCommandRunner } from "./command.ts";
 import {
@@ -19,6 +20,11 @@ import {
 } from "./contract.ts";
 import { podman } from "./podman.ts";
 import type { VmHostStatus } from "./types.ts";
+
+/** The memory a podman machine must own before a 3 GiB container fits with
+ * headroom, in the MiB `machine inspect` reports (podman machine's own
+ * default is about 2 GiB). */
+const MACHINE_MIN_MEMORY_MIB = 4 * 1024;
 
 /**
  * What this host has already proven, and how the verdict is read.
@@ -42,8 +48,14 @@ export function createHostStatusProbe(options: {
   /** Whether the image still matches the container files on disk (the image
    * manager owns that answer, and the build that changes it). */
   isImageStale: () => Promise<boolean>;
+  /** The platform podman runs on (default `process.platform`): only darwin
+   * and win32 have a managed machine the runtime lives inside. */
+  platform?: string;
 }): HostStatusProbe {
   const run = options.run;
+  const remoteRuntime =
+    (options.platform ?? process.platform) === "darwin" ||
+    (options.platform ?? process.platform) === "win32";
 
   /** Whether `podman --version` has answered successfully. Its answer cannot
    * change while the process runs, and asking it on every status read was one
@@ -98,12 +110,35 @@ export function createHostStatusProbe(options: {
         maxOutput: 4096,
       });
       if (version.exitCode !== 0) {
-        return {
-          state: "podman_missing",
-          reason: `podman is not available: ${firstLine(version.stderr)}`,
-        };
+        // On a remote-runtime platform "no podman" and "no machine" are the
+        // same fix — Podman Desktop ships both — so the missing-machine
+        // verdict stands in for the missing-podman one there.
+        return remoteRuntime
+          ? {
+              state: "machine_missing",
+              reason: `podman is not available: ${firstLine(version.stderr)}`,
+            }
+          : {
+              state: "podman_missing",
+              reason: `podman is not available: ${firstLine(version.stderr)}`,
+            };
       }
       podmanPresent = true;
+    }
+    // On macOS and Windows the CLI answers --version even when the Linux VM
+    // it is a client for does not exist or is asleep — so the machine is
+    // asked about before a container is ever attempted.
+    if (remoteRuntime) {
+      const machine = await readMachineState();
+      if (machine === "missing") {
+        return { state: "machine_missing", reason: "" };
+      }
+      if (machine === "stopped") {
+        return { state: "machine_stopped", reason: "" };
+      }
+      if (machine === "low_memory") {
+        return { state: "machine_low_memory", reason: "" };
+      }
     }
     // podman answering says nothing about whether a container can run here:
     // inside a container that is itself sandboxed, `podman --version` is fine
@@ -149,6 +184,43 @@ export function createHostStatusProbe(options: {
     return { state: "ready", reason: "" };
   }
 
+  /** What `podman machine` says about the VM the remote runtime lives in:
+   * "missing" (none exists), "stopped" (it exists but is not running),
+   * "low_memory" (running but undersized), or undefined when the answer
+   * cannot be judged — an unreadable list or inspect is not evidence of a
+   * missing machine, so the read continues and lets the `podman run` probe
+   * have the last word. */
+  async function readMachineState(): Promise<
+    "missing" | "stopped" | "low_memory" | undefined
+  > {
+    const list = await run(podman(["machine", "list", "--format", "json"]), {
+      timeoutMs: 15_000,
+      maxOutput: 8192,
+    });
+    if (list.exitCode !== 0) return undefined;
+    const entries = machineEntriesOf(list.stdout);
+    if (entries === undefined) return undefined;
+    const machine =
+      entries.find((entry) => entry.Default === true) ?? entries[0];
+    if (machine === undefined) return "missing";
+    const state = machineStateOf(machine);
+    // An entry whose state cannot be read is unjudgeable, not stopped:
+    // declaring it stopped would offer a start button for a machine that
+    // may be running fine.
+    if (state === undefined) return undefined;
+    if (state !== "running") return "stopped";
+    const inspect = await run(
+      podman(["machine", "inspect", "--format", "json"]),
+      { timeoutMs: 15_000, maxOutput: 8192 },
+    );
+    if (inspect.exitCode !== 0) return undefined;
+    const memory = machineMemoryOf(inspect.stdout);
+    if (memory !== undefined && memory < MACHINE_MIN_MEMORY_MIB) {
+      return "low_memory";
+    }
+    return undefined;
+  }
+
   return {
     read,
     noteImageBuilt() {
@@ -159,4 +231,46 @@ export function createHostStatusProbe(options: {
       cached = null;
     },
   };
+}
+
+/** The entries `machine list --format json` prints: normally an array, but a
+ * one-machine answer can arrive as a bare object. Undefined when the output
+ * is not a JSON list of records at all — unjudgeable, not "missing". */
+function machineEntriesOf(json: string): Record<string, unknown>[] | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  const entries = Array.isArray(parsed)
+    ? parsed
+    : isRecord(parsed)
+      ? [parsed]
+      : [];
+  return entries.every(isRecord) ? entries : undefined;
+}
+
+/** Whether a `machine list` entry is up: its `State` string when it carries
+ * one (podman ≥ 5), else its `Running` boolean. Undefined when neither is
+ * there — the caller continues without judging rather than declaring a
+ * running machine stopped. */
+function machineStateOf(entry: Record<string, unknown>): string | undefined {
+  const state = entry.State ?? entry.state;
+  if (typeof state === "string") return state.toLowerCase();
+  if (typeof entry.Running === "boolean") {
+    return entry.Running ? "running" : "stopped";
+  }
+  return undefined;
+}
+
+/** The MiB the inspected machine owns: `Resources.Memory` first, then a
+ * top-level `Memory` number. Undefined when there is no number to judge. */
+function machineMemoryOf(json: string): number | undefined {
+  const entries = machineEntriesOf(json);
+  const machine = entries?.[0];
+  if (machine === undefined) return undefined;
+  const resources = isRecord(machine.Resources) ? machine.Resources : {};
+  const memory = resources.Memory ?? machine.Memory;
+  return typeof memory === "number" ? memory : undefined;
 }

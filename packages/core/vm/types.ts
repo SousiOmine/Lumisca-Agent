@@ -10,10 +10,16 @@
 
 import type { VmCommandRunner } from "./command.ts";
 
-/** Where the machine is, as far as this application can tell. */
+/** Where the machine is, as far as this application can tell. The three
+ * `machine_*` host verdicts pass through to the machine's status: a
+ * podman machine that is missing, stopped or undersized is why this
+ * machine cannot run, the same way a missing podman is. */
 export type VmState =
   /** podman is not installed here. */
   | "podman_missing"
+  | "machine_missing"
+  | "machine_stopped"
+  | "machine_low_memory"
   /** podman answers, but no container can be created on this host: the
    * sandbox it runs in denies what the runtime must do (a container in a
    * container without the privileges to nest one). `podman --version`
@@ -34,9 +40,23 @@ export type VmState =
   /** The container is running and answers (`/home/agent` is reachable). */
   | "running";
 
-/** What is shared by every machine: podman itself and the image. */
+/** What is shared by every machine: podman itself, the machine it runs
+ * inside on macOS/Windows, and the image. */
 export type VmHostState =
   | "podman_missing"
+  /** podman answers but there is no machine for it to talk to — on macOS
+   * and Windows the CLI is a remote client for a Linux VM ("podman
+   * machine") that Podman Desktop creates, and there is none. Also used
+   * there when podman itself is missing, because the fix is the same:
+   * install Podman Desktop and create a machine. */
+  | "machine_missing"
+  /** The podman machine exists but is not running; the user can start it
+   * (`podman machine start`, or the button the notice offers). */
+  | "machine_stopped"
+  /** The machine runs but was given less memory than a stella container
+   * needs (the container alone asks for 3 GiB, and podman machine's
+   * default is about 2 GiB). */
+  | "machine_low_memory"
   | "podman_unusable"
   | "image_missing"
   | "image_stale"
@@ -78,6 +98,10 @@ export interface VmHostOptions {
   /** Progress sink: called before each preparation step so the UI can say
    * what is happening. */
   onProgress?: (progress: VmProgress) => void;
+  /** The platform podman runs on (default `process.platform`). Only darwin
+   * and win32 have a managed podman machine to check and start — injected
+   * so a test states one on Linux. */
+  platform?: string;
 }
 
 /** What every agent's machine shares. Created once by the server. */
@@ -89,6 +113,10 @@ export interface VmHost {
   /** Build the image when it is missing or stale, and do nothing when it is
    * current. Concurrent callers share one build. */
   ensureImage(): Promise<void>;
+  /** Start the podman machine the remote runtime lives in (macOS/Windows
+   * only — a no-op on Linux, where there is no machine to start). Throws
+   * with podman's own first line when the start fails. */
+  startMachine(): Promise<void>;
   /** One agent's machine. The same agent always gets the same manager. */
   machine(agentId: string): VmManager;
   /** Stop every machine this host has seen (app shutdown). A machine nobody

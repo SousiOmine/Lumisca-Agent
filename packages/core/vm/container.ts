@@ -36,7 +36,7 @@ import { hostGpuDevice } from "./host-gpu.ts";
 import { createHostStatusProbe } from "./host-status.ts";
 import { createImageManager } from "./image.ts";
 import { createMachineManager } from "./machine-manager.ts";
-import { execArgv } from "./podman.ts";
+import { detail, execArgv, podman } from "./podman.ts";
 import type { VmHost, VmHostOptions, VmManager, VmProgress } from "./types.ts";
 
 export { containerFilesDigest } from "./image.ts";
@@ -53,6 +53,7 @@ export type {
 
 export function createVmHost(options: VmHostOptions): VmHost {
   const run = options.run ?? runVmCommand;
+  const platform = options.platform ?? process.platform;
   const report = (progress: VmProgress) => options.onProgress?.(progress);
   // Asked at the calls that create a container and at the status read that
   // judges one, not captured here: the answer is the host's current state,
@@ -68,6 +69,7 @@ export function createVmHost(options: VmHostOptions): VmHost {
   const probe = createHostStatusProbe({
     run,
     isImageStale: () => image.isStale(),
+    platform,
   });
   const image = createImageManager({
     run,
@@ -103,6 +105,22 @@ export function createVmHost(options: VmHostOptions): VmHost {
   return {
     status: (statusOptions) => probe.read(statusOptions?.fresh === true),
     ensureImage: () => image.ensure(),
+    async startMachine() {
+      // A local runtime has no managed VM to start; on macOS and Windows
+      // podman itself runs inside one, and the machine's boot takes long
+      // enough that the command gets its own two minutes.
+      if (platform !== "darwin" && platform !== "win32") return;
+      const result = await run(podman(["machine", "start"]), {
+        timeoutMs: 120_000,
+        maxOutput: 8192,
+      });
+      if (result.exitCode !== 0) {
+        throw new Error(detail(result));
+      }
+      // The verdict that said "stopped" is now wrong — let the next read
+      // ask again rather than answer from before the start.
+      probe.invalidate();
+    },
     get building() {
       return image.building;
     },

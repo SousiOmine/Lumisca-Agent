@@ -30,6 +30,24 @@ export function stellaAvailability(status: {
         code: "podman_missing",
         detail: status.reason,
       };
+    case "machine_missing":
+      return {
+        available: false,
+        code: "machine_missing",
+        detail: status.reason,
+      };
+    case "machine_stopped":
+      return {
+        available: false,
+        code: "machine_stopped",
+        detail: status.reason,
+      };
+    case "machine_low_memory":
+      return {
+        available: false,
+        code: "machine_low_memory",
+        detail: status.reason,
+      };
     case "podman_unusable":
       // podman answers, so the old check said "available" and the machine
       // was offered — then failed minutes into an image build with a message

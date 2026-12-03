@@ -90,7 +90,13 @@ export type StellaAvailability =
   | { available: true }
   | {
       available: false;
-      code: "vm_not_set_up" | "podman_missing" | "podman_unusable";
+      code:
+        | "vm_not_set_up"
+        | "podman_missing"
+        | "podman_unusable"
+        | "machine_missing"
+        | "machine_stopped"
+        | "machine_low_memory";
       detail: string;
     };
 
