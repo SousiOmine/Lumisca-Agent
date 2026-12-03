@@ -517,8 +517,22 @@ export function App({ initialData }: AppProps): ReactElement {
           <div className="msg">
             <div className="msg-body">
               <p className="error-text" role="alert">
-                {t("chat.stella.refused", { reason: nav.refusedStella })}
+                {t("chat.stella.refused", {
+                  reason: nav.refusedStella.reason,
+                })}
               </p>
+              {nav.refusedStella.code === "machine_stopped" && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={nav.startingStellaMachine}
+                  onClick={() => void nav.startStellaMachine()}
+                >
+                  {nav.startingStellaMachine
+                    ? t("chat.stella.machineStarting")
+                    : t("chat.stella.machineStart")}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"

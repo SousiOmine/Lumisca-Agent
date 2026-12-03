@@ -84,6 +84,9 @@ export function useAppMode(mode: AppMode | null): {
   status: StellaStatus | null;
   /** Validate `next`; rejects when the server refuses it. */
   choose: (next: AppMode) => Promise<void>;
+  /** Re-read the server's verdict now — the poll's answer, on demand (a
+   * machine the notice just started must not wait for the next tick). */
+  reload: () => Promise<void>;
 } {
   const [status, setStatus] = useState<StellaStatus | null>(null);
   // Guards against a stale response: the machine's status is polled and
@@ -128,5 +131,5 @@ export function useAppMode(mode: AppMode | null): {
     }
   }, []);
 
-  return { status, choose };
+  return { status, choose, reload };
 }

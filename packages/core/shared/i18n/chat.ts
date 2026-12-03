@@ -322,6 +322,31 @@ export const chat = {
     ja: "Lumiscaモードの仮想マシンがこのインストールに設定されていません。",
     en: "Lumisca mode's virtual machine is not set up for this installation.",
   },
+  /** macOS/Windows: podman has no managed VM to run containers in. On those
+   * platforms this also covers a missing podman — Podman Desktop ships
+   * both the CLI and the machine it needs. */
+  "chat.stella.unavailable.machineMissing": {
+    ja: "LumiscaモードにはPodmanの仮想マシンが必要です。Podman Desktopを入れてマシンを作成してください。",
+    en: "Lumisca mode needs a Podman machine. Install Podman Desktop and create a machine.",
+  },
+  /** macOS/Windows: the machine exists but is asleep; the notice offers a
+   * start button, so the sentence only needs to say it is stopped. */
+  "chat.stella.unavailable.machineStopped": {
+    ja: "Podmanマシンが停止しています。起動するとLumiscaモードを使えます。",
+    en: "The Podman machine is stopped. Start it and Lumisca mode is ready.",
+  },
+  /** macOS/Windows: the machine runs but cannot fit the container's 3 GiB
+   * next to its own OS; the fix is one command line. */
+  "chat.stella.unavailable.machineLowMemory": {
+    ja: "Podmanマシンのメモリが足りません。podman machine set --memory 6144を実行してマシンを再起動してください。",
+    en: "The Podman machine needs more memory. Run podman machine set --memory 6144 and restart the machine.",
+  },
+  /** The notice's action when the verdict is machine_stopped. */
+  "chat.stella.machineStart": { ja: "マシンを起動", en: "Start machine" },
+  "chat.stella.machineStarting": {
+    ja: "起動中…",
+    en: "Starting…",
+  },
   "chat.stella.agents.new": { ja: "新しいエージェント", en: "New agent" },
   "chat.stella.agents.name": { ja: "名前", en: "Name" },
   /** Both fields are optional, and the form has to say so: a field that looks

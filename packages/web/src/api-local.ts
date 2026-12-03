@@ -256,6 +256,12 @@ export const api = {
   /** What this server can do for stella mode. The chosen mode is the
    * client's own (hooks/useAppMode.ts), so it is not read here. */
   getStellaStatus: () => request<StellaStatus>(`/api${paths.stellaStatus}`),
+  /** Start the podman machine the remote runtime lives in (macOS/Windows;
+   * a no-op elsewhere). */
+  startStellaMachine: () =>
+    request<{ ok: true }>(`/api${paths.stellaMachineStart}`, {
+      method: "POST",
+    }),
   /** One agent's machine: running, asleep, or being started. */
   getStellaAgentStatus: (agentId: string) =>
     request<StellaMachineStatus>(

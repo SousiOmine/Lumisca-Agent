@@ -125,5 +125,11 @@ export function stellaUnavailableReason(
       return t("chat.stella.unavailable.podmanUnusable");
     case "vm_not_set_up":
       return t("chat.stella.unavailable.vmNotSetUp");
+    case "machine_missing":
+      return t("chat.stella.unavailable.machineMissing");
+    case "machine_stopped":
+      return t("chat.stella.unavailable.machineStopped");
+    case "machine_low_memory":
+      return t("chat.stella.unavailable.machineLowMemory");
   }
 }

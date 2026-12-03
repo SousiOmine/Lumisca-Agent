@@ -1,4 +1,4 @@
-import type { AppMode } from "@lumisca/core/shared";
+import type { AppMode, StellaAvailability } from "@lumisca/core/shared";
 import { errorMessage } from "@lumisca/core/shared";
 import {
   useCallback,
@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks";
+import { api } from "../api.ts";
 import { useCodeModeEnabled } from "../codeMode.ts";
 import type { SettingsCategory } from "../components/SettingsModal.tsx";
 import { stellaUnavailableReason, t as translate, useLocale } from "../i18n.ts";
@@ -19,6 +20,26 @@ import {
 import type { StellaStatus } from "../types.ts";
 import { rememberMode, startMode, useAppMode } from "./useAppMode.ts";
 import { useRoute } from "./useRoute.ts";
+
+type AvailabilityCode = Extract<
+  StellaAvailability,
+  { available: false }
+>["code"];
+
+const AVAILABILITY_CODES: ReadonlySet<string> = new Set([
+  "vm_not_set_up",
+  "podman_missing",
+  "podman_unusable",
+  "machine_missing",
+  "machine_stopped",
+  "machine_low_memory",
+]);
+
+/** Whether an error message is an availability code — `choose` rejects
+ * with the code as the message, so a refusal keeps its kind. */
+function isAvailabilityCode(text: string): text is AvailabilityCode {
+  return AVAILABILITY_CODES.has(text);
+}
 
 /**
  * Where the app is: the address, the mode it shows, and the moves every
@@ -50,10 +71,19 @@ export interface AppNavigation {
   /** What this server can do for stella mode, and how its machine is doing
    * (null while the first read is in flight). */
   machineStatus: StellaStatus | null;
-  /** Why Lumisca did not open, or null. */
-  refusedStella: string | null;
+  /** Why Lumisca did not open, or null. The availability code rides along
+   * so the notice can offer the one refusal a button fixes (a stopped
+   * podman machine can be started). */
+  refusedStella: {
+    reason: string;
+    code: Extract<StellaAvailability, { available: false }>["code"] | null;
+  } | null;
   /** Take the refusal off the screen. */
   dismissRefusedStella: () => void;
+  /** The notice's action for machine_stopped: boot the podman machine and
+   * re-read the verdict. True while the start is in flight. */
+  startStellaMachine: () => Promise<void>;
+  startingStellaMachine: boolean;
   /** Switch modes in one press from the app menu. */
   switchMode: (next: AppMode) => Promise<void>;
   /** Move to another settings category (a navigation: the address names the
@@ -168,9 +198,12 @@ export function useAppNavigation({
   const machineStatus = appMode.status;
   /** Why Lumisca did not open: the server refused it, either for an address
    * that names it or for the app menu's switch, which has no chooser left to
-   * keep the reason in. */
-  const [refusedStella, setRefusedStella] = useState<string | null>(null);
+   * keep the reason in. The code is kept beside the sentence: one refusal —
+   * a stopped podman machine — carries a fix the notice can offer. */
+  const [refusedStella, setRefusedStella] =
+    useState<AppNavigation["refusedStella"]>(null);
   const dismissRefusedStella = useCallback(() => setRefusedStella(null), []);
+  const [startingStellaMachine, setStartingStellaMachine] = useState(false);
   // A mode whose whole premise is a virtual machine has no honest degraded
   // form: an address that names stella on a server that cannot run it lands
   // on code mode's top, with the reason on screen. A switch made from the
@@ -188,9 +221,12 @@ export function useAppNavigation({
       return;
     }
     if (mode !== "stella") return;
-    setRefusedStella(
-      stellaUnavailableReason(translate, machineStatus.availability),
-    );
+    setRefusedStella({
+      reason: stellaUnavailableReason(translate, machineStatus.availability),
+      code: machineStatus.availability.available
+        ? null
+        : machineStatus.availability.code,
+    });
     if (codeMode) {
       // The settings dialog stays open if it was: the reader may be on the
       // page that offers the switch this fallback depends on.
@@ -324,11 +360,45 @@ export function useAppNavigation({
         setRefusedStella(null);
         replaceUrl(modeTop(next));
       } catch (failure) {
-        setRefusedStella(errorMessage(failure));
+        // choose() rejects with the availability code as the message: the
+        // notice shows the translated sentence and keeps the code, so a
+        // stopped machine still offers its start button here.
+        const message = errorMessage(failure);
+        const code = isAvailabilityCode(message) ? message : null;
+        setRefusedStella({
+          reason:
+            code === null
+              ? message
+              : stellaUnavailableReason(translate, {
+                  available: false,
+                  code,
+                  detail: "",
+                }),
+          code,
+        });
       }
     },
     [appMode.choose, mode, replaceUrl],
   );
+
+  /** The notice's one actionable refusal: a stopped podman machine can be
+   * started. Afterwards the verdict is re-read — the effect above clears
+   * the refusal when the machine answers, and a failure keeps the code so
+   * the button stays for a retry under the new sentence. */
+  const startStellaMachine = useCallback(async () => {
+    setStartingStellaMachine(true);
+    try {
+      await api.startStellaMachine();
+      await appMode.reload();
+    } catch (failure) {
+      setRefusedStella((current) => ({
+        reason: errorMessage(failure),
+        code: current?.code ?? null,
+      }));
+    } finally {
+      setStartingStellaMachine(false);
+    }
+  }, [appMode.reload]);
 
   return {
     route,
@@ -337,6 +407,8 @@ export function useAppNavigation({
     machineStatus,
     refusedStella,
     dismissRefusedStella,
+    startStellaMachine,
+    startingStellaMachine,
     switchMode,
     openSettingsAt,
     openSettings,
