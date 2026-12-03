@@ -44,6 +44,7 @@ export const INTEGRATION_MARKERS: readonly RegExp[] = [
 /** Test files `test:unit` must not run: they read or write the real file
  * system, bind a port, spawn a process, open a database, or need podman. */
 export const INTEGRATION_SUITE: readonly string[] = [
+  "packages/core/acp/acp_e2e_test.ts",
   "packages/core/agent/sdk-tool-execution_test.ts",
   "packages/core/ai/prefix-cache.e2e_test.ts",
   "packages/core/browser/client_test.ts",
