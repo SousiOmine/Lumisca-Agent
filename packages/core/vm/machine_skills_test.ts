@@ -46,6 +46,7 @@ function fakeHost(): VmHost {
     status: (): Promise<VmHostStatus> =>
       Promise.resolve({ state: "ready", reason: "" }),
     ensureImage: () => Promise.resolve(),
+    startMachine: () => Promise.resolve(),
     machine: () => manager,
     stopAll: () => Promise.resolve(),
     retireLegacy: () => Promise.resolve(),

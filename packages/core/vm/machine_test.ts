@@ -45,6 +45,7 @@ function fakeHost(): {
     status: (): Promise<VmHostStatus> =>
       Promise.resolve({ state: "ready", reason: "" }),
     ensureImage: () => Promise.resolve(),
+    startMachine: () => Promise.resolve(),
     machine: (agentId) => {
       const known = managers.get(agentId);
       if (known !== undefined) return known;

@@ -118,6 +118,10 @@ function makeRunner(script: Script): {
   const calls: string[][] = [];
   const run: VmCommandRunner = (command) => {
     const argv = [...command];
+    // argv[0] may be an absolute path (podman resolution answers the binary
+    // it found); the answers and call assertions all write `podman ...`,
+    // so the basename is what is matched and recorded.
+    argv[0] = argv[0]?.replace(/^.*[\\/]/, "") ?? "";
     calls.push(argv);
     const joined = argv.join(" ");
     for (const answer of script.answers) {

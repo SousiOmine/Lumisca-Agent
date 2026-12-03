@@ -161,6 +161,32 @@ test("stella availability: podman missing is not", async () => {
   }
 });
 
+test("stella machine start: the service reaches the attached host", async () => {
+  const core = forTestingCore([fauxProvider().provider]);
+  const host = fakeStellaHost({ status: RUNNING });
+  core.services.stellaMachines.setStellaVm(host);
+  try {
+    await core.services.stellaMachines.startStellaMachine();
+    assertEquals(host.machineStarts, 1);
+  } finally {
+    await core.close();
+  }
+});
+
+test("stella machine start: no host is an 'unavailable' error", async () => {
+  const core = forTestingCore([fauxProvider().provider]);
+  try {
+    const error = await assertRejects(
+      () => core.services.stellaMachines.startStellaMachine(),
+      CoreError,
+      "not set up",
+    );
+    assertEquals(error.kind, "unavailable");
+  } finally {
+    void core.close();
+  }
+});
+
 test("stella agents: the starter agent exists once and is the default", async () => {
   const core = await stellaCore(RUNNING);
   try {

@@ -89,6 +89,7 @@ const EXPECTED: Array<[method: string, template: string]> = [
   ["GET", paths.sessionVisual],
   ["GET", paths.sessionAttachment],
   ["GET", paths.stellaStatus],
+  ["POST", paths.stellaMachineStart],
   ["GET", paths.stellaAgents],
   ["POST", paths.stellaAgents],
   ["PATCH", paths.stellaAgent],

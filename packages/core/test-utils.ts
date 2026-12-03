@@ -408,7 +408,7 @@ export function fakeStellaHost(
     /** The screen port every machine reports. */
     vncPort?: number | null;
   } = {},
-): VmHost & { starts: string[]; stops: string[] } {
+): VmHost & { starts: string[]; stops: string[]; machineStarts: number } {
   const initial: VmStatus = options.status ?? {
     state: "running",
     vncPort: 49153,
@@ -418,6 +418,7 @@ export function fakeStellaHost(
   const managers = new Map<string, VmManager>();
   const starts: string[] = [];
   const stops: string[] = [];
+  let machineStarts = 0;
   const port = options.vncPort === undefined ? 49152 : options.vncPort;
 
   const managerFor = (agentId: string): VmManager => {
@@ -467,6 +468,10 @@ export function fakeStellaHost(
           : { state: "ready", reason: "" },
       ),
     ensureImage: () => Promise.resolve(),
+    startMachine: () => {
+      machineStarts += 1;
+      return Promise.resolve();
+    },
     machine: managerFor,
     stopAll: async () => {
       for (const agentId of managers.keys()) {
@@ -480,5 +485,8 @@ export function fakeStellaHost(
     building: false,
     starts,
     stops,
+    get machineStarts() {
+      return machineStarts;
+    },
   };
 }
