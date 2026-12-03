@@ -146,6 +146,21 @@ export class StellaMachineService {
     return await this.deps.machine.availability();
   }
 
+  /** Start the podman machine the remote runtime lives in (the notice's
+   * button on macOS/Windows). On a Linux host — where there is no managed
+   * machine — the host's start is a no-op and the endpoint just answers
+   * ok; no attached host is an error. */
+  async startStellaMachine(): Promise<void> {
+    const host = this.deps.machine.get();
+    if (host === undefined) {
+      throw new CoreError(
+        "the virtual machine is not set up for this installation",
+        "unavailable",
+      );
+    }
+    await host.startMachine();
+  }
+
   // --- stella agents (the agent of each conversation) -----------------------
 
   /** The agents in the sidebar, most recently used first. */

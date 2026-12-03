@@ -91,6 +91,7 @@ export const paths = {
 
   // --- stella agents -------------------------------------------------------
   stellaStatus: "/stella/status",
+  stellaMachineStart: "/stella/host/machine/start",
   stellaAgents: "/stella/agents",
   stellaAgent: agent,
   stellaAgentMachine: `${agent}/machine`,

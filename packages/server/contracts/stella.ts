@@ -64,6 +64,9 @@ export interface StellaApi {
   setStellaAgentIdentity(id: string, content: string): StellaAgent;
   deleteStellaAgent(id: string): Promise<void>;
   getStellaStatus(): Promise<StellaStatus>;
+  /** Start the podman machine the runtime lives in (macOS/Windows). A
+   * no-op on Linux; throws with podman's first line when the start fails. */
+  startStellaMachine(): Promise<void>;
   /** One agent's machine, as the screen pane draws it. */
   getStellaAgentStatus(agentId: string): Promise<StellaMachineStatus>;
   /** Wake one agent's machine without a prompt (the pane's wake button). */

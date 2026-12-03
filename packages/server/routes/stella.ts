@@ -60,6 +60,15 @@ export function stellaRoutes(
     return c.json(status);
   });
 
+  /** Start the podman machine the remote runtime lives in — the button the
+   * "machine stopped" notice offers on macOS and Windows. On Linux (and
+   * any host without a managed VM) the start is a no-op that still
+   * answers ok, so the client does not branch on the platform. */
+  app.post(routePath(paths.stellaMachineStart), async (c) => {
+    await core.startStellaMachine();
+    return c.json({ ok: true });
+  });
+
   /** One agent's machine: whether it is running, asleep or being started.
    * The client polls this for the conversation it has open, so the screen
    * pane can say "asleep" instead of failing to connect, and offer to wake

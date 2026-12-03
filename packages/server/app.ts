@@ -322,6 +322,8 @@ export function createApp(
         deleteStellaAgent: (id) =>
           core.services.stellaAgents.deleteStellaAgent(id),
         getStellaStatus: () => core.services.stellaMachines.getStellaStatus(),
+        startStellaMachine: () =>
+          core.services.stellaMachines.startStellaMachine(),
         getStellaAgentStatus: (agentId) =>
           core.services.stellaMachines.stellaAgentStatus(agentId),
         wakeStellaAgent: (agentId) =>
