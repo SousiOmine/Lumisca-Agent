@@ -97,11 +97,11 @@
    *   lg    dialogs and the floating cards inside the chat
    *   xl    the composer, a user's message
    *   pill  buttons, tags, toggles: anything read as a capsule */
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 26px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 11px;
+  --radius-xl: 13px;
   --radius-pill: 999px;
 
   /* The margin a floating pane leaves around itself (stella's panes, the
