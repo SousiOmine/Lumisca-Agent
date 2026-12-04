@@ -734,7 +734,15 @@ a.msg-attachment-file.checking {
   user-select: none;
 }
 
-.md-code-copy {
+.md-code-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.md-code-copy,
+.md-code-wrap {
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   font-size: var(--type-11-5);
@@ -744,7 +752,8 @@ a.msg-attachment-file.checking {
     color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
-.md-code-copy:hover {
+.md-code-copy:hover,
+.md-code-wrap:hover {
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -753,11 +762,27 @@ a.msg-attachment-file.checking {
   color: var(--ok);
 }
 
+/* Wrapping is off by default: a line of code is easier to read unbroken, and
+   a block that scrolls says so by its own overflow. The header's control turns
+   it on for the block it belongs to, and stays pressed while it is on. */
+.md-code-wrap[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .msg-body .md-code-block pre {
   margin: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+/* A wrapped block breaks inside a word when it has to: a path or a base64
+   line has no space to break at, and that is exactly the line this control
+   is for. */
+.md-code-block[data-wrap="true"] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* A mermaid fence: the source until the client draws it, then the picture
@@ -1312,7 +1337,8 @@ a.msg-attachment-file.checking {
     padding: 8px 12px;
   }
 
-  .md-code-copy {
+  .md-code-copy,
+  .md-code-wrap {
     padding: 8px 12px;
   }
 }

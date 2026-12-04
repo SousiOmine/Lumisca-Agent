@@ -933,6 +933,9 @@ export const chat = {
   "chat.message.rewind": { ja: "入力欄に戻す", en: "Restore to composer" },
   "chat.message.copy": { ja: "コピー", en: "Copy" },
   "chat.message.copied": { ja: "コピーしました", en: "Copied" },
+  /** The control in a code block's header that wraps long lines. It stays
+   * pressed while the block is wrapped, so the label names the state. */
+  "chat.message.wrap": { ja: "折り返し", en: "Wrap" },
   /** A list that failed to load, said where it was needed: the empty state
    * of the same list would otherwise be indistinguishable from an outage. */
   "chat.skills.unavailable": {

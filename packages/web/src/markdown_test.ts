@@ -248,6 +248,17 @@ test("code blocks carry a language label and a copy control", () => {
   );
 });
 
+test("code blocks carry a wrap control that starts off", () => {
+  // A line long enough to scroll is the case this control exists for: the
+  // block scrolls until the reader presses the control in its own header.
+  const html = render("```ts\nconst n = 1;\n```");
+  assertStringIncludes(html, "data-code-wrap");
+  assertStringIncludes(html, 'aria-pressed="false"');
+  assertStringIncludes(html, ">Wrap</button>");
+  // The wrap control and the copy control share the header's right side.
+  assertStringIncludes(html, '<span class="md-code-controls">');
+});
+
 test("tables are wrapped for horizontal scrolling", () => {
   const html = render("| a | b |\n| - | - |\n| 1 | 2 |");
   assertEquals(html.includes('<div class="md-table-wrap"><table>'), true);

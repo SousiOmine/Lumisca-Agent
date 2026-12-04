@@ -102,11 +102,18 @@ function codeBlock(source: string, rawLang: string, t: Translator): string {
   const lang = rawLang.trim().split(/\s+/)[0] ?? "";
   const langAttr = lang ? ` class="language-${escapeHtml(lang)}"` : "";
   const copyLabel = escapeHtml(t("chat.message.copy"));
+  const wrapLabel = escapeHtml(t("chat.message.wrap"));
+  // A long line scrolls sideways until the reader asks for wrapping. The
+  // control is a toggle the client flips through its delegated listener (see
+  // MarkdownBlock): the block is markup, so the state lives on the element.
   return (
     `<div class="md-code-block">` +
     `<div class="md-code-header">` +
     `<span class="md-code-lang">${escapeHtml(lang)}</span>` +
+    `<span class="md-code-controls">` +
+    `<button type="button" class="md-code-wrap" data-code-wrap aria-pressed="false" aria-label="${wrapLabel}" title="${wrapLabel}">${wrapLabel}</button>` +
     `<button type="button" class="md-code-copy" data-code-copy aria-label="${copyLabel}" title="${copyLabel}">${copyLabel}</button>` +
+    `</span>` +
     `</div>` +
     `<pre><code${langAttr}>${escapeHtml(source)}</code></pre>` +
     `</div>`

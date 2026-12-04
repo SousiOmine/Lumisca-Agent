@@ -57,6 +57,12 @@ const folder = basename(repoRoot);
 /** The demo's directory listing (the shell differs per OS). */
 const LIST_COMMAND = OS === "windows" ? "dir" : "ls -la";
 
+/** One line no viewport holds: the demo replies to a prompt mentioning
+ * "wrap" with this, so the code block's wrap control has something to
+ * wrap. */
+const DEMO_LONG_LINE =
+  '{"version":"2026.12.4","bundle":"index-9f3c2a1b4d5e6f70.js","integrity":"sha384-2a1f9c0e7b4d8f6a3c5e2b9d0f7a4c1e8b6d3f0a9c7e4b2d5f8a1c6e3b0d7f4a2c9e5b8d1f6a3c0e7b4d2f9a5c8e1b6d3f0a7c4e9b2d5f8a1c3e6b0d7f4a2c9e5b8d1f6a","entry":"/api/sessions/3f2b8c7e51d44a9f8e7c2b0d9a6f4c11/visual/index-9f3c2a1b4d5e6f70.js"}';
+
 /** The app card the demo's `send_chat` answer writes into its text. */
 const DEMO_UI = JSON.stringify({
   version: 1,
@@ -183,6 +189,15 @@ function respond(context: StreamRequest): AssistantMessage {
         '  D -->|"いいえ"| F["構成を見直す"]\n' +
         "```\n\n" +
         "図のあとの文です。",
+    );
+  }
+  if (text.includes("wrap")) {
+    return fauxAssistantMessage(
+      "## 折り返しの確認\n\n" +
+        "```json\n" +
+        DEMO_LONG_LINE +
+        "\n```\n\n" +
+        "折り返さない場合は横に流れます。",
     );
   }
   if (text.includes(TOOL_READ)) {

@@ -51,12 +51,26 @@ export const MarkdownBlock = memo(function MarkdownBlock({
     return watchTheme(() => hydrateMermaid(node, t));
   }, [html, t]);
   // The rendered HTML cannot carry per-element handlers (the markup is a
-  // string), so one listener answers for both controls inside it: code-block
-  // copy buttons and the session's own visual assets (a remote image in prose
-  // is not the session's to open at full size).
+  // string), so one listener answers for every control inside it: a code
+  // block's wrap and copy buttons, and the session's own visual assets (a
+  // remote image in prose is not the session's to open at full size).
   const onClick = (event: MouseEvent) => {
     const target = event.target;
     if (target instanceof Element) {
+      // Wrapping is a state of the block, not of the page: the reader may
+      // want it on one long line and off on the next.
+      const wrapButton = target.closest<HTMLButtonElement>(
+        "button[data-code-wrap]",
+      );
+      if (wrapButton !== null) {
+        const block = wrapButton.closest<HTMLElement>(".md-code-block");
+        if (block !== null) {
+          const wrapped = block.dataset.wrap !== "true";
+          block.dataset.wrap = wrapped ? "true" : "false";
+          wrapButton.setAttribute("aria-pressed", wrapped ? "true" : "false");
+        }
+        return;
+      }
       const copyButton = target.closest<HTMLButtonElement>(
         "button[data-code-copy]",
       );
