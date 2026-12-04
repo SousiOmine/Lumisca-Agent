@@ -30,6 +30,11 @@ function safeImageHref(href: string): string {
  * picture, not code: the model writes the SVG element, the reply shows it. */
 const SVG_FENCE = "svg";
 
+/** A fence tagged `mermaid` is a diagram description: the client draws it
+ * into a picture (see web/src/mermaid.ts). The markup here carries the
+ * source, because drawing needs the DOM and the reply is built as a string. */
+const MERMAID_FENCE = "mermaid";
+
 /** What one render call needs beyond the text. */
 export interface MarkdownOptions {
   /** URL base of the rendered session's visual assets, ending with "/"
@@ -77,8 +82,9 @@ function rendererFor(options: MarkdownOptions): RendererObject {
       // A fence that is still streaming is not a diagram yet: rendering one
       // per delta would decode the same incomplete picture over and over, and
       // the picture appears the moment the closing fence arrives.
-      if (token.lang === SVG_FENCE && isClosedFence(token.raw)) {
-        return svgVisual(token.text, t);
+      if (isClosedFence(token.raw)) {
+        if (token.lang === SVG_FENCE) return svgVisual(token.text, t);
+        if (token.lang === MERMAID_FENCE) return mermaidFigure(token.text, t);
       }
       return codeBlock(token.text, token.lang ?? "", t);
     },
@@ -103,6 +109,27 @@ function codeBlock(source: string, rawLang: string, t: Translator): string {
     `<button type="button" class="md-code-copy" data-code-copy aria-label="${copyLabel}" title="${copyLabel}">${copyLabel}</button>` +
     `</div>` +
     `<pre><code${langAttr}>${escapeHtml(source)}</code></pre>` +
+    `</div>`
+  );
+}
+
+/** A diagram the agent described in a `mermaid` fence.
+ *
+ * The block looks like any other fenced code until the client draws it: the
+ * source is the content, so a diagram that cannot be drawn still reads, and
+ * a reply that is still streaming shows the text it has. web/src/mermaid.ts
+ * finds these blocks after the HTML is in the document and replaces the
+ * source with the picture. */
+function mermaidFigure(source: string, t: Translator): string {
+  const copyLabel = escapeHtml(t("chat.message.copy"));
+  return (
+    `<div class="md-code-block md-mermaid" data-mermaid data-mermaid-state="pending">` +
+    `<div class="md-code-header">` +
+    `<span class="md-code-lang">mermaid</span>` +
+    `<button type="button" class="md-code-copy" data-code-copy aria-label="${copyLabel}" title="${copyLabel}">${copyLabel}</button>` +
+    `</div>` +
+    `<div class="md-mermaid-stage"></div>` +
+    `<pre><code class="language-mermaid">${escapeHtml(source)}</code></pre>` +
     `</div>`
   );
 }

@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import { createTranslator, MAX_VISUAL_SVG_BYTES } from "@lumisca/core/shared";
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "@std/assert";
 import { type MarkdownOptions, renderMarkdown } from "./markdown.ts";
 
 /** Render with the options every call site supplies: the session's asset
@@ -169,6 +169,31 @@ test("a fence that is still streaming stays code until it closes", () => {
   assertEquals(open.includes("<pre>"), true);
   const closed = render("```svg\n" + DIAGRAM + "\n```");
   assertEquals(closed.includes('class="visual-svg"'), true);
+});
+
+test("a mermaid fence keeps its source until the client draws it", () => {
+  // The picture needs the DOM, and this call only builds a string: the block
+  // carries the source, the copy control and the state the drawing module
+  // looks for (see mermaid.ts).
+  const html = render("```mermaid\nflowchart TD\n  A-->B\n```");
+  assertStringIncludes(html, 'class="md-code-block md-mermaid"');
+  assertStringIncludes(html, 'data-mermaid-state="pending"');
+  assertStringIncludes(html, 'class="md-mermaid-stage"');
+  assertStringIncludes(html, 'class="language-mermaid"');
+  assertStringIncludes(html, "flowchart TD");
+  assertStringIncludes(html, "data-code-copy");
+});
+
+test("a mermaid fence still streaming stays a plain code block", () => {
+  const open = render("```mermaid\nflowchart TD");
+  assertEquals(open.includes("data-mermaid"), false);
+  assertEquals(open.includes("<pre>"), true);
+});
+
+test("a mermaid fence escapes its source", () => {
+  const html = render('```mermaid\nflowchart TD\n  A["<script>"] --> B\n```');
+  assertEquals(html.includes("<script>"), false);
+  assertEquals(html.includes("&lt;script&gt;"), true);
 });
 
 test("the render parser keeps no state across calls", () => {

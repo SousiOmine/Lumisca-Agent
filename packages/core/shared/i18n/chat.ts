@@ -232,6 +232,10 @@ export const chat = {
     ja: "図が大きすぎます。上限は{limit}です。",
     en: "Diagram is too large. The limit is {limit}.",
   },
+  "chat.visual.error.mermaid": {
+    ja: "図を描画できません",
+    en: "Could not draw the diagram",
+  },
   "chat.visual.error.source": { ja: "ソースを表示", en: "Show source" },
 
   // --- attachments (files the agent sends to the user) --------------------

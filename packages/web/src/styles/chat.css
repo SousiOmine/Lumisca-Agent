@@ -760,6 +760,45 @@ a.msg-attachment-file.checking {
   background: transparent;
 }
 
+/* A mermaid fence: the source until the client draws it, then the picture
+   (see web/src/mermaid.ts). The empty stage takes no space while pending, so
+   a diagram that is still being drawn reads as the code it was. */
+.md-mermaid[data-mermaid-state="rendered"] .md-mermaid-stage,
+.md-mermaid[data-mermaid-state="error"] .md-mermaid-stage {
+  padding: 12px;
+}
+
+.md-mermaid-stage {
+  overflow-x: auto;
+}
+
+.md-mermaid-stage svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.md-mermaid[data-mermaid-state="rendered"] pre {
+  display: none;
+}
+
+.md-mermaid-error {
+  margin: 0;
+  font-size: var(--type-12-5);
+  color: var(--error);
+}
+
+.md-mermaid-error-title {
+  font-weight: 600;
+}
+
+.md-mermaid-error-reason {
+  font-family: var(--mono);
+  font-size: var(--type-11-5);
+  color: var(--text-dim);
+}
+
 .msg-body code {
   font-family: var(--mono);
   font-size: var(--type-12-5);

@@ -2,6 +2,7 @@ import { memo } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import { renderMarkdown } from "../../markdown.ts";
+import { hydrateMermaid, watchTheme } from "../../mermaid.ts";
 import { Lightbox } from "../Lightbox.tsx";
 
 const CODE_COPY_FEEDBACK_MS = 1500;
@@ -37,6 +38,18 @@ export const MarkdownBlock = memo(function MarkdownBlock({
     () => renderMarkdown(text, { visualBase, t }),
     [text, visualBase, t],
   );
+  // The markup is a string, so a mermaid fence arrives as its source and is
+  // drawn here, once it is in the document. A delta of a streaming reply
+  // replaces the element; the drawing module serves the repeated figure from
+  // its cache. Theme switches repaint the page but not this SVG, so the
+  // document's scheme is watched too.
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = body.current;
+    if (node === null) return;
+    hydrateMermaid(node, t);
+    return watchTheme(() => hydrateMermaid(node, t));
+  }, [html, t]);
   // The rendered HTML cannot carry per-element handlers (the markup is a
   // string), so one listener answers for both controls inside it: code-block
   // copy buttons and the session's own visual assets (a remote image in prose
@@ -85,7 +98,11 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   };
   return (
     <>
-      <div onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      <div
+        ref={body}
+        onClick={onClick}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
       <span className="visually-hidden" role="status">
         {copiedAnnounce ? t("chat.message.copied") : null}
       </span>

@@ -11,7 +11,8 @@ import { forTestingCore } from "@lumisca/core";
  *
  * Then open the printed URL, pick the "E2E Demo" workspace, and open the
  * "e2e-session" session. Prompts mentioning "bash", "read" or "send_chat"
- * exercise the matching tool; anything else answers with markdown.
+ * exercise the matching tool; "mermaid" answers with a diagram; anything
+ * else answers with markdown.
  */
 
 import { basename } from "node:path";
@@ -170,6 +171,19 @@ function respond(context: StreamRequest): AssistantMessage {
         text: `この内容で進めますか。\n\n\`\`\`ui\n${DEMO_UI}\n\`\`\``,
       }),
     ]);
+  }
+  if (text.includes("mermaid")) {
+    return fauxAssistantMessage(
+      "## 処理の流れ\n\n" +
+        "```mermaid\n" +
+        'flowchart TD\n  A["checkpoint を読む"] --> B["層をレベルに分割"]\n' +
+        '  B --> C["既存の重みを対応付ける"]\n' +
+        '  C --> D{"精度が保てるか"}\n' +
+        '  D -->|"はい"| E["学習率を下げる"]\n' +
+        '  D -->|"いいえ"| F["構成を見直す"]\n' +
+        "```\n\n" +
+        "図のあとの文です。",
+    );
   }
   if (text.includes(TOOL_READ)) {
     return fauxAssistantMessage([
