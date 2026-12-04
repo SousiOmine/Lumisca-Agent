@@ -7,6 +7,12 @@
  * file tools are the same tools whether a folder was lent or not, and a
  * description cannot say "right now these two folders exist".
  *
+ * A loan change is published at the moment it happens (see
+ * SessionAgent.sharesChanged): before the next step of a run in flight, or
+ * right away in an idle conversation. The run's start is the fallback, not
+ * the only moment — a loan used to reach the model with the user's next
+ * message, which is later than the agent needs to know.
+ *
  * The publication is the whole list every time, and its absence is meaningful
  * too: when the last loan ends, the conversation is told so, because an agent
  * that keeps trying `/lend/proj` would otherwise read the failures as a broken
@@ -26,6 +32,11 @@ import { describeGrant, shareRootOf } from "./grant.ts";
 
 const TITLE = "Lent folders";
 
+/** The provider name every publication carries. The session agent uses it to
+ * republish this context alone the moment a loan changes (see
+ * SessionAgent.sharesChanged). */
+export const SHARES_CONTEXT = "shares";
+
 /** One loan's line in the context message. */
 function describe(grant: FolderGrant): string {
   return `- ${describeGrant(grant)}`;
@@ -41,9 +52,9 @@ function signatureOf(grants: readonly FolderGrant[]): string {
 }
 
 /**
- * The provider. `grants` is read on every publish attempt (once per run), so a
- * loan made while the user waits for an answer is announced before the next
- * turn without rebuilding anything.
+ * The provider. `grants` is read on every publish attempt (before each run,
+ * and at a loan change), so the list is current whenever the transcript
+ * needs it without rebuilding anything.
  */
 export function createShareProvider(options: {
   grants: () => readonly FolderGrant[];
@@ -63,7 +74,7 @@ export function createShareProvider(options: {
   });
 
   return {
-    name: "shares",
+    name: SHARES_CONTEXT,
     next(): ContextUpdate[] {
       const grants = options.grants();
       const signature = signatureOf(grants);

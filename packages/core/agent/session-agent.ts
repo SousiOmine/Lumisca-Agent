@@ -13,6 +13,7 @@ import type { McpAttachment } from "../mcp/attachment.ts";
 import type { McpServerStatus } from "../mcp/manager.ts";
 import type { Tool } from "../ports/tool.ts";
 import type { MessageRepo } from "../session/messages.ts";
+import { SHARES_CONTEXT } from "../share/context.ts";
 import type { PendingShareRequest, ShareRequestHub } from "../share/request.ts";
 import type { AskAnswer, PromptFileRef, ThinkingLevel } from "../shared/mod.ts";
 import { DEFAULT_LOCALE, type Locale } from "../shared/mod.ts";
@@ -243,6 +244,9 @@ export class SessionAgent {
   /** Dynamic context providers (skill catalog, workspace instructions) and
    * the messages they publish (see context-publisher.ts). */
   private readonly contexts: ContextPublisher;
+  /** A loan changed while a step was running: the share context is published
+   * at the next step boundary (see sharesChanged). */
+  private contextsPending = false;
   /** Set by close(): completion notifications of killed background
    * commands must not reach the discarded agent. */
   private closed = false;
@@ -323,7 +327,17 @@ export class SessionAgent {
       streamFn: options.streamFn,
       sessionId: options.sessionId,
       convertToLlm: (messages) => this.llmView.convert(messages),
-      beforeStep: (signal) => this.compaction.beforeStep(signal),
+      beforeStep: async (signal) => {
+        // A loan changed while this run was working. Between an assistant's
+        // tool call and its result the transcript is not a sequence a request
+        // can carry, so the publish waits for this boundary: the request that
+        // follows carries the current list (see sharesChanged).
+        if (this.contextsPending) {
+          this.contextsPending = false;
+          this.contexts.publish(SHARES_CONTEXT);
+        }
+        await this.compaction.beforeStep(signal);
+      },
       ...(options.onRequestShape !== undefined
         ? { onRequest: options.onRequestShape }
         : {}),
@@ -455,6 +469,24 @@ export class SessionAgent {
 
   get isStreaming(): boolean {
     return this.agent.state.isStreaming;
+  }
+
+  /** The folders lent to this conversation changed.
+   *
+   * The lent-folders context used to be published only as a run's preamble,
+   * so a loan made while the user waited reached the model with their next
+   * message. It is published here instead: at once in an idle conversation,
+   * and at the next step boundary of a run in flight, because between a
+   * tool call and its result the transcript is not a sequence a request can
+   * carry. Publishing the same list twice is harmless: the provider reports
+   * an unchanged value as no update at all. */
+  sharesChanged(): void {
+    if (this.closed) return;
+    if (this.isStreaming || this.rewinder.busy) {
+      this.contextsPending = true;
+      return;
+    }
+    this.contexts.publish(SHARES_CONTEXT);
   }
 
   /** The names of the tools this session was built with. The prompt no

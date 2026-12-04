@@ -48,10 +48,14 @@ export class ContextPublisher {
   }
 
   /** Publish the pending updates as transcript messages, before a run
-   * starts, so the model sees the current value in its first request. */
-  publish(): void {
+   * starts, so the model sees the current value in its first request.
+   * `only` publishes one provider by name: a fact that changes mid-run
+   * (the lent folders) is republished at the next step boundary without
+   * flushing the other providers' pending updates early. */
+  publish(only?: string): void {
     if (this.sink.isClosed()) return;
     for (const provider of this.providers) {
+      if (only !== undefined && provider.name !== only) continue;
       for (const update of provider.next()) {
         const message: ContextMessage = contextMessage(
           provider.name,

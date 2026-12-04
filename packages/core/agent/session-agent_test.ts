@@ -24,6 +24,9 @@ import type { StreamOptions } from "../ai/transport.ts";
 import type { ClientEvent } from "../domain/event.ts";
 import type { NotificationMessage } from "../domain/message.ts";
 import { object, type Tool } from "../ports/tool.ts";
+import { createShareProvider } from "../share/context.ts";
+import type { FolderGrant } from "../share/grant.ts";
+import { grantOf } from "../share/test-utils.ts";
 import { contentText } from "../shared/mod.ts";
 import { AskHub } from "../tools/ask.ts";
 import type {
@@ -87,6 +90,7 @@ function makeAgent(
     fastModel?: SessionAgentOptions["fastModel"];
     titleGeneration?: SessionAgentOptions["titleGeneration"];
     renameSession?: SessionAgentOptions["renameSession"];
+    contextProviders?: SessionAgentOptions["contextProviders"];
   } = {},
 ): SessionAgent {
   return new SessionAgent({
@@ -1389,6 +1393,85 @@ test("a compaction republishes the context its checkpoint left behind", async ()
     .filter(({ message }) => message.role === "context");
   assertEquals(contexts.length, 2);
   assertEquals(contexts.at(-1)!.index > checkpointIndex, true);
+});
+
+// ---- lent folders (see SessionAgent.sharesChanged) -------------------------
+
+test("a loan made while the agent is idle is published at once", async () => {
+  // The share context used to be published only as a run's preamble, so a
+  // loan made between runs reached the model with the user's next message.
+  let grants: FolderGrant[] = [];
+  const provider = createShareProvider({ grants: () => grants });
+  const events: ClientEvent[] = [];
+  const agent = makeAgent(
+    streamSequence([fauxAssistantMessage([fauxText("ok")])]),
+    [],
+    (event) => events.push(event),
+    { contextProviders: [provider] },
+  );
+  assertEquals(agent.messages.length, 0);
+
+  grants = [grantOf()];
+  agent.sharesChanged();
+
+  const contexts = agent.messages.filter((m) => m.role === "context");
+  assertEquals(contexts.length, 1);
+  const context = contexts[0]!;
+  assert(context.role === "context");
+  assert(context.body.includes("lent you these folders"));
+  // Clients heard about the new row now, without a prompt to start a run.
+  assertEquals(
+    events.filter((event) => event.type === "message_end").length,
+    1,
+  );
+
+  // The run that follows does not publish the same list again.
+  await agent.prompt("hello");
+  await agent.waitForIdle();
+  assertEquals(agent.messages.filter((m) => m.role === "context").length, 1);
+});
+
+test("a loan made while a run works reaches the run's next request", async () => {
+  // Appending the context in the middle of a step would put it between an
+  // assistant's tool call and its result; the publish waits for the step
+  // boundary instead, so the very next request carries the list.
+  let grants: FolderGrant[] = [];
+  const provider = createShareProvider({ grants: () => grants });
+  let agent!: SessionAgent;
+  const lendTool: Tool = {
+    name: "lend_tool",
+    label: "Lend",
+    description: "Lends a folder while the run works.",
+    parameters: object({}),
+    execute: () => {
+      grants = [grantOf()];
+      agent.sharesChanged();
+      return Promise.resolve({
+        content: [{ type: "text", text: "lent" }],
+        details: {},
+      });
+    },
+  };
+  agent = makeAgent(
+    streamSequence([
+      fauxAssistantMessage([fauxToolCall("lend_tool", {})]),
+      fauxAssistantMessage([fauxText("read it")]),
+    ]),
+    [lendTool],
+    () => {},
+    { contextProviders: [provider] },
+  );
+  await agent.prompt("lend a folder");
+  await agent.waitForIdle();
+
+  const roles = agent.messages.map((m) => m.role);
+  const resultIndex = roles.indexOf("toolResult");
+  assert(resultIndex > 0);
+  // The tool call and its result stay adjacent: nothing was spliced in.
+  assertEquals(roles[resultIndex - 1], "assistant");
+  // The result is followed by the list, before the answer that used it.
+  assertEquals(roles[resultIndex + 1], "context");
+  assertEquals(roles.lastIndexOf("assistant"), resultIndex + 2);
 });
 
 // ---- notification delivery (see injectNotification) -------------------------

@@ -702,6 +702,11 @@ export function createCoreGraph(
   // showing a folder nobody is serving.
   graph.shareHub.onSharesChange((sessions) => {
     for (const sessionId of sessions) {
+      // The lent folders are a fact the model needs now, not with the user's
+      // next message: the share context is republished before the next step
+      // (see SessionAgent.sharesChanged). Done before the request below is
+      // settled, so a run the loan unblocks reads the list on its first step.
+      graph.pool.get(sessionId)?.sharesChanged();
       // The announcement is also the answer to a pending request: a folder
       // the user lent from the composer's menu settles the card just as
       // their answer to it would, and a withdrawn one settles a
