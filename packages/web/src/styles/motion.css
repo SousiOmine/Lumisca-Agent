@@ -68,6 +68,31 @@
   }
 }
 
+/* A status line swapping its text: the old one leaves upward, the new one
+ * arrives from below. components/AgentActivity.tsx keeps both mounted for the
+ * length of the exit. The travel is in em so it follows the line's size. */
+@keyframes lum-text-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.45em);
+  }
+}
+
+@keyframes lum-text-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes lum-slide-down {
   from {
     opacity: 0;

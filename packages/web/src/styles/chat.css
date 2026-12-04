@@ -998,6 +998,37 @@ a.msg-attachment-file.checking {
   transform: rotate(90deg);
 }
 
+/* The status line's text is replaced as the turn moves on: thinking, then
+ * working, then done. The old line leaves upward while the new one arrives
+ * from below, so the change reads as one line taking another's place rather
+ * than as a word being rewritten in place. AgentActivity renders the outgoing
+ * line for the length of its exit. */
+.activity-status {
+  position: relative;
+  display: inline-block;
+}
+
+.activity-status-text {
+  display: inline-block;
+}
+
+.activity-status-text[data-enter="true"] {
+  animation: lum-text-in var(--lum-dur-mid) var(--lum-ease-out) both;
+}
+
+/* Out of the flow, so the new line takes the room at once instead of waiting
+   for the old one to finish leaving. It is invisible by itself: a reader with
+   animations switched off gets the new text immediately, with the old one
+   sitting transparent on top of it. */
+.activity-status-text[data-exit="true"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  opacity: 0;
+  animation: lum-text-out var(--lum-dur-fast) var(--lum-ease-out) both;
+}
+
 /* Subtle left-to-right sheen while the agent thinks before its first token.
  * Masking keeps the text single-colored in both themes. */
 .agent-activity-thinking {

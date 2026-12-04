@@ -78,6 +78,13 @@
     animation-name: lum-fade-only;
   }
 
+  /* The running turn's status line swapping its text: the travel is the whole
+   * point, since the two lines say the same thing at the same place. Without
+   * it the swap is instant, which is what the reduced reader wants. */
+  .activity-status-text {
+    animation: none;
+  }
+
   /* The machine's screen going full: it is already a fade, and fading is what
    * "reduced" keeps. Named here because the guard asks every animated
    * selector to say what it does under reduced motion, not because the rule
