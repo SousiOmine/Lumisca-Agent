@@ -77,6 +77,7 @@
   .stella-agent,
   .stella-handover,
   .stella-search-panel,
+  .stella-transcript,
   /* The gated entrances (styles/motion.css): the gate changes which rows
    * animate, not what "reduced" means for them. The one exception is the
    * user's capsule, whose flag sits on the row above it. */ [data-enter]
@@ -190,8 +191,10 @@
    * simply appear and vanish at the row it belongs to, which is the state
    * this rule exists to keep honest — the same "keep the fade, drop the
    * travel" answer the rest of this file gives. */
+  /* .fold-text（畳みテキストの展開）も高さの遷移なので、同じく即時にする。 */
   .collapse,
-  .collapse > .collapse-inner > * {
+  .collapse > .collapse-inner > *,
+  .fold-text {
     transition: none;
   }
 

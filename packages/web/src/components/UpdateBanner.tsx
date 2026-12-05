@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { UpdateControls } from "../hooks/useUpdateStatus.ts";
 import { useT } from "../i18n.ts";
+import { Fold } from "./Panel.tsx";
 
 /** The "update ready" strip under the title bar (renders nothing when no
  * updater has something to install). Owns its dismissed state: a new
@@ -62,28 +63,6 @@ export function UpdateBanner({
     status?.latestVersion,
   ]);
 
-  // A replaced bundle outranks everything else this strip can say: the newer
-  // version is already on the server, and what is missing is this page's copy
-  // of the client. Only a reload fetches it, and an installed app has no
-  // address bar and no reload of its own — this button is the one way to ask.
-  if (stale) {
-    return (
-      <div className="update-banner">
-        <IconRefresh size={16} />
-        <span className="update-banner-text">{t("chrome.build.stale")}</span>
-        <button
-          type="button"
-          className="btn push"
-          onClick={() => location.reload()}
-        >
-          {t("chrome.build.reload")}
-        </button>
-      </div>
-    );
-  }
-
-  if (!actionable || dismissed) return null;
-
   const canRestart = restartPending && status?.restartMode !== "none";
   // The server installs the files and takes effect at the next start; the
   // desktop shell bundles the restart with the install, so only it has to
@@ -107,7 +86,25 @@ export function UpdateBanner({
         ? readyText
         : readyText + t("chrome.update.installRestart");
 
-  return (
+  // A replaced bundle outranks everything else this strip can say: the newer
+  // version is already on the server, and what is missing is this page's copy
+  // of the client. Only a reload fetches it, and an installed app has no
+  // address bar and no reload of its own — this button is the one way to ask.
+  const staleBanner = (
+    <div className="update-banner">
+      <IconRefresh size={16} />
+      <span className="update-banner-text">{t("chrome.build.stale")}</span>
+      <button
+        type="button"
+        className="btn push"
+        onClick={() => location.reload()}
+      >
+        {t("chrome.build.reload")}
+      </button>
+    </div>
+  );
+
+  const updateBanner = (
     <div className="update-banner">
       {installing ? (
         <IconLoader2 size={16} className="spin" />
@@ -142,5 +139,14 @@ export function UpdateBanner({
         <IconX size={14} />
       </button>
     </div>
+  );
+
+  // 消えるときは高さごと畳む: 瞬時に unmount すると下の会話がバナーの
+  // 高さ分跳ぶ。開く側はバナー自身の入場アニメだけが走る（Fold は
+  // open=true のままマウントするので遷移しない）。
+  return (
+    <Fold open={stale || (actionable && !dismissed)}>
+      {stale ? staleBanner : updateBanner}
+    </Fold>
   );
 }

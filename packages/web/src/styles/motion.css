@@ -167,6 +167,19 @@
   pointer-events: none;
 }
 
+/* フェードだけの退出。transform をレイアウトに使う面（中央寄せの
+ * translateX 等）は lum-vanish-small の移動でずれてしまうので、
+ * opacity だけを動かす出口が別名で要る。入場の lum-fade と名前を
+ * 分けてあるのは animationend で両者を区別するため。 */
+@keyframes lum-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* ---- waiting and working ------------------------------------------------- */
 
 /* The typing dots of a reply that has not produced text yet: only opacity
@@ -436,4 +449,29 @@
  * outside the animated row and stay behind as two pixels of air. */
 .collapse.below > .collapse-inner > * {
   margin-top: 2px;
+}
+
+/* ---- folded text: a clamp that opens to the full text ---------------------
+ *
+ * 上の disclosure と同じく grid-template-rows を遷移させるが、こちらの
+ * 閉じた高さは「N 行」なので 0fr では書けない。両端はフック
+ * （useFoldHeight）がテキスト要素の clientHeight / scrollHeight を測って
+ * px で書き込み、px どうしの変化をこの transition が補間する。
+ * data-open は開閉の向きだけを伝え、高さ自体は持たない。
+ * ------------------------------------------------------------------------- */
+
+.fold-text {
+  display: grid;
+  transition: grid-template-rows var(--lum-dur-collapse) var(--lum-ease-in-out);
+}
+
+.fold-text[data-open="true"] {
+  transition-timing-function: var(--lum-ease-out);
+}
+
+/* .collapse-inner と同じ理由で、クリップは行そのものではなく内側の要素に
+ * 負う。 */
+.fold-text > .fold-text-inner {
+  min-height: 0;
+  overflow: hidden;
 }

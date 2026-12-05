@@ -1026,6 +1026,14 @@
   gap: 12px;
 }
 
+/* 読み込みの骨組みが履歴に入れ替わる瞬間は「会話面が現れた」入場なので、
+ * 面全体が一度だけフェードする。行ごとの入場は既存の data-enter の
+ * 仕事なのでここでは付けない。code mode の Transcript は hidden で
+ * 保持され切替では再マウントしないため、このクラスは stella 側だけ。 */
+.stella-transcript {
+  animation: lum-fade var(--lum-dur-fast) var(--lum-ease-out) both;
+}
+
 .stella-msg {
   display: flex;
   align-items: flex-start;

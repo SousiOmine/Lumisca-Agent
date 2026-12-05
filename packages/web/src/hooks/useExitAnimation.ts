@@ -42,7 +42,12 @@ const EXIT_SAFETY_MS = 400;
  * その時点では要素は一度も消えていないので、入場アニメがもう一度頭から
  * 再生される（中断からの回帰を破綻なく見せるための既存の答え）。
  */
-export function useExitAnimation(open: boolean): ExitAnimation {
+export function useExitAnimation(
+  open: boolean,
+  // 退出キーフレームが lum-vanish-small 以外の面（transform を
+  // レイアウトに使っていて動かせないもの）は名前を渡す。
+  keyframes: string = EXIT_KEYFRAMES,
+): ExitAnimation {
   const instant = useReducedMotion();
   const { mounted, exiting, done } = usePresence(open, { instant });
 
@@ -54,9 +59,9 @@ export function useExitAnimation(open: boolean): ExitAnimation {
 
   const onAnimationEnd = useCallback(
     (event: AnimationEvent) => {
-      if (event.animationName === EXIT_KEYFRAMES) done();
+      if (event.animationName === keyframes) done();
     },
-    [done],
+    [done, keyframes],
   );
 
   return { mounted, exiting, onAnimationEnd };

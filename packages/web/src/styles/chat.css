@@ -72,6 +72,15 @@
   color: var(--text);
 }
 
+/* スクロールが答えを返している最中にボタンだけ瞬時に消えると残骸のように
+ * 見えるので、opacity だけの短いフェードで消す。transform を含む
+ * lum-vanish-small は中央寄せの translateX(-50%) を上書きするので
+ * 使えない。退出中は戻る操作の対象でもあるのでクリックを拾わせない。 */
+.scroll-bottom-btn[data-exit] {
+  animation: lum-fade-out var(--lum-dur-fast) var(--lum-ease-out) both;
+  pointer-events: none;
+}
+
 .loading-skeleton {
   display: flex;
   flex-direction: column;

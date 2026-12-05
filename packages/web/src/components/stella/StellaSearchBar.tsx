@@ -2,6 +2,7 @@ import { IconSearch, IconX } from "@tabler/icons-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { stellaApi } from "../../api-stella.ts";
 import { formatClockTime, formatDaySeparator } from "../../format.ts";
+import { useFoldHeight } from "../../hooks/useFoldHeight.ts";
 import { useLocale, useT } from "../../i18n.ts";
 import { entryKey } from "../../stella-state.ts";
 import type { StellaEntry } from "../../types.ts";
@@ -27,7 +28,6 @@ export function StellaSearchBar({
   onJumpToEntry,
 }: StellaSearchBarProps) {
   const t = useT();
-  const locale = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<StellaEntry[] | null>(null);
@@ -157,44 +157,84 @@ export function StellaSearchBar({
         <div className="stella-search-results">
           {results.map((entry) => {
             const key = entryKey(entry);
-            const expanded = expandedKey === key;
-            const speaker =
-              entry.role === "user" ? t("chat.stella.search.you") : agentName;
-            const body =
-              entry.text ||
-              [
-                ...entry.attachments.map((file) => file.displayName),
-                ...entry.files.map((file) => file.name),
-              ].join(", ");
             return (
-              <button
+              <SearchHit
                 key={key}
-                type="button"
-                className={`stella-search-hit${expanded ? " expanded" : ""}`}
-                onClick={() => handleSelect(entry)}
-                disabled={jumpingKey !== null}
-                aria-busy={jumpingKey === key || undefined}
-              >
-                <span className="stella-search-hit-meta">
-                  <span className="stella-search-hit-speaker">{speaker}</span>
-                  <span className="stella-search-hit-aside">
-                    <span className="stella-search-hit-time">
-                      {formatDaySeparator(entry.timestamp, locale)}{" "}
-                      {formatClockTime(entry.timestamp, locale)}
-                    </span>
-                    {jumpingKey === key && (
-                      <span className="stella-search-hit-status">
-                        {t("chat.stella.search.jumping")}
-                      </span>
-                    )}
-                  </span>
-                </span>
-                <span className="stella-search-hit-text">{body}</span>
-              </button>
+                entry={entry}
+                agentName={agentName}
+                expanded={expandedKey === key}
+                jumping={jumpingKey !== null}
+                jumpingThis={jumpingKey === key}
+                onSelect={handleSelect}
+              />
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+/** One hit in the list: a jump target, or — when the jump cannot reach the
+ * entry — a folded quote that opens to show what the hit said. The text is
+ * a 2-line clamp, so its open height is the same measured `grid-template-rows`
+ * the routine panel uses (.fold-text), not .collapse's 0fr. */
+function SearchHit({
+  entry,
+  agentName,
+  expanded,
+  jumping,
+  jumpingThis,
+  onSelect,
+}: {
+  entry: StellaEntry;
+  agentName: string;
+  expanded: boolean;
+  jumping: boolean;
+  jumpingThis: boolean;
+  onSelect: (entry: StellaEntry) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const { foldRef, innerRef } = useFoldHeight<
+    HTMLSpanElement,
+    HTMLSpanElement
+  >();
+  const speaker =
+    entry.role === "user" ? t("chat.stella.search.you") : agentName;
+  const body =
+    entry.text ||
+    [
+      ...entry.attachments.map((file) => file.displayName),
+      ...entry.files.map((file) => file.name),
+    ].join(", ");
+  return (
+    <button
+      type="button"
+      className={`stella-search-hit${expanded ? " expanded" : ""}`}
+      onClick={() => onSelect(entry)}
+      disabled={jumping}
+      aria-busy={jumpingThis || undefined}
+    >
+      <span className="stella-search-hit-meta">
+        <span className="stella-search-hit-speaker">{speaker}</span>
+        <span className="stella-search-hit-aside">
+          <span className="stella-search-hit-time">
+            {formatDaySeparator(entry.timestamp, locale)}{" "}
+            {formatClockTime(entry.timestamp, locale)}
+          </span>
+          {jumpingThis && (
+            <span className="stella-search-hit-status">
+              {t("chat.stella.search.jumping")}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="fold-text" ref={foldRef} data-open={expanded}>
+        <span className="fold-text-inner" ref={innerRef}>
+          <span className="stella-search-hit-text">{body}</span>
+        </span>
+      </span>
+    </button>
   );
 }

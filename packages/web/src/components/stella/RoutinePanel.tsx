@@ -19,6 +19,7 @@ import {
   useState,
 } from "preact/hooks";
 import { useExpandableRow } from "../../hooks/useExpandableRow.ts";
+import { useFoldHeight } from "../../hooks/useFoldHeight.ts";
 import { NEVER, useVisibleInterval } from "../../hooks/useVisibleInterval.ts";
 import { useLocale, useT } from "../../i18n.ts";
 import type { RoutineView } from "../../types.ts";
@@ -223,6 +224,9 @@ function RoutinePrompt({ children }: { children: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [folded, setFolded] = useState(false);
   const { open, triggerProps } = useExpandableRow(folded);
+  // 閉じた高さが「3行」なので .collapse の 0fr⇄1fr は使えず、ラッパの
+  // 行高を測った px で遷移させる（useFoldHeight / .fold-text）。
+  const { foldRef, innerRef } = useFoldHeight<HTMLDivElement, HTMLDivElement>();
 
   useEffect(() => {
     const element = ref.current;
@@ -238,13 +242,17 @@ function RoutinePrompt({ children }: { children: string }) {
   }, [children]);
 
   return (
-    <p
-      ref={ref}
-      className={`routine-prompt${open ? " open" : ""}`}
-      {...(folded ? triggerProps : {})}
-    >
-      {children}
-    </p>
+    <div className="fold-text" ref={foldRef} data-open={open}>
+      <div className="fold-text-inner" ref={innerRef}>
+        <p
+          ref={ref}
+          className={`routine-prompt${open ? " open" : ""}`}
+          {...(folded ? triggerProps : {})}
+        >
+          {children}
+        </p>
+      </div>
+    </div>
   );
 }
 

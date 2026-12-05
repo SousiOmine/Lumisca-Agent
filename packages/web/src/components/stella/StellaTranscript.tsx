@@ -128,7 +128,10 @@ export function StellaTranscript({
   let previousDay: number | null = null;
 
   return (
-    <div className="chat-scroll-wrap">
+    // stella-transcript は読み込み表示からの切替を面の入場として
+    // フェードさせるための印。code mode の Transcript は hidden で保持
+    // されるのでこのクラスは付けない。
+    <div className="chat-scroll-wrap stella-transcript">
       <div className="chat-scroll" ref={scrollRef}>
         <div className="chat-column stella-column">
           {loadingOlder && (
@@ -275,7 +278,7 @@ export function StellaTranscript({
           )}
         </div>
       </div>
-      {scrolledUp && <ScrollToBottomButton onClick={scrollToBottom} />}
+      <ScrollToBottomButton open={scrolledUp} onClick={scrollToBottom} />
     </div>
   );
 }

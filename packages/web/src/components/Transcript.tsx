@@ -228,7 +228,7 @@ export function Transcript({
           {error && <ErrorBanner text={error} />}
         </div>
       </div>
-      {scrolledUp && <ScrollToBottomButton onClick={scrollToBottom} />}
+      <ScrollToBottomButton open={scrolledUp} onClick={scrollToBottom} />
     </div>
   );
 }
