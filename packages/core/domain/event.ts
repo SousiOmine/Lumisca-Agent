@@ -289,4 +289,11 @@ export type ClientEvent =
    * `connected: false` announces the gap, `connected: true` says the relay
    * is back — clients then re-read the snapshots of that peer's open
    * sessions. Peer-scoped, not session-scoped: it carries no sessionId. */
-  | { type: "peer_stream"; peerId: string; connected: boolean };
+  | { type: "peer_stream"; peerId: string; connected: boolean }
+  /** The stella agents list changed outside a conversation: an agent was
+   * created, renamed, switched on or off, or deleted. The list itself is not
+   * carried — the agent-list stream answers with a full read when it hears
+   * this (see the web's useStellaAgents), so a client that missed the event
+   * is corrected by the read rather than by a delta it would have to apply.
+   * Not session-scoped, like `peer_stream`: no conversation was spoken in. */
+  | { type: "stella_agents_changed" };

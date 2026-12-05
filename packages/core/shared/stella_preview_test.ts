@@ -361,6 +361,18 @@ test("withAgentPreview: opening another conversation moves nothing", () => {
   );
 });
 
+test("withAgentPreview: a rewind to nothing takes the second line away", () => {
+  // The conversation has no message left, so the row has one line and sits
+  // with the rows that have not been spoken in — not with its old text.
+  const rows = [row("a", 300), row("b", 200)];
+  const after = withAgentPreview(rows, "a", null);
+  assertEquals(
+    after.map((r) => r.id),
+    ["b", "a"],
+  );
+  assertEquals(after[1]?.preview, null);
+});
+
 test("mergeAgentRows: a read older than a message does not move the row back", () => {
   // What the client learned from the open conversation...
   const held = [row("fresh", 400), row("old", 100)];

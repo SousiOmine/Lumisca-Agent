@@ -8,6 +8,7 @@ import {
 import { conversationCalls, stellaFamily } from "./api-conversation.ts";
 import { openEventStream } from "./event-stream.ts";
 import type {
+  StellaAgentListEvent,
   StellaConversationSnapshot,
   StellaEntry,
   StellaEvent,
@@ -197,6 +198,25 @@ export function connectStellaEvents(
 ): () => void {
   return openEventStream(
     { path: conversationPath(paths.conversationEvents, agentId) },
+    onEvent,
+    onClose,
+    onOpen,
+  );
+}
+
+/** Connect to the agent list's event stream. Returns a close function.
+ *
+ * One socket for the whole sidebar, not one per conversation: the rows of
+ * every conversation move when something is said in any of them, and the
+ * stream carries no conversation of its own. The frames are
+ * `StellaAgentListEvent`s (see core/shared/stella-agents-wire.ts). */
+export function connectStellaAgentListEvents(
+  onEvent: (event: StellaAgentListEvent) => void,
+  onClose: () => void,
+  onOpen?: () => void,
+): () => void {
+  return openEventStream(
+    { path: `/api${paths.stellaAgentListEvents}` },
     onEvent,
     onClose,
     onOpen,

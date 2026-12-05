@@ -147,11 +147,15 @@ export function newestPreview(
  * Returns the same array when the row already says this, so a caller can
  * feed every entry without re-rendering the list. A row the list does not
  * hold yet is not invented here: its name and picture are the list's to know
- * (see {@link withAgentRow}). */
+ * (see {@link withAgentRow}).
+ *
+ * `null` is a rewind that took every message back: the conversation has
+ * nothing left to say, so the row loses its second line and moves to the
+ * rows that have not been spoken in. */
 export function withAgentPreview(
   rows: readonly StellaAgentSummary[],
   agentId: string,
-  preview: StellaPreview,
+  preview: StellaPreview | null,
 ): StellaAgentSummary[] {
   const index = rows.findIndex((row) => row.id === agentId);
   const current = rows[index];

@@ -8,6 +8,7 @@ import type { SessionRepo } from "../session/repo.ts";
 import type {
   Locale,
   StellaAgentSummary,
+  StellaPreview,
   ThinkingLevel,
 } from "../shared/mod.ts";
 import { agentMcpSettingsKey, translate } from "../shared/mod.ts";
@@ -109,6 +110,29 @@ export class StellaAgentService {
     }));
   }
 
+  /** What one agent's conversation last said, or null when it has said
+   * nothing a row could show.
+   *
+   * The same read the list makes per agent (see stella/previews.ts), for the
+   * callers that need ONE row rather than all of them: the agent-list stream
+   * re-reads the row of a conversation that was rewound, where the deleted
+   * messages are the only fact and the newest message does not describe what
+   * is left. */
+  agentPreview(agentId: string): StellaPreview | null {
+    return latestPreview(
+      this.deps.messages,
+      this.deps.sessions.getByPersona(agentId)?.mainAgentId,
+    );
+  }
+
+  /** Tell the agent-list stream that the rows changed (an agent was created,
+   * renamed, switched on or off, or deleted). The event carries no list: the
+   * stream reads the summaries when it hears this, so a frame says what the
+   * rows are at the moment it is built. */
+  private agentsChanged(): void {
+    this.deps.emit({ type: "stella_agents_changed" });
+  }
+
   /**
    * Make sure the installation has someone to talk to, and return the agent a
    * client should open.
@@ -136,6 +160,7 @@ export class StellaAgentService {
       name: translate(this.deps.language(), "chat.stella.agents.starterName"),
       role: translate(this.deps.language(), "chat.stella.agents.starterRole"),
     });
+    this.agentsChanged();
     if (loadIcon === undefined) {
       await this.deps.prepareAgentFolder(starter.id);
       return starter;
@@ -240,6 +265,9 @@ export class StellaAgentService {
       this.requireUnusedAgentName(name);
       agent = this.deps.agents.create(input);
     }
+    // The row exists now; the folder may take a moment, and a list that
+    // waited for it would hide the agent the user just made.
+    this.agentsChanged();
     await this.deps.prepareAgentFolder(agent.id);
     return agent;
   }
@@ -460,6 +488,9 @@ export class StellaAgentService {
     if (updated === undefined) {
       throw new CoreError(`Agent not found: ${id}`, "not_found");
     }
+    // The row may have changed name, picture, model or on/off state; every
+    // one of them is drawn from what this event makes the stream read.
+    this.agentsChanged();
     return updated;
   }
 
@@ -521,6 +552,7 @@ export class StellaAgentService {
     const session = this.deps.sessions.getByPersona(id);
     if (session !== undefined) await this.deps.deleteSession(session.id);
     this.deps.agents.delete(id);
+    this.agentsChanged();
     // The picture belongs to the agent: once the row is gone nothing can
     // name it, and the store's directory would outlive every reference.
     await this.deps.icons.deleteAgent(id);

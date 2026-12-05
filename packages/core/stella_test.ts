@@ -17,6 +17,7 @@ import { PRUNED_MARKER } from "./ai/pruned.ts";
 import type { StreamFn } from "./ai/transport.ts";
 import type { LumiscaCore } from "./core.ts";
 import { LumiscaDb } from "./db/mod.ts";
+import type { ClientEvent } from "./domain/event.ts";
 import type { AgentMessage } from "./domain/message.ts";
 import type { StellaEntry } from "./domain/stella-conversation.ts";
 import { CoreError } from "./errors.ts";
@@ -241,6 +242,33 @@ test("stella agents: a user's own agent is never replaced by the starter", async
     );
     assertEquals(core.services.stellaAgents.listStellaAgents().length, 1);
   } finally {
+    await core.close();
+  }
+});
+
+test("stella agents: every change to the rows is announced", async () => {
+  // The sidebar's stream is told when the list itself changed, because
+  // nothing in a conversation says that an agent was renamed or deleted. The
+  // event carries no list: the stream reads it, so a frame says what the rows
+  // are at the moment it is built.
+  const core = await stellaCore(RUNNING);
+  const events: ClientEvent[] = [];
+  const unsubscribe = core.subscribe((event) => events.push(event));
+  try {
+    const agent = await core.services.stellaAgents.createStellaAgent({
+      name: "Announced",
+      role: "r",
+    });
+    await core.services.stellaAgents.updateStellaAgent(agent.id, {
+      name: "Renamed",
+    });
+    await core.services.stellaAgents.deleteStellaAgent(agent.id);
+    assertEquals(
+      events.filter((event) => event.type === "stella_agents_changed").length,
+      3,
+    );
+  } finally {
+    unsubscribe();
     await core.close();
   }
 });
@@ -1507,6 +1535,12 @@ test("stella conversation: the agent's reply is what the store serves", async ()
     assertEquals(row?.preview?.kind, "text");
     if (row?.preview?.kind !== "text") throw new Error("unreachable");
     assertEquals(row.preview.text, "了解しました。進めます。");
+    // The single-row read the list's stream uses after a rewind answers the
+    // same line the whole list answers.
+    assertEquals(
+      core.services.stellaAgents.agentPreview(agent.id),
+      row.preview,
+    );
   } finally {
     await core.close();
   }

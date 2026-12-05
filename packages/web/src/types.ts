@@ -91,6 +91,7 @@ export type {
   FsPlace,
   FsPlaceKind,
   PeerStatus,
+  StellaAgentListEvent,
   StellaMachineStatus,
   StellaStatus,
 } from "@lumisca/core/shared";

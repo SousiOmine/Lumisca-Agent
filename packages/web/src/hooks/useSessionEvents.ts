@@ -389,6 +389,10 @@ export function useSessionEvents(
       },
     ) => {
       if (event.type === "session_created") return;
+      // The agent list is not a session: its stream carries this event to
+      // the sidebar (see useStellaAgents), and a code-mode tab has nothing
+      // to do with it.
+      if (event.type === "stella_agents_changed") return;
       // A peer's relay came back: the sessions watched through it may have
       // missed events while it was down (the peer's own stream drops are
       // invisible otherwise), so re-read their snapshots — and only theirs.

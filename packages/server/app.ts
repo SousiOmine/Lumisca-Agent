@@ -311,6 +311,10 @@ export function createApp(
       {
         listStellaAgentSummaries: () =>
           core.services.stellaAgents.listStellaAgentSummaries(),
+        stellaAgentOfSession: (sessionId) =>
+          core.services.sessions.getSession(sessionId)?.personaId,
+        stellaAgentPreview: (agentId) =>
+          core.services.stellaAgents.agentPreview(agentId),
         ensureStellaAgent: () => core.services.stellaAgents.ensureStellaAgent(),
         createStellaAgent: (input) =>
           core.services.stellaAgents.createStellaAgent(input),

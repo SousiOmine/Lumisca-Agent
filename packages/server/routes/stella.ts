@@ -1,7 +1,11 @@
-import type { PromptFileRef } from "@lumisca/core";
-import { stellaEventsOf } from "@lumisca/core";
-import type { StellaMachineStatus, StellaStatus } from "@lumisca/core/shared";
-import { paths, routePath } from "@lumisca/core/shared";
+import type { ClientEvent, PromptFileRef } from "@lumisca/core";
+import { stellaEntriesOf, stellaEventsOf } from "@lumisca/core";
+import type {
+  StellaAgentListEvent,
+  StellaMachineStatus,
+  StellaStatus,
+} from "@lumisca/core/shared";
+import { newestPreview, paths, routePath } from "@lumisca/core/shared";
 import { Hono } from "hono";
 import type { StellaApi } from "../contracts/stella.ts";
 import { upgradeWebSocket } from "../websocket.ts";
@@ -28,6 +32,57 @@ import {
   requireNonEmptyString,
 } from "./util.ts";
 import { createEventStream } from "./ws-stream.ts";
+
+/**
+ * What one core event adds to the agent list's stream (see
+ * core/shared/stella-agents-wire.ts).
+ *
+ * Two things move a row. A finished message changes the line under the name,
+ * and the line is the conversation's own projection of it
+ * ({@link stellaEntriesOf}), so the list cannot show what the conversation
+ * would not draw. A row's own facts — name, picture, model, on/off — change
+ * through `stella_agents_changed`, which is answered with the whole list
+ * rather than a delta: a client replaces what it holds, so a missed frame
+ * costs nothing.
+ *
+ * A rewind is neither: the message that was deleted is gone, and nothing in
+ * it says what the conversation shows now, so the row is re-read from the
+ * store. That read is also why the frame carries `null`: a conversation
+ * rewound to its beginning has no second line.
+ *
+ * A code-mode session's messages reach this function too (the subscription is
+ * the core's one event stream); they name no agent and produce nothing.
+ */
+export function agentListFramesOf(
+  event: ClientEvent,
+  core: Pick<
+    StellaApi,
+    "listStellaAgentSummaries" | "stellaAgentOfSession" | "stellaAgentPreview"
+  >,
+): StellaAgentListEvent[] {
+  if (event.type === "stella_agents_changed") {
+    return [{ type: "agents", agents: core.listStellaAgentSummaries() }];
+  }
+  if (event.type !== "message_end" && event.type !== "messages_truncated") {
+    return [];
+  }
+  const agentId = core.stellaAgentOfSession(event.sessionId);
+  if (agentId === undefined) return [];
+  if (event.type === "messages_truncated") {
+    return [
+      {
+        type: "agent_preview",
+        agentId,
+        preview: core.stellaAgentPreview(agentId),
+      },
+    ];
+  }
+  const preview = newestPreview(stellaEntriesOf(event.message));
+  // A message a row has nothing to say about (an empty `send_chat`, a
+  // narration that never became one) leaves the row as it was: sending a
+  // frame would only make every client re-render the list for nothing.
+  return preview === null ? [] : [{ type: "agent_preview", agentId, preview }];
+}
 
 /**
  * The stella machine's API.
@@ -121,6 +176,36 @@ export function stellaRoutes(
     await core.ensureStellaAgent();
     return c.json({ agents: core.listStellaAgentSummaries() });
   });
+
+  /** The list's event stream: the rows change as conversations other than
+   * the open one are spoken in, and as agents are created, renamed or
+   * deleted.
+   *
+   * Its own socket rather than a view of `/ws`: that stream is a code-mode
+   * session's (one tab, one revision) and stella's rows are not any session's
+   * — the same reason the conversation has a stream of its own. The sockets
+   * are cheap while idle (a heartbeat) and the frames are small, so a client
+   * keeps this one open for as long as stella mode is on screen.
+   *
+   * Nothing is replayed: a client that reconnects re-reads the list, and the
+   * 30-second read in the sidebar stays underneath as the fallback for the
+   * changes no event announces. */
+  app.get(
+    routePath(paths.stellaAgentListEvents),
+    upgradeWebSocket(() =>
+      createEventStream({
+        subscribe: (listener) => core.subscribe(listener),
+        accept: (event) =>
+          event.type === "stella_agents_changed" ||
+          event.type === "message_end" ||
+          event.type === "messages_truncated",
+        // The list has no revision of its own: a client detects a gap by
+        // re-reading on reconnect, not by comparing counts.
+        revOf: () => undefined,
+        project: (event) => agentListFramesOf(event, core),
+      }),
+    ),
+  );
 
   /** Create an agent. `name` and `role` are both optional: creating one is
    * how someone starts talking to an agent, so an empty form must not be a

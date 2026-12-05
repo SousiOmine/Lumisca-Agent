@@ -92,6 +92,10 @@ export const paths = {
   stellaStatus: "/stella/status",
   stellaMachineStart: "/stella/host/machine/start",
   stellaAgents: "/stella/agents",
+  /** The sidebar's event stream (core/shared/stella-agents-wire.ts). Its own
+   * segment rather than `/stella/agents/events`, which would be answered by
+   * the `/stella/agents/{id}` route registered above it. */
+  stellaAgentListEvents: "/stella/agent-list/events",
   stellaAgent: agent,
   stellaAgentMachine: `${agent}/machine`,
   stellaAgentWake: `${agent}/wake`,

@@ -5,22 +5,25 @@ import {
 } from "@lumisca/core/shared";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { api } from "../api.ts";
+import { connectStellaAgentListEvents } from "../api-stella.ts";
 import { describeError, useT } from "../i18n.ts";
 import type {
   StellaAgent,
+  StellaAgentListEvent,
   StellaAgentSummary,
   StellaPreview,
 } from "../types.ts";
+import { createStreamController } from "./useStreamController.ts";
 import { NEVER, useVisibleInterval } from "./useVisibleInterval.ts";
 
 /** How often the agent list is re-read while the page is visible.
  *
- * The list says what each conversation last said, and only the conversation
- * being looked at has an open stream: a routine that posts overnight, or a
- * second window showing the same server, writes into conversations whose rows
- * this client never hears about. Re-reading the list is the only way those
- * rows change. Nothing runs while the page is hidden (see useVisibleInterval)
- * — nobody is reading it. */
+ * The list's stream (below) is what moves a row when something is said in a
+ * conversation this client is not looking at; this read is the fallback for
+ * whatever no event announces. It is the only path while the socket is down,
+ * and the one that re-orders rows after a listing the stream did not cause.
+ * Nothing runs while the page is hidden (see useVisibleInterval) — nobody is
+ * reading it. */
 const AGENT_LIST_REFRESH_MS = 30_000;
 
 /**
@@ -121,10 +124,52 @@ export function useStellaAgents(
     };
   }, [enabled, agentsVersion, t, setError]);
 
-  // The list's second line goes stale on its own: another window, or a
-  // routine, writes into conversations this client has no stream for. A
-  // re-read is the only thing that moves those rows, and it is cheap (a
-  // bounded read per agent, see stella/previews.ts).
+  // The list's own event stream: a message in a conversation this client is
+  // not looking at, a rename made in another window, a routine's post. The
+  // socket is one for the whole list (the conversation's stream carries one
+  // conversation, and these rows are all of them), and it sends whole rows
+  // or the whole list — see core/shared/stella-agents-wire.ts.
+  useEffect(() => {
+    if (!enabled) return;
+    let closed = false;
+    /** Whether a socket was open before this one. The first open is not a
+     * reconnect: the read above is already in flight, and a second read of
+     * every agent's preview would only repeat it. */
+    let connected = false;
+    const stream = createStreamController<StellaAgentListEvent>({
+      stopped: () => closed,
+      connect: ({ onEvent, onClose, onOpen }) =>
+        connectStellaAgentListEvents(onEvent, onClose, onOpen),
+      onEvent: (event) => {
+        if (event.type === "agents") {
+          setAgents((current) => mergeAgentRows(current, event.agents));
+          return;
+        }
+        setAgents((current) =>
+          withAgentPreview(current, event.agentId, event.preview),
+        );
+      },
+      onClose: () => {
+        connected = false;
+      },
+      onOpen: () => {
+        // Nothing is replayed: a message that landed while the socket was
+        // down is only in the list. Re-reading on the reconnect is what
+        // closes that gap.
+        if (connected) reloadAgents();
+        connected = true;
+      },
+    });
+    stream.connect();
+    return () => {
+      closed = true;
+      stream.close();
+    };
+  }, [enabled, reloadAgents]);
+
+  // The fallback under the stream: a row can change without an event (an
+  // ordering the list read produces, a change the server does not announce),
+  // and a re-read is cheap (a bounded read per agent, see stella/previews.ts).
   useVisibleInterval(reloadAgents, enabled ? AGENT_LIST_REFRESH_MS : NEVER, {
     immediate: false,
   });

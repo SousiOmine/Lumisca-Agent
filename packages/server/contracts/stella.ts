@@ -9,6 +9,7 @@ import type {
   StellaEntry,
   StellaEnvRequest,
   StellaHandover,
+  StellaPreview,
   StellaQuestion,
   StellaShareRequest,
   WindowQuery,
@@ -25,6 +26,14 @@ export interface StellaApi {
    * (see shared/stella-preview.ts). The list exists for this route only, so
    * it is the summary shape that is declared here. */
   listStellaAgentSummaries(): StellaAgentSummary[];
+  /** The agent a stella conversation belongs to, or undefined for a session
+   * that is not one. The agent list's stream names the row an event is about
+   * with this, rather than every client mapping sessions itself. */
+  stellaAgentOfSession(sessionId: string): string | undefined;
+  /** One agent's conversation's newest preview, re-read from the store. A
+   * rewind leaves fewer messages, so the row is read again instead of being
+   * derived from the message that was deleted. */
+  stellaAgentPreview(agentId: string): StellaPreview | null;
   /** Create the starter agent a fresh installation talks to, unless one
    * already exists. Returns the agent a client opens. */
   ensureStellaAgent(): Promise<StellaAgent>;

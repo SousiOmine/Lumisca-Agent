@@ -335,6 +335,7 @@ export {
 } from "./settings-keys.ts";
 export type { ShellHeadOptions } from "./shell-head.ts";
 export { shellHeadTags } from "./shell-head.ts";
+export type { StellaAgentListEvent } from "./stella-agents-wire.ts";
 export type {
   StellaAgentSummary,
   StellaAgentSummaryBase,

@@ -13,7 +13,7 @@
  */
 
 export { SessionAgent } from "./agent/session-agent.ts";
-export { stellaEventsOf } from "./agent/stella-stream.ts";
+export { stellaEntriesOf, stellaEventsOf } from "./agent/stella-stream.ts";
 export type {
   AuthCheck,
   AuthInteraction,
@@ -164,6 +164,7 @@ export type {
   Routine,
   SavedPrompt,
   StellaAgentSummary,
+  StellaPreview,
   SubagentStatus,
   SubagentType,
   TaskInfo,
