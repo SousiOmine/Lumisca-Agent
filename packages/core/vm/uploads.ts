@@ -22,6 +22,7 @@ import { extname } from "node:path";
 import { CoreError } from "../errors.ts";
 import {
   attachmentDisplayName,
+  attachmentMediaKind,
   isInlineImageExtension,
   MAX_PROMPT_FILE_BYTES,
   MAX_PROMPT_FILES,
@@ -96,12 +97,15 @@ export async function savePromptImages(
     const stored = `${String(index + 1).padStart(2, "0")}-${name}`;
     const path = `${directory}/${stored}`;
     await writeFile(exec, directory, path, file.bytes, options.signal);
+    const extension = extname(name);
+    const media = attachmentMediaKind(extension);
     saved.push({
       name,
       path,
       size: file.bytes.length,
       ref: `${VM_UPLOADS_DIR}/${folder}/${stored}`,
-      image: isInlineImageExtension(extname(name)),
+      image: isInlineImageExtension(extension),
+      ...(media === null ? {} : { media }),
     });
   }
   return saved;
@@ -153,12 +157,15 @@ export async function savePromptFiles(
         "unavailable",
       );
     }
+    const extension = extname(name);
+    const media = attachmentMediaKind(extension);
     saved.push({
       name,
       path,
       size: file.size,
       ref: `${VM_UPLOADS_DIR}/${folder}/${stored}`,
-      image: isInlineImageExtension(extname(name)),
+      image: isInlineImageExtension(extension),
+      ...(media === null ? {} : { media }),
     });
   }
   return saved;
@@ -377,6 +384,11 @@ async function vmFreeBytes(
  * archive. A file over this is still readable inside the machine; the
  * conversation just cannot show it. */
 export const MAX_PROMPT_IMAGE_BYTES = 20 * 1024 * 1024;
+
+/** The read-back cap for audio and video, matching the attachment media
+ * cap (MAX_ATTACHMENT_MEDIA_BYTES) so a media file the agent could send
+ * can also be played back. */
+export const MAX_PROMPT_MEDIA_BYTES = 32 * 1024 * 1024;
 
 function randomId(): string {
   return crypto.randomUUID().slice(0, 8);

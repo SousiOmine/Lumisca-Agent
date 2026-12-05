@@ -163,6 +163,52 @@ test("uploads: a document is not marked as a picture", async () => {
   assertEquals(saved[0]!.image, false);
 });
 
+test("uploads: media files carry their kind, pictures and documents none", async () => {
+  const machine = fakeMachine();
+  const saved = await savePromptImages(
+    [
+      { name: "song.mp3", bytes: new Uint8Array([1]) },
+      { name: "clip.mp4", bytes: new Uint8Array([2]) },
+      { name: "shot.png", bytes: new Uint8Array([3]) },
+      { name: "notes.txt", bytes: new Uint8Array([4]) },
+    ],
+    {
+      exec: machine.exec,
+      agentId: "a1",
+      now: () => 1,
+      randomId: () => "aaaaaaaa",
+    },
+  );
+  assertEquals(saved[0]!.media, "audio");
+  assertEquals(saved[0]!.image, false);
+  assertEquals(saved[1]!.media, "video");
+  assertEquals(saved[2]!.media, undefined);
+  assertEquals(saved[2]!.image, true);
+  assertEquals(saved[3]!.media, undefined);
+});
+
+test("uploads: a host-side media file is marked the same way", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lumisca-prompt-file-"));
+  const host = join(dir, "clip.mp4");
+  await writeFile(host, "0123456789abcdef");
+  const machine = fakeMachine();
+  try {
+    const saved = await savePromptFiles(
+      [{ name: "clip.mp4", path: host, size: 16 }],
+      {
+        exec: machine.exec,
+        agentId: "a1",
+        now: () => 1,
+        randomId: () => "aaaaaaaa",
+      },
+    );
+    assertEquals(saved[0]!.media, "video");
+    assertEquals(saved[0]!.image, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("uploads: only names this module generates are refs", () => {
   assertEquals(isUploadRef("uploads/1000-abcd1234/01-shot.png"), true);
   // Escapes are refused before an answer becomes a path.

@@ -60,3 +60,39 @@ test("PromptAttachments: a file is a card that names, sizes and downloads it", (
   assertStringIncludes(html, 'download="report.pdf"');
   assertStringIncludes(html, "ダウンロード");
 });
+
+test("PromptAttachments: an audio file plays in the browser's element", () => {
+  const html = render([
+    file({
+      name: "song.mp3",
+      ref: "uploads/1-ab/01-song.mp3",
+      size: 3072,
+      media: "audio",
+    }),
+  ]);
+  // The same player the session's attachments use: the element owns play,
+  // seek and volume. Its src is the original (preview=0), the URL the
+  // route serves a range of.
+  assertEquals(/<audio[^>]*\bcontrols\b/.test(html), true, html);
+  assertStringIncludes(html, "msg-attachment-audio-player");
+  assertStringIncludes(html, "?ref=uploads%2F1-ab%2F01-song.mp3&amp;preview=0");
+  assertStringIncludes(html, "song.mp3");
+  assertStringIncludes(html, 'download="song.mp3"');
+});
+
+test("PromptAttachments: a video file plays inline in its own frame", () => {
+  const html = render([
+    file({
+      name: "clip.mp4",
+      ref: "uploads/1-ab/01-clip.mp4",
+      size: 4096,
+      media: "video",
+    }),
+  ]);
+  assertStringIncludes(html, "msg-attachment-video");
+  assertEquals(/<video[^>]*\bcontrols\b/.test(html), true, html);
+  // Without playsinline a phone would take the video fullscreen.
+  assertEquals(/<video[^>]*\bplaysinline\b/.test(html), true, html);
+  assertStringIncludes(html, "?ref=uploads%2F1-ab%2F01-clip.mp4&amp;preview=0");
+  assertStringIncludes(html, 'download="clip.mp4"');
+});

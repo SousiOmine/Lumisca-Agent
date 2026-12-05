@@ -1,11 +1,16 @@
 import { extname } from "node:path";
 import { CoreError } from "../errors.ts";
 import type { PromptFileRef } from "../shared/mod.ts";
-import { RASTER_IMAGE_MIME_BY_EXTENSION } from "../shared/mod.ts";
+import {
+  attachmentMediaKind,
+  attachmentMimeType,
+  RASTER_IMAGE_MIME_BY_EXTENSION,
+} from "../shared/mod.ts";
 import type { VmExec } from "../vm/container.ts";
 import {
   type HostPromptFile,
   MAX_PROMPT_IMAGE_BYTES,
+  MAX_PROMPT_MEDIA_BYTES,
   type PromptImageFile,
   readUpload,
   savePromptFiles,
@@ -111,18 +116,32 @@ export class SessionAssets {
         "unavailable",
       );
     }
+    // The read-back cap and the served type both come from the stored
+    // name's extension — which is also the ref's last segment, so it is
+    // known before the read: a media file needs the media cap for a player
+    // to fetch it (and the 206 the route answers from these bytes), a
+    // picture keeps the image cap, and anything else is a download card,
+    // for which the image cap was already the bound.
+    const extension = extname(ref).toLowerCase();
+    const media = attachmentMediaKind(extension);
     const read = await readUpload(exec, execBytes, {
       agentId,
       ref,
-      maxBytes: MAX_PROMPT_IMAGE_BYTES,
+      maxBytes:
+        media === null ? MAX_PROMPT_IMAGE_BYTES : MAX_PROMPT_MEDIA_BYTES,
     });
     if (read === undefined) return undefined;
-    // The type comes from the extension the store chose, not from the bytes:
-    // the name is what the store generated, and a prompt picture was stored
-    // under its own type's extension (see the prompt route).
-    const extension = extname(read.name).toLowerCase();
+    // The type comes from the extension the store chose, not from the
+    // bytes: the name is what the store generated, and a prompt picture
+    // was stored under its own type's extension (see the prompt route).
+    // Media answers with its own type so the browser plays it; anything
+    // that is neither media nor a raster image stays octet-stream — a
+    // download, never something the URL renders.
     const mimeType =
-      RASTER_IMAGE_MIME_BY_EXTENSION[extension] ?? "application/octet-stream";
+      media !== null
+        ? attachmentMimeType(extension)
+        : (RASTER_IMAGE_MIME_BY_EXTENSION[extension] ??
+          "application/octet-stream");
     return { bytes: read.bytes, mimeType };
   }
 }

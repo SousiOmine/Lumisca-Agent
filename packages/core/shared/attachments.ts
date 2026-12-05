@@ -246,6 +246,11 @@ export interface PromptFileRef {
    * inline instead of listing it as an attachment. Decided once, when the
    * file was stored, from its extension. */
   image: boolean;
+  /** Which media element plays the file, when it is audio or video. Absent
+   * for a picture and for a plain download, and for a ref stored before
+   * media playback existed — the client falls back to a card then, which is
+   * what such a file was before. Decided with `image`, from the extension. */
+  media?: AttachmentMediaKind;
 }
 
 /** The notice appended to the model's copy of a prompt that carried files.

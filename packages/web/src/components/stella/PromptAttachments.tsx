@@ -32,25 +32,40 @@ export function PromptAttachments({
       `${base}?ref=${encodeURIComponent(file.ref)}${preview ? "" : "&preview=0"}`,
     );
 
-  const items: AttachmentView[] = files.map((file) =>
-    file.image
-      ? {
-          key: file.ref,
-          kind: "image",
-          name: file.name,
-          src: srcOf(file, true),
-          fullSrc: srcOf(file, false),
-        }
-      : {
-          key: file.ref,
-          kind: "file",
-          name: file.name,
-          size: file.size,
-          href: srcOf(file, false),
-          downloadName: file.name,
-          check: true,
-        },
-  );
+  const items: AttachmentView[] = files.map((file) => {
+    if (file.image) {
+      return {
+        key: file.ref,
+        kind: "image",
+        name: file.name,
+        src: srcOf(file, true),
+        fullSrc: srcOf(file, false),
+      };
+    }
+    // Audio and video play where they sit, in the same elements the
+    // session's own attachments use. `preview=0` is the original the
+    // player reads — and the URL the route serves a range of.
+    if (file.media !== undefined) {
+      return {
+        key: file.ref,
+        kind: file.media,
+        name: file.name,
+        size: file.size,
+        src: srcOf(file, false),
+        downloadHref: srcOf(file, false),
+        downloadName: file.name,
+      };
+    }
+    return {
+      key: file.ref,
+      kind: "file",
+      name: file.name,
+      size: file.size,
+      href: srcOf(file, false),
+      downloadName: file.name,
+      check: true,
+    };
+  });
 
   return (
     <MessageAttachments items={items} missingText={t("chat.stella.fileGone")} />

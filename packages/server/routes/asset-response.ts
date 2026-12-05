@@ -149,6 +149,69 @@ function parseRange(header: string | undefined): ByteRange | undefined {
   return { start, end };
 }
 
+/** The headers a range answer carries — the asset's own (type, cache,
+ * disposition) plus the range advertisement, so a 206 and a 416 say the
+ * same thing about the resource a 200 does. */
+function rangeHeaders(source: AssetFile | AssetBytes): Record<string, string> {
+  return assetHeaders({
+    mimeType: source.mimeType,
+    acceptRanges: true,
+    ...(source.downloadName === undefined
+      ? {}
+      : { downloadName: source.downloadName }),
+  });
+}
+
+/** A range that names nothing the resource has: its total, and no body.
+ * The asset headers stay, so the client's picture of the resource does not
+ * change with the failure. */
+function unsatisfiable(
+  c: Context,
+  source: AssetFile | AssetBytes,
+  total: number,
+): Response {
+  const headers = rangeHeaders(source);
+  headers["content-range"] = `bytes */${total}`;
+  return c.newResponse(null, 416, headers);
+}
+
+/** The slice a range asked for, with the positions it was taken from. */
+function partial(
+  c: Context,
+  source: AssetFile | AssetBytes,
+  total: number,
+  start: number,
+  slice: Uint8Array,
+): Response {
+  const headers = rangeHeaders(source);
+  headers["content-range"] =
+    `bytes ${start}-${start + slice.length - 1}/${total}`;
+  headers["content-length"] = String(slice.length);
+  return c.newResponse(bodyOf(slice), 206, headers);
+}
+
+/** The first and last byte positions a parsed range names in a resource of
+ * `total` bytes, or null when it names none (an empty resource, a start
+ * past the end). A suffix range asks for the last `end` bytes — the whole
+ * resource when it is shorter than the suffix. Shared by the file and the
+ * in-memory branch so the two cannot read the same header differently. */
+function resolveRange(
+  range: ByteRange,
+  total: number,
+): { start: number; end: number } | null {
+  let start: number;
+  let end: number;
+  if (range.start === null) {
+    start = Math.max(total - (range.end ?? 0), 0);
+    end = total - 1;
+  } else {
+    start = range.start;
+    end = Math.min(range.end ?? total - 1, total - 1);
+  }
+  if (start > end || start >= total) return null;
+  return { start, end };
+}
+
 /**
  * Answer a Range request against a stored file: the 206 slice, or 416 when
  * the range starts past the end. Only the asked-for bytes are read — a
@@ -161,37 +224,18 @@ async function respondRange(
   range: ByteRange,
 ): Promise<Response> {
   const total = (await fsp.stat(source.path)).size;
-  let start: number;
-  let end: number;
-  if (range.start === null) {
-    // A suffix range asks for the last `end` bytes, or the whole file when
-    // the file is shorter than the suffix.
-    start = Math.max(total - (range.end ?? 0), 0);
-    end = total - 1;
-  } else {
-    start = range.start;
-    end = Math.min(range.end ?? total - 1, total - 1);
-  }
-  const unsatisfiable = (): Response => {
-    // Say how long the file is and send nothing. The cache and type headers
-    // stay, so the client's picture of the resource does not change with the
-    // failure.
-    const headers = assetHeaders({
-      mimeType: source.mimeType,
-      acceptRanges: true,
-      ...(source.downloadName === undefined
-        ? {}
-        : { downloadName: source.downloadName }),
-    });
-    headers["content-range"] = `bytes */${total}`;
-    return c.newResponse(null, 416, headers);
-  };
-  if (start > end || start >= total) return unsatisfiable();
+  const resolved = resolveRange(range, total);
+  if (resolved === null) return unsatisfiable(c, source, total);
   const handle = await fsp.open(source.path, "r");
   let slice: Uint8Array;
   try {
-    const buffer = new Uint8Array(end - start + 1);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
+    const buffer = new Uint8Array(resolved.end - resolved.start + 1);
+    const { bytesRead } = await handle.read(
+      buffer,
+      0,
+      buffer.length,
+      resolved.start,
+    );
     slice = buffer.subarray(0, bytesRead);
   } finally {
     await handle.close();
@@ -199,18 +243,32 @@ async function respondRange(
   // The file may have shrunk between stat and read; content-range must
   // describe the bytes actually sent, and a file that lost the range
   // entirely is unsatisfiable now.
-  if (slice.length === 0) return unsatisfiable();
-  const headers = assetHeaders({
-    mimeType: source.mimeType,
-    acceptRanges: true,
-    ...(source.downloadName === undefined
-      ? {}
-      : { downloadName: source.downloadName }),
-  });
-  headers["content-range"] =
-    `bytes ${start}-${start + slice.length - 1}/${total}`;
-  headers["content-length"] = String(slice.length);
-  return c.newResponse(bodyOf(slice), 206, headers);
+  if (slice.length === 0) return unsatisfiable(c, source, total);
+  return partial(c, source, total, resolved.start, slice);
+}
+
+/**
+ * The same answer from bytes already in memory. The source was read whole
+ * from the machine — bounded by the read-back cap (MAX_PROMPT_MEDIA_BYTES)
+ * — so serving a slice of it costs nothing beyond what that cap already
+ * paid; a streaming read through the machine's exec is deliberately not
+ * what this branch does.
+ */
+function respondRangeBytes(
+  c: Context,
+  source: AssetBytes,
+  range: ByteRange,
+): Response {
+  const total = source.bytes.length;
+  const resolved = resolveRange(range, total);
+  if (resolved === null) return unsatisfiable(c, source, total);
+  return partial(
+    c,
+    source,
+    total,
+    resolved.start,
+    source.bytes.subarray(resolved.start, resolved.end + 1),
+  );
 }
 
 /**
@@ -253,12 +311,27 @@ export async function serveAsset(
 
   if (options.preview === "rendered") {
     const source = await options.resolvePath();
+    const range = parseRange(c.req.header("range"));
+    if (range !== undefined) {
+      // A range names positions in the ORIGINAL bytes, the same rule the
+      // stored branch follows: answering it with a downscaled copy would
+      // feed a player bytes from the middle of a different file.
+      return respondRangeBytes(c, source, range);
+    }
     const preview = wantsCopy
       ? await renderPreview(source.bytes, source.mimeType)
       : undefined;
     // Nothing to downscale (already small, or not a picture this module can
     // decode): the original is the answer, and smaller than a re-encode.
-    return respond(c, bodyOf(preview ?? source.bytes), source);
+    // This branch serves byte ranges of that original, so only its response
+    // advertises them — a preview's bytes are not the resource a range
+    // names.
+    return respond(
+      c,
+      bodyOf(preview ?? source.bytes),
+      source,
+      preview === undefined,
+    );
   }
 
   const source = await options.resolvePath();
