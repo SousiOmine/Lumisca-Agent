@@ -1031,7 +1031,11 @@
  * 仕事なのでここでは付けない。code mode の Transcript は hidden で
  * 保持され切替では再マウントしないため、このクラスは stella 側だけ。 */
 .stella-transcript {
-  animation: lum-fade var(--lum-dur-fast) var(--lum-ease-out) both;
+  /* `backwards`, not `both`: a held fade leaves a stacking context on the
+   * whole conversation once it ends, and every `position: fixed` element
+   * inside it (the enlarged picture) is then painted inside that subtree
+   * instead of over the window. */
+  animation: lum-fade var(--lum-dur-fast) var(--lum-ease-out) backwards;
 }
 
 .stella-msg {

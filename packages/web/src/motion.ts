@@ -86,6 +86,13 @@ export async function play(
     easing?: readonly [number, number, number, number];
     /** Nobody will wait for this exit (the reader asked for less motion). */
     prefersReducedMotion: boolean;
+    /** How long the last frame is held. `both` (the default) is for an exit
+     * whose element is removed right after: without it the element would
+     * flash back to its own styles for a frame. `backwards` is for an
+     * entrance whose end state is the element's own: a filled transform
+     * would otherwise stay on it for good, and with it a stacking context
+     * and a containing block for anything `position: fixed` inside. */
+    fill?: "both" | "backwards";
   },
 ): Promise<Playing | null> {
   if (element === null) return null;
@@ -102,7 +109,7 @@ export async function play(
     ease: [...(options.easing ?? EASE_OUT)],
     // The element is usually removed or restyled right after: without `fill`
     // the start frame would flash back for one frame.
-    fill: "both",
+    fill: options.fill ?? "both",
   });
   return {
     finished: Promise.resolve(controls.finished).then(

@@ -199,6 +199,11 @@ export function StellaPane({
         duration: ENTER_SECONDS,
         easing: EASE_OUT,
         prefersReducedMotion: reduceMotion,
+        // The pane's own styles are the end state. A filled transform would
+        // stay on it for good, and a transformed pane is a stacking context:
+        // anything the conversation draws over the window (the enlarged
+        // picture, styles/chat.css) would be painted under it.
+        fill: "backwards",
       },
     ).then((playing) => {
       if (cancelled) return;
@@ -210,11 +215,14 @@ export function StellaPane({
         element.style.marginLeft = "";
         return;
       }
-      // The inline margin exists only to hold the first paint. Once the
-      // animation owns the property, drop the inline value so the end state
-      // is the animation's zero and a later full screen is not shifted left.
+      // The inline values exist only to hold the first paint. Drop them when
+      // the animation releases the properties, so the end state is the
+      // stylesheet's and a later full screen is not shifted left.
       void playing.finished.then(() => {
-        if (!cancelled) element.style.marginLeft = "";
+        if (cancelled) return;
+        element.style.opacity = "";
+        element.style.transform = "";
+        element.style.marginLeft = "";
       });
     });
     return () => {

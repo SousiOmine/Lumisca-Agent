@@ -21,6 +21,7 @@
  * teleported (hooks/usePresence). The travel is `play()` (motion.ts), which
  * cancels itself for a reader who asked for less motion; the fades stay.
  */
+import { createPortal } from "preact";
 import { useCallback, useEffect, useRef } from "preact/hooks";
 import { useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { useModalKeyboard } from "../hooks/useModalKeyboard.ts";
@@ -441,7 +442,7 @@ function LightboxSurface({
     zoomAt({ x: event.clientX, y: event.clientY }, CLICK_SCALE);
   };
 
-  return (
+  const overlay = (
     <div
       ref={overlayRef}
       className="lightbox"
@@ -462,6 +463,20 @@ function LightboxSurface({
       />
     </div>
   );
+  // The overlay belongs to the window, not to the message that opened it.
+  // The message sits inside the transcript, and the transcript or one of its
+  // turns can be a stacking context (an entrance fade, a pane whose entrance
+  // left a transform). Inside one, `position: fixed` and `z-index` are
+  // measured against that subtree, so the dim stops at the app's chrome and
+  // the sidebar or the composer beside it stays lit. Portalled to the body,
+  // the overlay sits in the root stacking context: `inset: 0` is the window
+  // and `z-index: 100` is over everything the app draws.
+  //
+  // A server-side render has no body to portal into; it draws the same
+  // overlay where it stands, which is what its tests read.
+  return typeof document === "undefined"
+    ? overlay
+    : createPortal(overlay, document.body);
 }
 
 /** The first two pointers down, in insertion order. */

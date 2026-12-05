@@ -1433,6 +1433,29 @@ test("a conversation arrives from the right beside the list", async () => {
   );
 });
 
+test("the conversation's fade releases its end state", async () => {
+  // `both` holds the fade's last frame for good, and a filled opacity
+  // animation keeps a stacking context on the transcript. The enlarged
+  // picture is `position: fixed`: inside that context it is placed against
+  // the conversation and painted under the sidebar and the composer, which is
+  // what the dim must cover.
+  const css = await fsp.readFile(
+    new URL("./styles/stella.css", import.meta.url),
+    "utf8",
+  );
+  const fade = cssRules(css).find(
+    (rule) => rule.selector === ".stella-transcript" && rule.media === null,
+  );
+  assertEquals(fade !== undefined, true, "the transcript must fade in");
+  assertEquals(
+    /animation:\s*lum-fade var\(--lum-dur-fast\) var\(--lum-ease-out\)\s+backwards/.test(
+      fade!.body.replace(/\s+/g, " "),
+    ),
+    true,
+    "the fade must release the end state",
+  );
+});
+
 test("the model picker's panel is capped by the room it measured", () => {
   // The height is a cap, not a size: the panel is one column whose list
   // scrolls (it used to be a fixed height, which left an empty box under a

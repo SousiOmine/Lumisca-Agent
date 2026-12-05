@@ -6,6 +6,7 @@
  * not a remembered picture).
  */
 import { test } from "bun:test";
+import * as fsSync from "node:fs";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { renderToString } from "preact-render-to-string";
 import { initLocale } from "../i18n.ts";
@@ -48,6 +49,21 @@ test("Lightbox: a closed viewer is not on the page", () => {
   // so a closed viewer has to cost nothing.
   const html = renderToString(<Lightbox src={null} onClose={() => {}} />);
   assertEquals(html, "");
+});
+
+test("Lightbox: the overlay is drawn over the window, not inside the message", () => {
+  // A message sits inside the transcript, and the transcript is a stacking
+  // context while it fades in. A `position: fixed` overlay inside it would be
+  // placed and painted inside the conversation: the sidebar and the composer
+  // beside it stay lit under the dim. The portal needs a DOM this process
+  // does not have, so the source is what the test reads.
+  const source = fsSync.readFileSync(
+    new URL("./Lightbox.tsx", import.meta.url),
+    "utf8",
+  );
+  assertStringIncludes(source, "createPortal(overlay, document.body)");
+  // A server-side render has no body; it draws the same overlay inline.
+  assertStringIncludes(source, 'typeof document === "undefined"');
 });
 
 test("Lightbox: the picture is not draggable by the browser", () => {
