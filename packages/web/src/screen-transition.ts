@@ -14,7 +14,9 @@ import type { UrlState } from "./route.ts";
  * Everything else is deliberately NOT a transition: a tab switch in code mode
  * is a lateral move between sessions, and a session is not deeper than the
  * draft screen it was opened from. Sliding those would claim a hierarchy that
- * is not there.
+ * is not there. 横移動のうち唯一動きを付けるのがモード切替
+ * （`/code*` ⇄ `/agents*`）で、両者は階層を持たない全画面の対等な
+ * 面どうしなので、方向を偽るスライドではなくクロスフェードにする。
  *
  * The direction is decided here, from the two addresses and one fact about the
  * layout (see {@link ScreenLayout}). The shape, the duration and the
@@ -22,8 +24,9 @@ import type { UrlState } from "./route.ts";
  * `data-vt` off the root element.
  */
 
-/** The way one screen replaced another: into a deeper screen, or back out. */
-export type ScreenMove = "push" | "back";
+/** The way one screen replaced another: into a deeper screen, back out, or
+ * — "fade" のときは — 方向を持たない対等な面への横移動（モード切替）。 */
+export type ScreenMove = "push" | "back" | "fade";
 
 /** What the layout adds to the addresses: the same two routes are a screen
  * swap on one window and two columns on another. */
@@ -33,7 +36,7 @@ export interface ScreenLayout {
   singleScreen: boolean;
 }
 
-/** The root attribute the stylesheet reads while a transition plays. Its two
+/** The root attribute the stylesheet reads while a transition plays. Its
  * values are {@link ScreenMove}; it is removed when the transition ends, so no
  * rule can be selected by a transition that is not running. */
 export const TRANSITION_ATTRIBUTE = "data-vt";
@@ -47,7 +50,20 @@ export function screenMove(
   next: UrlState,
   layout: ScreenLayout,
 ): ScreenMove | null {
-  return stellaMove(previous, next, layout) ?? settingsMove(previous, next);
+  return (
+    stellaMove(previous, next, layout) ??
+    settingsMove(previous, next) ??
+    modeMove(previous, next)
+  );
+}
+
+/** `/code*` ⇄ `/agents*`: モード切替は全画面を対等な面に入れ替える。
+ * どちらも相手の内側ではないので描く方向がなく、答えはスライドではなく
+ * クロスフェードになる。 */
+function modeMove(previous: UrlState, next: UrlState): ScreenMove | null {
+  const kinds = [previous.route.kind, next.route.kind];
+  if (kinds.includes("code") && kinds.includes("stella")) return "fade";
+  return null;
 }
 
 /** `/agents` ⇄ `/agents/<id>`, with no dialog over either: a dialog covers

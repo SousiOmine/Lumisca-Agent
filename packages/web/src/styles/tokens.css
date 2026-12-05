@@ -219,6 +219,11 @@
   /* Which snapshot paints on top. The arriving screen does, at every width. */
   --vt-old-z: 0;
   --vt-new-z: 1;
+  /* 方向のある遷移が狭い幅で差し替えるキーフレーム名（motion.css）。
+   * 既定はフェード: モード切替の "fade" のように方向のない切替は
+   * どの幅でもこの名のままになる。 */
+  --vt-old-name: lum-vt-fade-out;
+  --vt-new-name: lum-vt-fade-in;
 }
 
 /* Phone: the pane is the screen. A floating sheet with a margin around it

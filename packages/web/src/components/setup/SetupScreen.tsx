@@ -92,21 +92,25 @@ export function SetupScreen({
           )}
         </header>
         <div className="setup-body">
-          {step === "server" && (
-            <ServerStep onUseLocal={() => setStep(LOCAL_STEPS[0])} />
-          )}
-          {step === "welcome" && (
-            <WelcomeStep
-              theme={theme}
-              onThemeChange={onThemeChange}
-              language={language}
-              languageError={languageError}
-              onLanguageChange={onLanguageChange}
-            />
-          )}
-          {step === "provider" && <ProviderStep />}
-          {step === "model" && <ModelStep />}
-          {step === "done" && <DoneStep />}
+          {/* ステップは key で作り直す: setup.css の .setup-step の入場が
+           * 進む・戻るのどちらでも一度だけ再生される。方向は偽らない。 */}
+          <div className="setup-step" key={step}>
+            {step === "server" && (
+              <ServerStep onUseLocal={() => setStep(LOCAL_STEPS[0])} />
+            )}
+            {step === "welcome" && (
+              <WelcomeStep
+                theme={theme}
+                onThemeChange={onThemeChange}
+                language={language}
+                languageError={languageError}
+                onLanguageChange={onLanguageChange}
+              />
+            )}
+            {step === "provider" && <ProviderStep />}
+            {step === "model" && <ModelStep />}
+            {step === "done" && <DoneStep />}
+          </div>
         </div>
         {error !== null && (
           <p className="error-text setup-error" role="alert">

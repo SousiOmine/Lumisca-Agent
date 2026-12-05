@@ -73,6 +73,16 @@
   margin: -4px;
 }
 
+/* ステップは key で作り直されるので、この入場は進む・戻るのどちらでも
+ * 一度だけ再生される。ウィザードの中の横移動なので大きなスライドではなく
+ * 小さな浮き上がりとフェードにとどめる。 */
+.setup-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
+}
+
 /* The step's own name: the screen's h1 is the wizard, this is what the reader
  * is deciding right now. */
 .setup-step-title {

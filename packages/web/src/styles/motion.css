@@ -327,6 +327,8 @@
     --vt-out: -30%;
     --vt-old-z: 0;
     --vt-new-z: 1;
+    --vt-old-name: lum-vt-out;
+    --vt-new-name: lum-vt-in;
   }
 
   /* The newer snapshot paints above the older one, which is right for a push
@@ -337,14 +339,19 @@
     --vt-out: 100%;
     --vt-old-z: 1;
     --vt-new-z: 0;
+    --vt-old-name: lum-vt-out;
+    --vt-new-name: lum-vt-in;
   }
 
+  /* キーフレーム名まで --vt-*-name 経由にするのは、方向のない切替
+   * （モード切替の "fade"）がこの幅でもクロスフェードのままであるため。
+   * 方向が立つ移動だけが上のブロックでスライド名に差し替える。 */
   ::view-transition-old(root) {
-    animation-name: lum-vt-out;
+    animation-name: var(--vt-old-name);
   }
 
   ::view-transition-new(root) {
-    animation-name: lum-vt-in;
+    animation-name: var(--vt-new-name);
   }
 }
 

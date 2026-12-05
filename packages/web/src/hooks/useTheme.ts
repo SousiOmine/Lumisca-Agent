@@ -1,5 +1,11 @@
-import { useCallback, useLayoutEffect, useState } from "preact/hooks";
-import { applyTheme, readStoredTheme, storeTheme } from "../theme.ts";
+import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { playScreenTransition } from "../screen-transition.ts";
+import {
+  applyTheme,
+  readStoredTheme,
+  resolveTheme,
+  storeTheme,
+} from "../theme.ts";
 import type { ThemeSetting } from "../types.ts";
 
 /**
@@ -17,18 +23,33 @@ export function useTheme(): {
   setTheme: (next: ThemeSetting) => void;
 } {
   const [theme, setThemeState] = useState<ThemeSetting>(readStoredTheme);
+  // 画面へ実際に適用した最後の設定。初回適用はブートスクリプトの続きなので
+  // 遷移を掛けず、切替でだけクロスフェードする。
+  const applied = useRef<ThemeSetting | null>(null);
 
   const setTheme = useCallback((next: ThemeSetting) => {
     setThemeState(next);
     storeTheme(next);
-    applyTheme(next);
   }, []);
 
   useLayoutEffect(() => {
-    applyTheme(theme);
+    const previous = applied.current;
+    applied.current = theme;
+    // 解決後の配色が同じ切替（暗い OS に system を選ぶ、など）に
+    // クロスフェードは掛けない。新旧のスナップショットが一致するなら
+    // フェードはただの1拍の点滅になる。
+    if (previous === null || resolveTheme(previous) === resolveTheme(theme)) {
+      applyTheme(theme);
+    } else {
+      // data-theme は全トークンの一括入替なので、View Transition の中で
+      // 適用して画面全体をクロスフェードさせる。API のないブラウザでは
+      // 従来どおり即時に変わる。
+      playScreenTransition("fade", () => applyTheme(theme));
+    }
     if (theme !== "system" || typeof matchMedia !== "function") return;
     const query = matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyTheme(theme);
+    const onChange = () =>
+      playScreenTransition("fade", () => applyTheme(theme));
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, [theme]);

@@ -122,6 +122,16 @@ test("screen transition: code mode's moves stay instant", () => {
   assertEquals(move(session("s1"), session("s2")), null);
 });
 
+test("screen transition: the mode switch fades at any width", () => {
+  // code ⇄ stella replaces one whole screen with a peer: neither is deeper,
+  // so there is no direction to draw and the answer is a cross-fade. The two
+  // columns case agrees — a fade is already the wide layout's answer.
+  assertEquals(move(draft, list), "fade");
+  assertEquals(move(list, draft), "fade");
+  assertEquals(move(draft, list, columns), "fade");
+  assertEquals(move(talk("a1"), session("s1")), "fade");
+});
+
 test("screen transition: the start address is not in either hierarchy", () => {
   const start = at({ kind: "start" });
   assertEquals(move(start, at({ kind: "stella", agentId: null })), null);

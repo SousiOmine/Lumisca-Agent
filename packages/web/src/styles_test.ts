@@ -1801,7 +1801,7 @@ test("a screen transition slides where one screen shows and fades elsewhere", as
   const travel = rules.filter(
     (rule) =>
       rule.media?.includes("max-width: 900px") === true &&
-      /animation-name: lum-vt-(in|out)/.test(rule.body),
+      /animation-name: var\(--vt-(old|new)-name\)/.test(rule.body),
   );
   assertEquals(
     travel.map((rule) => rule.selector).sort(),
@@ -1809,16 +1809,25 @@ test("a screen transition slides where one screen shows and fades elsewhere", as
     "the slide belongs to the breakpoint where the screens are exclusive",
   );
 
-  // Both directions have travel to read: a direction without them would
-  // animate from the same place as the other, which reads as a fade with a
-  // jump. Read from the narrow block, where the directions live.
+  // Both directions have travel — and the slide keyframes — to read: a
+  // direction without them would animate from the same place as the other,
+  // which reads as a fade with a jump. A directionless move ("fade") sets
+  // none of them, so it keeps the default cross-fade at any width. Read from
+  // the narrow block, where the directions live.
   for (const direction of ["push", "back"]) {
     const selector = `html[data-vt="${direction}"]`;
     const bodies = rules
       .filter((rule) => rule.selector === selector)
       .map((rule) => rule.body)
       .join("");
-    for (const name of ["--vt-in", "--vt-out", "--vt-old-z", "--vt-new-z"]) {
+    for (const name of [
+      "--vt-in",
+      "--vt-out",
+      "--vt-old-z",
+      "--vt-new-z",
+      "--vt-old-name",
+      "--vt-new-name",
+    ]) {
       assert(
         new RegExp(`${name}\\s*:`).test(bodies),
         `${selector} must set ${name}`,
