@@ -37,13 +37,6 @@ function source(options: {
   };
 }
 
-// The shape the projection reads is the transcript's; the test builds the
-// messages it needs rather than a whole turn.
-const text = (text: string): { type: "text"; text: string } => ({
-  type: "text",
-  text,
-});
-
 function assistant(message: string, timestamp = 500): AgentMessage {
   return fauxAssistantMessage(message, { timestamp });
 }
