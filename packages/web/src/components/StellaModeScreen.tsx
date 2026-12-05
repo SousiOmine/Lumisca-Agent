@@ -1,3 +1,4 @@
+import { useEffect, useState } from "preact/hooks";
 import type { StellaHook } from "../hooks/useStella.ts";
 import type {
   PendingFile,
@@ -87,11 +88,38 @@ export function StellaModeScreen({
   onSearchOpenChange,
 }: StellaModeScreenProps) {
   const conversation = stella.conversation;
+  const conversationOpen = stella.activeAgentId !== null;
+  /* 会話シートの入場アニメ（stella.css の lum-enter-right）は `data-enter`
+   * が立っている間だけ走る。属性をルールの条件にしないと、900px 境界
+   * （狭い幅では animation:none）を跨ぐリサイズで animation が
+   * none→値 に変わり、開くたびでなくリサイズのたびにシートが滑り込む。
+   * レンダーの途中で open の変化を処理するのは usePresence と同じ理屈:
+   * effect だと最初の1フレームが先に描かれて入場が遅れる。 */
+  const [entering, setEntering] = useState(conversationOpen);
+  const [seenOpen, setSeenOpen] = useState(conversationOpen);
+  if (conversationOpen !== seenOpen) {
+    setSeenOpen(conversationOpen);
+    if (conversationOpen) setEntering(true);
+  }
+  useEffect(() => {
+    if (!entering) return;
+    // 正規の解放はシートからバブルしてくる animationend。こちらは
+    // reduced-motion などイベントが来ない経路のための保険
+    // （--lum-dur-slow 240ms より長めに取る）。
+    const timer = setTimeout(() => setEntering(false), 700);
+    return () => clearTimeout(timer);
+  }, [entering]);
   return (
     <div
       className="stella-shell"
-      data-screen={stella.activeAgentId === null ? "list" : "conversation"}
+      data-screen={conversationOpen ? "conversation" : "list"}
+      data-enter={entering || undefined}
       data-sidebar={sidebarCollapsed ? "collapsed" : undefined}
+      onAnimationEnd={(event) => {
+        // 入場が終わった時点でゲートの役目は終わり。他の子孫のアニメが
+        // バブルしてくるため、名前でシートの入場だけに絞る。
+        if (event.animationName === "lum-enter-right") setEntering(false);
+      }}
     >
       <StellaSidebar
         agents={stella.agents}

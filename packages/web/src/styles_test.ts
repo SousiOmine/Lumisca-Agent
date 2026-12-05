@@ -1270,7 +1270,7 @@ test("stella's list and conversation are two screens on a tablet", async () => {
   // the sheet's own arrival from the right would be a second movement inside
   // it, from a side that does not exist where there is no column beside it.
   const arrival = tablet(
-    '.stella-shell[data-screen="conversation"] .stella-main',
+    '.stella-shell[data-screen="conversation"][data-enter] .stella-main',
   );
   assertEquals(
     arrival !== undefined,
@@ -1396,7 +1396,7 @@ test("a conversation arrives from the right beside the list", async () => {
   const arrival = rules.find(
     (rule) =>
       rule.selector ===
-        '.stella-shell[data-screen="conversation"] .stella-main' &&
+        '.stella-shell[data-screen="conversation"][data-enter] .stella-main' &&
       rule.media === null,
   );
   assertEquals(arrival !== undefined, true, "the sheet must have an entrance");

@@ -581,6 +581,11 @@
   gap: 20px;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  /* カテゴリ切替では SettingsPage が key で作り直されるので、このフェード
+   * は切替のたび一度だけ走る。狭い幅の一覧→カテゴリは View Transition が
+   * ページを運び、そのスナップショットの中では実アニメは見えないため
+   * 二重の動きにはならない。opacity のみでレイアウトは動かさない。 */
+  animation: lum-fade var(--lum-dur-fast) var(--lum-ease-out) both;
   /* Room for a row's focus ring on every side. The body scrolls, and a scroll
    * container clips what leaves its padding box: a full-width field's ring
    * (2px wide, 2px off the border) lost its left and right strokes at the

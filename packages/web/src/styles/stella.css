@@ -1760,8 +1760,13 @@
  *
  * The distance is a hint of direction, not a journey across the window: the
  * sheet is the width of the window, and a full-width column travelling sideways
- * is the motion styles/motion.css refuses for a wide layout. */
-.stella-shell[data-screen="conversation"] .stella-main {
+ * is the motion styles/motion.css refuses for a wide layout.
+ *
+ * `data-enter`（StellaModeScreen で会話を開いた瞬間だけ立て、終了後すぐ外す
+ * 属性）で一度きりにする。常時掛けたままだと、狭い幅の `animation: none` と
+ * の間でメディアクエリの境界を跨ぐリサイズのたびにアニメが再始動して
+ * シートが滑り込んでしまう。 */
+.stella-shell[data-screen="conversation"][data-enter] .stella-main {
   animation: lum-enter-right var(--lum-dur-slow) var(--lum-ease-drawer)
     backwards;
 }
@@ -1840,8 +1845,9 @@
   /* One screen replacing another is the page-level slide (styles/motion.css):
    * the sheet's own arrival from the right would be a second movement inside
    * it, and the side it would come from means nothing where there is no column
-   * beside it. */
-  .stella-shell[data-screen="conversation"] .stella-main {
+   * beside it. The gate above carries `[data-enter]`, so this rule must too —
+   * the same specificity, one block later, is what outranks it. */
+  .stella-shell[data-screen="conversation"][data-enter] .stella-main {
     animation: none;
   }
 

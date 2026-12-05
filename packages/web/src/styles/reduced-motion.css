@@ -50,6 +50,7 @@
   .msg.user,
   .chat-empty-inner,
   .scroll-bottom-btn,
+  .settings-page-body,
   .error-banner,
   .tool-detail,
   .notification-detail,
@@ -59,7 +60,10 @@
   .stella-activity-label,
   .env-request-card,
   .share-request-card,
-  .stella-main,
+  /* The conversation's own entrance carries its `[data-enter]` gate, which
+   * outranks a bare `.stella-main` here: naming the gate is what keeps this
+   * override above the animated rule's specificity. */
+  .stella-shell[data-screen="conversation"][data-enter] .stella-main,
   .todo-panel,
   .task-panel,
   .background-panel,

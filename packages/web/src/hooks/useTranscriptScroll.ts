@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "preact/hooks";
+import { useReducedMotion } from "./useMediaQuery.ts";
 
 /** The scroll contract of a transcript: stay pinned to the newest content
  * while the reader is at the bottom, never yank them back when they scroll up,
@@ -56,6 +57,10 @@ const OLDER_DISTANCE = 48;
 /** How far from the bottom still counts as following the newest content. */
 const STICK_DISTANCE = 80;
 
+/** スムーススクロールの解放期限。ブラウザの smooth は数百 ms で終わるが
+ * `scrollend` の無いエンジンもあるため、タイマーを最後の保険にする。 */
+const GLIDE_RELEASE_MS = 800;
+
 /**
  * The scroll contract of one transcript.
  *
@@ -99,6 +104,27 @@ export function useTranscriptScroll(
    * height, and the distance to the bottom is the height the content gained,
    * not a move by the reader. Comparing both remembers whose scroll it was. */
   const ownWrite = useRef<{ top: number; height: number } | null>(null);
+  /** reduced-motion 設定をコールバック内で読むための ref。スクロール先の
+   * behavior は呼び出しのたびに決めるので、最新値を ref 経由で参照する。 */
+  const reducedMotion = useReducedMotion();
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
+  /** scrollToBottom が始めたスムーススクロールの進行中フラグ。途中経過の
+   * scrollTop は echo にも読者の操作にも一致しないので、終わるまで
+   * 追従判定を止めるためのもの。 */
+  const glide = useRef(false);
+  const glideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  /** スムーススクロールの終端。`scrollend`・読者の介入・タイマーの
+   * どれが先に来ても一度だけ閉じる。 */
+  const endGlide = useCallback(() => {
+    glide.current = false;
+    if (glideTimer.current !== undefined) {
+      clearTimeout(glideTimer.current);
+      glideTimer.current = undefined;
+    }
+  }, []);
 
   // The latest callbacks and keys, so the listeners are installed once and can
   // never call a stale closure (a page may be in flight while the reader keeps
@@ -129,6 +155,9 @@ export function useTranscriptScroll(
     /** Scroll to `top` and remember the write (see ownWrite). */
     const write = (top: number) => {
       el.scrollTop = top;
+      // 直接代入はブラウザのスムーススクロールを中断するので、進行中の
+      // glide はここで畳む（ストリーミング追従が滑走を即時に上書きする）。
+      endGlide();
       ownWrite.current = { top: el.scrollTop, height: el.scrollHeight };
     };
     /** The frame a coalesced pin is scheduled on (see pin below). */
@@ -165,6 +194,10 @@ export function useTranscriptScroll(
     };
     const onScroll = () => {
       shownTop.current = el.scrollTop;
+      // スムーススクロールの途中経過は echo にも読者の操作にも当たらない。
+      // ここで判定すると userScrolledUp が立って追従が止まるため、着くまで
+      // 分類そのものを見送る（着陸後の位置は次のイベントで正しく評価される）。
+      if (glide.current) return;
       // The echo of this hook's own write, seen after the content changed
       // height: its distance is the growth, not the reader moving. Reading it
       // as a move is what stopped the follow after a long message was sent —
@@ -192,6 +225,11 @@ export function useTranscriptScroll(
     // its bottom (a deferred write would paint the top first).
     pinNow();
     el.addEventListener("scroll", onScroll, { passive: true });
+    // `scrollend` は着陸の合図、wheel/pointerdown は読者が滑走を引き継いだ
+    // 合図。どちらも無ければ scrollToBottom 側のタイマーが解放する。
+    el.addEventListener("scrollend", endGlide);
+    el.addEventListener("wheel", endGlide, { passive: true });
+    el.addEventListener("pointerdown", endGlide, { passive: true });
     // A ResizeObserver fires on every layout change (streaming deltas, tool
     // state, images, error rows), so the follow needs no list of sources.
     const observer = new ResizeObserver(pin);
@@ -200,10 +238,16 @@ export function useTranscriptScroll(
     if (content) observer.observe(content);
     return () => {
       if (pinFrame !== undefined) cancelAnimationFrame(pinFrame);
+      if (glideTimer.current !== undefined) {
+        clearTimeout(glideTimer.current);
+      }
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", endGlide);
+      el.removeEventListener("wheel", endGlide);
+      el.removeEventListener("pointerdown", endGlide);
       observer.disconnect();
     };
-  }, [reachTop]);
+  }, [reachTop, endGlide]);
 
   // A window shorter than the transcript shows no scrollbar, so no scroll
   // event can ask for the page that would fill it. Read until the transcript
@@ -269,11 +313,12 @@ export function useTranscriptScroll(
     const el = scrollRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
+    endGlide();
     // Remember this write like the pin's (see ownWrite): a long message lands
     // between it and its scroll event, and that event must not be read as the
     // reader scrolling away.
     ownWrite.current = { top: el.scrollTop, height: el.scrollHeight };
-  }, []);
+  }, [endGlide]);
 
   /** Jump back to the live edge of the transcript. */
   const scrollToBottom = useCallback(() => {
@@ -283,8 +328,29 @@ export function useTranscriptScroll(
     anchor.current = null;
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-    ownWrite.current = { top: el.scrollTop, height: el.scrollHeight };
+    // reduced-motion では従来通りの瞬間移動。そうでなければ滑らせる:
+    // 距離を移すことで「どれだけ離れて戻ったか」が見える（瞬間移動では
+    // 上に積まれた分量が分からない）。
+    if (reducedMotionRef.current) {
+      el.scrollTop = el.scrollHeight;
+      ownWrite.current = { top: el.scrollTop, height: el.scrollHeight };
+      return;
+    }
+    glide.current = true;
+    if (glideTimer.current !== undefined) {
+      clearTimeout(glideTimer.current);
+    }
+    glideTimer.current = setTimeout(() => {
+      glideTimer.current = undefined;
+      glide.current = false;
+    }, GLIDE_RELEASE_MS);
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    // scrollTo は scrollHeight - clientHeight に clamp されるので、着地点の
+    // 実値を echo として覚えておく（直接代入と同じルール）。
+    ownWrite.current = {
+      top: el.scrollHeight - el.clientHeight,
+      height: el.scrollHeight,
+    };
   }, []);
 
   // The parent's submit: pin once per token value. Tracked in a ref so the

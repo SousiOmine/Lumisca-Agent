@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api.ts";
 import { confirmAction } from "../../confirm.ts";
+import { useReducedMotion } from "../../hooks/useMediaQuery.ts";
 import { useSavedPrompts } from "../../hooks/useSavedPrompts.ts";
 import { useT } from "../../i18n.ts";
 import type { SavedPrompt } from "../../types.ts";
@@ -37,6 +38,7 @@ export function SavedPromptsPanel() {
   );
   const [actionError, setActionError] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const startEditing = (prompt: SavedPrompt | null) => {
     setActionError(null);
@@ -47,8 +49,13 @@ export function SavedPromptsPanel() {
   // bottom to press "Add" must see it, not guess that nothing happened.
   useEffect(() => {
     if (editing === undefined) return;
-    formRef.current?.scrollIntoView({ block: "nearest" });
-  }, [editing]);
+    // 一覧の下端からフォームまでの距離は可変なので、瞬間移動より滑らせて
+    // 「上に開いた」ことを見せる（reduced-motion では即時）。
+    formRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [editing, reduceMotion]);
 
   const remove = async (id: string) => {
     if (!confirmAction(t("settings.prompts.deleteConfirm", { name: id }))) {

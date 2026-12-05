@@ -476,7 +476,12 @@ export function SettingsModal({
             </nav>
 
             <div className="settings-content">
+              {/* key でカテゴリごとに作り直す: 切替は横移動で View
+               * Transition の対象外だが、リマウントで本文が一度だけ
+               * フェードし、scrollTop も先頭に戻る（残ると前カテゴリの
+               * 途中に置き去りになる）。 */}
               <SettingsPage
+                key={entry.id}
                 title={t(entry.labelKey)}
                 onBack={stepped ? onBackToList : undefined}
               >

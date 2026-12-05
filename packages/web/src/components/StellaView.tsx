@@ -228,7 +228,12 @@ export function StellaView({
     const nodes = root.querySelectorAll<HTMLElement>("[data-entry-key]");
     for (const node of nodes) {
       if (node.dataset.entryKey !== key) continue;
-      node.scrollIntoView({ block: "center" });
+      // ジャンプ先までの距離を移すことで、ヒットがどの辺りの会話にあったか
+      // が分かる。reduced-motion では従来通りの瞬間移動。
+      node.scrollIntoView({
+        block: "center",
+        behavior: reduceMotion ? "auto" : "smooth",
+      });
       setHighlightedKey(key);
       if (highlightTimer.current !== null) clearTimeout(highlightTimer.current);
       highlightTimer.current = setTimeout(() => {
