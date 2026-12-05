@@ -257,6 +257,10 @@
 }
 
 .tabbar {
+  /* 選択インジケータと各タブの offsetLeft（TabBar.tsx の補間が読む
+   * 内容座標）の基準になる。タブメニューは position: fixed なので
+   * 座標系は変わらない。 */
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 4px;
@@ -308,10 +312,32 @@
  * The card's own colors come from the theme (--tab-active-* in tokens.css):
  * light draws a white card, dark a lighter surface of the same ramp. */
 .tab.active {
-  background: var(--tab-active-bg);
+  /* カードの絵（背景・枠・影）は共有インジケータ .tab-indicator に移した。
+   * 背景を明示しないと .tab:hover の surface-2 がインジケータの上に
+   * 塗られるので、ここでは透明を返して文字色だけを持つ。 */
+  background: transparent;
   color: var(--tab-active-text);
-  border-color: var(--border);
+}
+
+/* 選択中タブのカード（元 .tab.active の背景・枠・影）を担う共有
+ * インジケータ。TabBar.tsx が位置と大きさを選択中タブの箱に合わせ、
+ * 選択の移動は transform だけで補間する。タブより先に DOM に置かれる
+ * ので文字と閉じるボタンの背後に回り、当たり判定も奪わない。 */
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--tab-active-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   box-shadow: var(--tab-active-shadow);
+  pointer-events: none;
+}
+
+/* 本当に新しく増えたタブだけの入場。復元や一括同期でまとめて来た分には
+ * data-enter が立たない（TabBar.tsx の useArrivals が仕分ける）。 */
+.tab[data-enter] {
+  animation: lum-fade var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
 .tab .tab-name {

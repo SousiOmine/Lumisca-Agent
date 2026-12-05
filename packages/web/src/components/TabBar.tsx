@@ -1,9 +1,17 @@
 import type { AppMode } from "@lumisca/core/shared";
 import { IconChevronRight, IconPlus, IconX } from "@tabler/icons-preact";
 import { memo } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
+import { useArrivals } from "../hooks/useArrivals.ts";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
 import { useExitAnimation } from "../hooks/useExitAnimation.ts";
+import { useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { useT } from "../i18n.ts";
 import { AppMenu } from "./AppMenu.tsx";
 
@@ -51,6 +59,20 @@ interface TabMenu {
 }
 
 const MENU_MARGIN = 8;
+
+/** タブの詰めと選択インジケータの補間に渡す曲線。--lum-ease-out と
+ * 同じ値を WAAPI 向けの文字列で持つ（CSS カスタムプロパティは
+ * element.animate に渡せない。motion.ts の EASE_OUT と同じ手順）。 */
+const TAB_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+/** --lum-dur-fast の長さをミリ秒で読む。トークンが時間の唯一の出所
+ * なので、リテラルを書かず計算済みの値から取る。 */
+function durationMs(el: Element): number {
+  const raw = getComputedStyle(el).getPropertyValue("--lum-dur-fast").trim();
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value)) return 120;
+  return raw.endsWith("ms") ? value : value * 1000;
+}
 
 /** The tab strip. Memoized, and compared by value: the App hands it a list
  * it rebuilds on every event of the session stream (the views behind it are
@@ -130,6 +152,19 @@ function TabBarView({
   const menuRef = useRef<HTMLDivElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
 
+  const reduced = useReducedMotion();
+  // 直前の描画に無かった id だけが data-enter を得る。復元や一括同期で
+  // まとめて増えた分は useArrivals が新着とみなさない。
+  const arrivals = useArrivals(tabs.map((tab) => tab.id));
+  const barRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLDivElement>(null);
+  // 詰めの補間に使う前回の位置（.tabbar 基準の内容座標なのでスクロール
+  // 自体は差分を生まない）と、スクロール量の前回値。スクロールが動いた
+  // コミットの差分は「詰まり」ではないので補間しない。
+  const prevLefts = useRef(new Map<Element, number>());
+  const prevScroll = useRef(0);
+  const prevIndicator = useRef<{ x: number; w: number } | null>(null);
+
   /** Open the menu at a point. The pointer supplies that point, and so does
    * the keyboard: the ContextMenu key (and Shift+F10) has no cursor
    * position, so the tab's own corner stands in for it. Both routes go
@@ -178,6 +213,90 @@ function TabBarView({
   if (menu !== null) lastMenu.current = menu;
   const shownMenu = menu ?? lastMenu.current;
 
+  // タブを閉じた（あるいはタブ幅が変わった）とき、残った面が瞬時に
+  // 詰まるのを transform だけで補間する FLIP。left/width は触らない。
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (bar === null) return;
+    const scrolled = bar.scrollLeft !== prevScroll.current;
+    prevScroll.current = bar.scrollLeft;
+    const previous = prevLefts.current;
+    const next = new Map<Element, number>();
+    for (const el of bar.querySelectorAll<HTMLElement>("[data-tab-el]")) {
+      const left = el.offsetLeft;
+      next.set(el, left);
+      const before = previous.get(el);
+      if (scrolled || reduced || before === undefined || before === left) {
+        continue;
+      }
+      el.animate(
+        {
+          transform: [`translateX(${before - left}px)`, "translateX(0px)"],
+        },
+        { duration: durationMs(bar), easing: TAB_EASING },
+      );
+    }
+    prevLefts.current = next;
+  }, [tabs, reduced]);
+
+  // 選択インジケータを選択中タブの箱に合わせる。位置と大きさは即時に
+  // 書き、変化があったときだけ前の箱から transform で補間する。
+  const syncIndicator = useCallback(
+    (interpolate: boolean) => {
+      const bar = barRef.current;
+      const ind = indicatorRef.current;
+      if (bar === null || ind === null) return;
+      const active = bar.querySelector<HTMLElement>(".tab.active");
+      if (active === null) {
+        ind.hidden = true;
+        prevIndicator.current = null;
+        return;
+      }
+      ind.hidden = false;
+      ind.style.left = `${active.offsetLeft}px`;
+      ind.style.top = `${active.offsetTop}px`;
+      ind.style.width = `${active.offsetWidth}px`;
+      ind.style.height = `${active.offsetHeight}px`;
+      const box = {
+        x: active.offsetLeft + active.offsetWidth / 2,
+        w: active.offsetWidth,
+      };
+      const before = prevIndicator.current;
+      prevIndicator.current = box;
+      if (!interpolate || reduced || before === null) return;
+      const dx = before.x - box.x;
+      const sx = before.w / box.w;
+      if (dx === 0 && sx === 1) return;
+      // 幅の違いも scaleX で畳む。width をアニメーションする規約違反を
+      // 避けるため、箱は新しい値のまま transform だけを動かす。
+      ind.animate(
+        {
+          transform: [
+            `translateX(${dx}px) scaleX(${sx})`,
+            "translateX(0px) scaleX(1)",
+          ],
+        },
+        { duration: durationMs(bar), easing: TAB_EASING },
+      );
+    },
+    [reduced],
+  );
+
+  // 選択・タブの増減・タブ幅の変化はすべて描画を経るので、毎描画で
+  // 合わせる。差分がなければ何も起きない。
+  useLayoutEffect(() => {
+    syncIndicator(true);
+  });
+
+  // ウィンドウのリサイズは描画を伴わないので、バーの幅を別途追う。
+  useEffect(() => {
+    const bar = barRef.current;
+    if (bar === null) return;
+    const observer = new ResizeObserver(() => syncIndicator(false));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [syncIndicator]);
+
   const menuIndex = shownMenu
     ? tabs.findIndex((tab) => tab.id === shownMenu.tabId)
     : -1;
@@ -186,14 +305,25 @@ function TabBarView({
 
   return (
     <div
+      ref={barRef}
       className="tabbar"
       role="tablist"
       aria-label={t("chrome.tabBar.label")}
     >
+      {/* 選択中タブのカードの見た目はこの1要素が引き受ける。タブより先に
+       * 置いて背面に回し、選択の移動は transform だけで補間する。 */}
+      <div
+        ref={indicatorRef}
+        className="tab-indicator"
+        hidden
+        aria-hidden="true"
+      />
       {tabs.map(({ id, name, modelId, active, running, runningTool }) => {
         return (
           <div
             key={id}
+            data-tab-el
+            data-enter={arrivals.has(id) || undefined}
             role="tab"
             aria-selected={active}
             // Tabs are reachable and switchable from the keyboard: Tab moves
@@ -272,6 +402,7 @@ function TabBarView({
       <button
         type="button"
         className="tab-new"
+        data-tab-el
         onClick={onNew}
         title={t("chrome.tabBar.newSession")}
         aria-label={t("chrome.tabBar.newSession")}
