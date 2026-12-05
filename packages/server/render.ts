@@ -58,6 +58,11 @@ export function pageCsp(pageHost: string | undefined): string {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: http:",
+    // Attachments play in place (audio and video). The page is same-origin
+    // in a browser, but the desktop shell serves it from tauri://localhost
+    // and addresses the API on another origin, so the scheme has to be
+    // named here the way img-src already names it.
+    "media-src 'self' http: https:",
     "manifest-src 'self'",
     "worker-src 'self'",
     wsSrc,

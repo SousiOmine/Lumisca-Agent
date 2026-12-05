@@ -57,6 +57,16 @@ test("pageCsp keeps inline scripts and foreign frames out", () => {
   assertEquals(csp.includes("style-src 'self' 'unsafe-inline'"), true);
 });
 
+test("pageCsp lets the page play an asset from the API origin", () => {
+  // An attachment is drawn or played from a URL the server answers. In a
+  // browser that is the page's own origin; in the desktop shell the page is
+  // tauri://localhost and the API is elsewhere, so the policy names the
+  // scheme for media exactly as it does for pictures.
+  const csp = pageCsp("homeserver:8000");
+  assertEquals(csp.includes("media-src 'self' http: https:"), true);
+  assertEquals(csp.includes("img-src 'self' data: https: http:"), true);
+});
+
 test("pageCsp names the PWA surface", () => {
   // The document links the manifest and registers the service worker; both
   // are same-origin, and both are named so a later tightening of
