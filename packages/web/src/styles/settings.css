@@ -1327,6 +1327,7 @@ button.provider-row-body:hover .provider-row-chevron {
   color: var(--text);
   font-size: var(--type-12-5);
   text-align: left;
+  transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .select-option:hover {

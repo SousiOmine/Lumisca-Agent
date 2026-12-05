@@ -127,7 +127,12 @@
   .model-popover,
   .mp-popover-dialog,
   .select-popover,
-  .connection-picker-popover {
+  .connection-picker-popover,
+  /* 入場のポップを持つ小さな面も同じ答え: 移動を抜いてフェードだけ残す
+   *（タブのバッジ、中止ボタン、ツール行の完了チェック）。 */
+  .tab-badge,
+  .btn.danger,
+  .tool-line-check {
     animation-name: lum-fade-only;
   }
 

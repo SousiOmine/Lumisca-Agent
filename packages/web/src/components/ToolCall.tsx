@@ -80,6 +80,7 @@ import {
   IconWorldSearch,
 } from "@tabler/icons-preact";
 import type { ComponentType } from "preact/compat";
+import { useRef } from "preact/hooks";
 import { useExpandableRow } from "../hooks/useExpandableRow.ts";
 import { useT } from "../i18n.ts";
 import type { ToolCallBlock, ToolResultMessage } from "../types.ts";
@@ -432,6 +433,13 @@ export function ToolCall({ toolCall, result, running }: ToolCallProps) {
       ? "running"
       : "pending";
 
+  // チェックの入場ポップは running→done を生きた行だけに付ける。ref に前回の
+  // state を覚えて遷移を見る: 履歴の初回描画や遡りは state="done" のまま
+  // マウントされるので発火しない（発火させると全行が一斉にポップする）。
+  const prevState = useRef(state);
+  const justCompleted = prevState.current === "running" && state === "done";
+  prevState.current = state;
+
   const args = toolCall.arguments as Args;
   const presentation = PRESENTATION[toolCall.name];
   const label = presentation ? t(presentation.label) : toolCall.name;
@@ -470,7 +478,11 @@ export function ToolCall({ toolCall, result, running }: ToolCallProps) {
           </span>
         )}
         {state === "done" && (
-          <IconCheck size={14} className="tool-line-check" />
+          <IconCheck
+            size={14}
+            className="tool-line-check"
+            data-enter={justCompleted || undefined}
+          />
         )}
         {state === "error" && (
           <span className="tool-line-error">{t("common.error")}</span>

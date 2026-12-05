@@ -10,6 +10,7 @@ import {
 import { useState } from "preact/hooks";
 import { useT } from "../i18n.ts";
 import type { AskAnswer, AskQuestion, PendingQuestion } from "../types.ts";
+import { Fold } from "./Panel.tsx";
 
 /** Selected option indices per question id, inside one question card. */
 type Selections = Record<string, number[]>;
@@ -228,12 +229,18 @@ export function QuestionPanel({
   pending: PendingQuestion[];
   onAnswer: (toolCallId: string, answers: AskAnswer[]) => Promise<void>;
 }) {
-  if (pending.length === 0) return null;
+  // 回答で消える判定は即時に行い、DOM の除去だけは Fold が高さを畳むまで
+  // 遅らせる（消えた瞬間にコンポーザが跳ばないように）。
+  const open = pending.length > 0;
   return (
-    <div className="question-panel">
-      {pending.map((p) => (
-        <QuestionCard key={p.toolCallId} pending={p} onAnswer={onAnswer} />
-      ))}
-    </div>
+    <Fold open={open}>
+      {open && (
+        <div className="question-panel">
+          {pending.map((p) => (
+            <QuestionCard key={p.toolCallId} pending={p} onAnswer={onAnswer} />
+          ))}
+        </div>
+      )}
+    </Fold>
   );
 }

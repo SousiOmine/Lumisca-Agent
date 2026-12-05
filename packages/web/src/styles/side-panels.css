@@ -42,9 +42,12 @@
   animation: lum-rise-small var(--lum-dur-mid) var(--lum-ease-out) both;
 }
 
-.todo-panel:not(:first-child),
-.task-panel:not(:first-child),
-.background-panel:not(:first-child) {
+/* Each panel sits inside its own Fold wrapper (a `.collapse` that keeps the
+ * row while its height folds), so the divider is read off the wrapper's
+ * place in the stack — the panel itself is always its inner's only child. */
+.progress-panels > .collapse:not(:first-child) .todo-panel,
+.progress-panels > .collapse:not(:first-child) .task-panel,
+.progress-panels > .collapse:not(:first-child) .background-panel {
   border-top: 1px solid var(--border);
 }
 

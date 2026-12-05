@@ -96,6 +96,9 @@
   width: 46px;
   height: 100%;
   color: var(--text-dim);
+  transition:
+    background var(--lum-dur-fast) var(--lum-ease-out),
+    color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .titlebar-btn:hover {
@@ -398,6 +401,7 @@
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .app-menu-item:hover {
@@ -441,6 +445,7 @@
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .tab-context-item:hover {
@@ -507,8 +512,11 @@
   border-radius: 50%;
   background: var(--accent);
   flex: none;
-  /* The looping keyframes live in motion.css with the other shared ones. */
-  animation: pulse 1.2s ease-in-out infinite;
+  /* The looping keyframes live in motion.css with the other shared ones.
+   * lum-pop は出現時の一回だけ（消える側は規約どおり即時）。 */
+  animation:
+    pulse 1.2s ease-in-out infinite,
+    lum-pop var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .tab-badge {
@@ -520,6 +528,9 @@
   padding: 1px 8px;
   white-space: nowrap;
   flex: none;
+  /* 実行中ツール名の出現に一度だけポップ（消える側は規約どおり即時）。
+   * 要素はテキスト更新では再マウントしないので、実行中に連続発火しない。 */
+  animation: lum-pop var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
 .tab.active .tab-badge {

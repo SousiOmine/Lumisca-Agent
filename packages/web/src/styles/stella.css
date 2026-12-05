@@ -391,6 +391,9 @@
   text-align: left;
   cursor: pointer;
   user-select: none;
+  transition:
+    background var(--lum-dur-fast) var(--lum-ease-out),
+    color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .stella-agent-group-toggle:hover {

@@ -966,6 +966,7 @@ a.msg-attachment-file.checking {
   font: inherit;
   font-size: var(--type-12);
   text-align: left;
+  transition: color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .agent-activity:not(:disabled) {
@@ -1073,6 +1074,7 @@ a.msg-attachment-file.checking {
   color: var(--text-dim);
   cursor: pointer;
   user-select: none;
+  transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .tool-line:hover {
@@ -1141,6 +1143,12 @@ a.msg-attachment-file.checking {
 .tool-line-check {
   color: var(--text-faint);
   flex: none;
+}
+
+/* ポップは running→done を生きた行だけ（components/ToolCall.tsx の
+ * data-enter）。履歴の初回描画や遡りでは属性が立たないので発火しない。 */
+.tool-line-check[data-enter] {
+  animation: lum-pop var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
 .tool-line-error {

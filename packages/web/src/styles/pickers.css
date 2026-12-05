@@ -102,6 +102,7 @@
   font-size: var(--type-12-5);
   text-align: left;
   cursor: pointer;
+  transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
 
 .recent-item:hover {

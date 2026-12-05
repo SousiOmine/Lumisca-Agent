@@ -10,7 +10,7 @@ import {
 import type { ComponentType } from "preact/compat";
 import { useT } from "../i18n.ts";
 import type { TodoPhase, TodoStatus, TodoTask } from "../types.ts";
-import { CollapsiblePanel } from "./Panel.tsx";
+import { CollapsiblePanel, Fold } from "./Panel.tsx";
 
 type IconComponent = ComponentType<{ size?: number }>;
 
@@ -49,38 +49,44 @@ function settled(todoTasks: TodoTask[]): boolean {
 export function TodoPanel({ todos }: { todos: TodoPhase[] }) {
   const t = useT();
   const todoTasks = tasksOf(todos);
-  if (todoTasks.length === 0 || settled(todoTasks)) return null;
+  // settle で消える判定は即時に行い、DOM の除去だけは Fold が高さを畳む
+  // まで遅らせる（消えた瞬間にコンポーザが跳ばないように）。
+  const open = todoTasks.length > 0 && !settled(todoTasks);
   return (
-    <CollapsiblePanel
-      kind="todo-panel"
-      icon={<IconListCheck size={14} />}
-      title={t("panels.todo.title")}
-      detail={todoTasks.find((task) => task.status === "in_progress")?.name}
-      summary={summary(todoTasks)}
-    >
-      {todos.map((phase) => (
-        <div key={phase.id} className="todo-phase">
-          <div className="todo-phase-name">{phase.name}</div>
-          <ul className="todo-tasks">
-            {phase.tasks.map((task) => {
-              const MarkIcon = STATUS_ICONS[task.status];
-              return (
-                <li
-                  key={task.id}
-                  className={`todo-task ${task.status}`}
-                  title={statusLabel(t, task.status)}
-                >
-                  <span className="todo-task-mark" aria-hidden="true">
-                    <MarkIcon size={14} />
-                  </span>
-                  <span className="todo-task-name">{task.name}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </CollapsiblePanel>
+    <Fold open={open}>
+      {open && (
+        <CollapsiblePanel
+          kind="todo-panel"
+          icon={<IconListCheck size={14} />}
+          title={t("panels.todo.title")}
+          detail={todoTasks.find((task) => task.status === "in_progress")?.name}
+          summary={summary(todoTasks)}
+        >
+          {todos.map((phase) => (
+            <div key={phase.id} className="todo-phase">
+              <div className="todo-phase-name">{phase.name}</div>
+              <ul className="todo-tasks">
+                {phase.tasks.map((task) => {
+                  const MarkIcon = STATUS_ICONS[task.status];
+                  return (
+                    <li
+                      key={task.id}
+                      className={`todo-task ${task.status}`}
+                      title={statusLabel(t, task.status)}
+                    >
+                      <span className="todo-task-mark" aria-hidden="true">
+                        <MarkIcon size={14} />
+                      </span>
+                      <span className="todo-task-name">{task.name}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </CollapsiblePanel>
+      )}
+    </Fold>
   );
 }
 
