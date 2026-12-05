@@ -2,6 +2,7 @@ import { IconCheck, IconChevronDown } from "@tabler/icons-preact";
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import {
   type SelectPlacement,
   type SelectSide,
@@ -106,6 +107,10 @@ export function Select<T extends string>({
     preferredSide,
     options.length,
   );
+  // 閉じる判定は open で即時に行い、DOM の除去だけを退出アニメの分だけ
+  // 遅らせる。useSelectPlacement は閉じても最後の配置を返し続けるので
+  // 退出中も data-placement / style はそのまま使える。
+  const exit = useExitAnimation(open);
 
   const current = options.find((option) => option.value === value);
 
@@ -135,10 +140,12 @@ export function Select<T extends string>({
         </span>
       </button>
 
-      {open && (
+      {exit.mounted && (
         <div
           ref={list}
           className="select-popover"
+          data-exit={exit.exiting || undefined}
+          onAnimationEnd={exit.onAnimationEnd}
           data-placement={placement.side}
           data-align={placement.align}
           style={popoverStyle(placement)}

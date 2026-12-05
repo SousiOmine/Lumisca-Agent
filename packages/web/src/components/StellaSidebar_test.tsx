@@ -243,9 +243,10 @@ test("StellaSidebar: the row menu is placed from the left edge", () => {
   assertStringIncludes(source, "getBoundingClientRect();");
   assertStringIncludes(source, "globalThis.innerWidth - rect.width");
   assertStringIncludes(source, "globalThis.innerHeight - rect.height");
-  // And it is drawn from that measurement, hidden until it lands.
-  assertStringIncludes(source, "left: pos?.x ?? menu.x");
-  assertStringIncludes(source, 'pos === null ? "hidden" : "visible"');
+  // And it is drawn from that measurement, hidden until it lands (shownPos
+  // is `pos` while open, and the last measurement held for the exit).
+  assertStringIncludes(source, "left: shownPos?.x ?? shownMenu.x");
+  assertStringIncludes(source, 'shownPos === null ? "hidden" : "visible"');
 });
 
 test("StellaSidebar: a created agent is in the list before it is opened", () => {

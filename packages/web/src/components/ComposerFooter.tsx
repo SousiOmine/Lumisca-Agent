@@ -2,6 +2,7 @@ import { IconPlayerStop } from "@tabler/icons-preact";
 import type { ReactNode } from "preact/compat";
 import { useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { usePopoverPlacement } from "../hooks/usePopoverPlacement.ts";
 import { useT } from "../i18n.ts";
 import { sendShortcutHint, useSendShortcut } from "../sendShortcut.ts";
@@ -89,6 +90,8 @@ export function ComposerFooter({
     { within: modelPopoverRef },
   );
   useClickOutside(ctxRef, () => setShowCtx(false), showCtx);
+  // 閉じる判定は showCtx で即時に行い、DOM の除去だけを退出アニメの分だけ遅らせる。
+  const ctxExit = useExitAnimation(showCtx);
 
   return (
     <div className="input-row">
@@ -123,11 +126,13 @@ export function ComposerFooter({
                 setShowModelPicker(false);
               }}
             />
-            {showCtx && (
+            {ctxExit.mounted && (
               <ContextUsageCard
                 summary={contextUsage.summary}
                 contextWindow={contextUsage.contextWindow}
                 warnRatio={contextWarnRatio}
+                exiting={ctxExit.exiting}
+                onAnimationEnd={ctxExit.onAnimationEnd}
               />
             )}
           </div>

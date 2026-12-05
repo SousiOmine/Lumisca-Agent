@@ -1,6 +1,7 @@
 import { type Icon, IconPlus } from "@tabler/icons-preact";
 import { useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 
 /** One row: what it says, what it draws, and what picking it does. The
  * action is built by the composer, which is the only side that knows how to
@@ -18,12 +19,23 @@ export interface ComposerAttachAction {
 export function AttachMenuPanel({
   actions,
   onSelect,
+  exiting,
+  onAnimationEnd,
 }: {
   actions: readonly ComposerAttachAction[];
   onSelect: (action: ComposerAttachAction) => void;
+  /** 退出中は true: 呼び出し側の useExitAnimation が渡し、ルートに
+   * data-exit が立つ。 */
+  exiting?: boolean;
+  onAnimationEnd?: (event: AnimationEvent) => void;
 }) {
   return (
-    <div className="attach-popover" role="menu">
+    <div
+      className="attach-popover"
+      role="menu"
+      data-exit={exiting || undefined}
+      onAnimationEnd={onAnimationEnd}
+    >
       {actions.map((action) => (
         <button
           key={action.id}
@@ -64,6 +76,8 @@ export function ComposerAttachMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useClickOutside(rootRef, () => setOpen(false), open);
+  // 閉じる判定は open で即時に行い、DOM の除去だけを退出アニメの分だけ遅らせる。
+  const exit = useExitAnimation(open);
 
   return (
     <div className="input-attach-slot" ref={rootRef}>
@@ -78,9 +92,11 @@ export function ComposerAttachMenu({
       >
         <IconPlus size={16} />
       </button>
-      {open && (
+      {exit.mounted && (
         <AttachMenuPanel
           actions={actions}
+          exiting={exit.exiting}
+          onAnimationEnd={exit.onAnimationEnd}
           onSelect={(action) => {
             setOpen(false);
             action.run();

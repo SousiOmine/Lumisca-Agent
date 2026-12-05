@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-preact";
 import { useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useT } from "../i18n.ts";
 import type { Workspace } from "../types.ts";
 
@@ -44,6 +45,8 @@ export function WorkspacePicker({
   const selected = selectable.find((w) => w.id === value);
 
   useClickOutside(rootRef, () => setOpen(false), open);
+  // 閉じる判定は open で即時に行い、DOM の除去だけを退出アニメの分だけ遅らせる。
+  const exit = useExitAnimation(open);
 
   return (
     <div className="workspace-picker" ref={rootRef}>
@@ -63,8 +66,13 @@ export function WorkspacePicker({
         </span>
       </button>
 
-      {open && (
-        <div className="workspace-popover" role="listbox">
+      {exit.mounted && (
+        <div
+          className="workspace-popover"
+          role="listbox"
+          data-exit={exit.exiting || undefined}
+          onAnimationEnd={exit.onAnimationEnd}
+        >
           {selectable.length === 0 && (
             <div className="workspace-popover-empty">
               {t("chrome.workspacePicker.none")}

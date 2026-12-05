@@ -19,6 +19,7 @@ import { api } from "../api.ts";
 import { formatRelativeTime } from "../format.ts";
 import { useArrivals } from "../hooks/useArrivals.ts";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useCompactViewport } from "../hooks/useMediaQuery.ts";
 import { useLocale, useT } from "../i18n.ts";
 import { useSetting } from "../settingsStore.ts";
@@ -258,6 +259,26 @@ export function StellaSidebar({
   useClickOutside(menuRef, () => setMenu(null), menu !== null, {
     onScroll: true,
   });
+  // 閉じる判定は menu=null で即時に行い、DOM の除去だけを退出アニメの分
+  // だけ遅らせる。退出中は menu/pos が null に戻るので、消えゆく面が描き
+  // 続ける情報は最後の開きと最後の測定値を保持しておく。測定値は開いた
+  // menu のオブジェクトに紐付ける: 測定前に閉じた開きが、前の面の位置を
+  // 名乗って開き位置に跳ぶのを防ぐため。
+  const menuExit = useExitAnimation(menu !== null);
+  const lastMenu = useRef(menu);
+  const lastPos = useRef<{ anchor: MenuAnchor; x: number; y: number } | null>(
+    null,
+  );
+  if (menu !== null) lastMenu.current = menu;
+  if (menu !== null && pos !== null) {
+    lastPos.current = { anchor: menu, x: pos.x, y: pos.y };
+  }
+  const shownMenu = menu ?? lastMenu.current;
+  const shownPos =
+    pos ??
+    (shownMenu !== null && lastPos.current?.anchor === shownMenu
+      ? lastPos.current
+      : null);
 
   // A finger can still be down when the list goes away (the reader opens an
   // agent, the panel unmounts): the timer must not open a menu for a row
@@ -516,19 +537,21 @@ export function StellaSidebar({
           </section>
         )}
       </nav>
-      {menu !== null && (
+      {shownMenu !== null && menuExit.mounted && (
         <div
           className="app-menu"
           role="menu"
           ref={menuRef}
+          data-exit={menuExit.exiting || undefined}
+          onAnimationEnd={menuExit.onAnimationEnd}
           style={{
             position: "fixed",
             // Drawn at the measured point. Until the measurement lands (the
             // frame this mounts), the menu stays invisible rather than
             // flashing at a position it is about to leave.
-            top: pos?.y ?? menu.top,
-            left: pos?.x ?? menu.x,
-            visibility: pos === null ? "hidden" : "visible",
+            top: shownPos?.y ?? shownMenu.top,
+            left: shownPos?.x ?? shownMenu.x,
+            visibility: shownPos === null ? "hidden" : "visible",
           }}
         >
           <button
@@ -536,7 +559,7 @@ export function StellaSidebar({
             className="app-menu-item"
             role="menuitem"
             onClick={() => {
-              setEditing(menu.agent);
+              setEditing(shownMenu.agent);
               setMenu(null);
             }}
           >
@@ -552,7 +575,7 @@ export function StellaSidebar({
               className="app-menu-item"
               role="menuitem"
               onClick={() => {
-                setIdentityFor(menu.agent);
+                setIdentityFor(shownMenu.agent);
                 setMenu(null);
               }}
             >
@@ -565,7 +588,7 @@ export function StellaSidebar({
             className="app-menu-item"
             role="menuitem"
             onClick={() => {
-              setRoutinesFor(menu.agent);
+              setRoutinesFor(shownMenu.agent);
               setMenu(null);
             }}
           >
@@ -580,17 +603,20 @@ export function StellaSidebar({
             className="app-menu-item"
             role="menuitem"
             onClick={() =>
-              void setEnabled(menu.agent, menu.agent.disabledAt !== null)
+              void setEnabled(
+                shownMenu.agent,
+                shownMenu.agent.disabledAt !== null,
+              )
             }
           >
-            {menu.agent.disabledAt !== null ? (
+            {shownMenu.agent.disabledAt !== null ? (
               <IconPlayerPlay size={14} />
             ) : (
               <IconPlayerPause size={14} />
             )}
             <span>
               {t(
-                menu.agent.disabledAt !== null
+                shownMenu.agent.disabledAt !== null
                   ? "chat.stella.agents.enable"
                   : "chat.stella.agents.disable",
               )}
@@ -601,7 +627,7 @@ export function StellaSidebar({
             className="app-menu-item"
             role="menuitem"
             onClick={() => {
-              setDeleting(menu.agent);
+              setDeleting(shownMenu.agent);
               setMenu(null);
             }}
           >

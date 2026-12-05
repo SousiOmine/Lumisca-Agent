@@ -1,5 +1,7 @@
 import { IconChevronRight } from "@tabler/icons-preact";
 import { createPortal, type RefObject } from "preact";
+import { useRef } from "preact/hooks";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import type { PopoverPlacement } from "../hooks/usePopoverPlacement.ts";
 import { useT } from "../i18n.ts";
 import { useProviderModels } from "../providers.ts";
@@ -82,6 +84,12 @@ export function ComposerModelBar({
   const providerLabel = model
     ? (providers.find((p) => p.id === model.provider)?.name ?? model.provider)
     : null;
+  // 閉じる判定は呼び出し側が即時に行い、DOM の除去だけを退出アニメの分だけ
+  // 遅らせる。placement は閉じると null に戻るので、退出中の位置は最後の
+  // 測定値を保持する。早い return より先に呼ぶ（フックは無条件）。
+  const exit = useExitAnimation(open);
+  const lastPlacement = useRef(placement);
+  if (placement !== null) lastPlacement.current = placement;
   if (mode === "none") return null;
   // Only models that can actually think (more than just "off") get the
   // control, and only where the caller can persist a change.
@@ -116,13 +124,15 @@ export function ComposerModelBar({
           }}
         />
       )}
-      {open &&
-        placement !== null &&
+      {exit.mounted &&
+        lastPlacement.current !== null &&
         createPortal(
           <div
             className="mp-popover model-popover"
+            data-exit={exit.exiting || undefined}
+            onAnimationEnd={exit.onAnimationEnd}
             ref={popoverRef}
-            style={placement.style}
+            style={lastPlacement.current.style}
           >
             <ModelPicker
               value={model}

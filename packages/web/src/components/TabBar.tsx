@@ -3,6 +3,7 @@ import { IconChevronRight, IconPlus, IconX } from "@tabler/icons-preact";
 import { memo } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useT } from "../i18n.ts";
 import { AppMenu } from "./AppMenu.tsx";
 
@@ -169,8 +170,17 @@ function TabBarView({
     onScroll: true,
     onBlur: true,
   });
+  // 閉じる判定は menu=null で即時に行い、DOM の除去だけを退出アニメの分
+  // だけ遅らせる。退出中は menu が null に戻るので、描き続ける情報は
+  // 最後の開きを保持しておく。
+  const menuExit = useExitAnimation(menu !== null);
+  const lastMenu = useRef(menu);
+  if (menu !== null) lastMenu.current = menu;
+  const shownMenu = menu ?? lastMenu.current;
 
-  const menuIndex = menu ? tabs.findIndex((tab) => tab.id === menu.tabId) : -1;
+  const menuIndex = shownMenu
+    ? tabs.findIndex((tab) => tab.id === shownMenu.tabId)
+    : -1;
   const isRightmost = menuIndex === tabs.length - 1;
   const isLeftmost = menuIndex === 0;
 
@@ -284,10 +294,12 @@ function TabBarView({
         </div>
       )}
 
-      {menu && (
+      {shownMenu && menuExit.mounted && (
         <div
           ref={menuRef}
           className="tab-context-menu"
+          data-exit={menuExit.exiting || undefined}
+          onAnimationEnd={menuExit.onAnimationEnd}
           style={{ left: pos.x, top: pos.y }}
           role="menu"
         >
@@ -310,7 +322,7 @@ function TabBarView({
             role="menuitem"
             onClick={() => {
               setMenu(null);
-              onClose(menu.tabId);
+              onClose(shownMenu.tabId);
             }}
           >
             <IconX size={14} />
@@ -340,7 +352,7 @@ function TabBarView({
                 disabled={isRightmost}
                 onClick={() => {
                   setMenu(null);
-                  onCloseToRight(menu.tabId);
+                  onCloseToRight(shownMenu.tabId);
                 }}
               >
                 {t("chrome.tabBar.closeAllRight")}
@@ -352,7 +364,7 @@ function TabBarView({
                 disabled={isLeftmost}
                 onClick={() => {
                   setMenu(null);
-                  onCloseToLeft(menu.tabId);
+                  onCloseToLeft(shownMenu.tabId);
                 }}
               >
                 {t("chrome.tabBar.closeAllLeft")}
@@ -363,7 +375,7 @@ function TabBarView({
                 role="menuitem"
                 onClick={() => {
                   setMenu(null);
-                  onCloseOthers(menu.tabId);
+                  onCloseOthers(shownMenu.tabId);
                 }}
               >
                 {t("chrome.tabBar.closeAllOthers")}

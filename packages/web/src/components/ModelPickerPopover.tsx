@@ -1,7 +1,11 @@
 import { createPortal, type RefObject } from "preact";
 import { useRef } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
-import { usePopoverPlacement } from "../hooks/usePopoverPlacement.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
+import {
+  type PopoverPlacement,
+  usePopoverPlacement,
+} from "../hooks/usePopoverPlacement.ts";
 import type { ModelInfo } from "../types.ts";
 import { ModelPicker } from "./ModelPicker.tsx";
 
@@ -43,11 +47,19 @@ export function ModelPickerPopover(props: ModelPickerPopoverProps) {
     within: props.anchor,
   });
   const placement = usePopoverPlacement(props.anchor, props.open, "below");
-  if (!props.open || placement === null) return null;
+  // 閉じる判定は onClose→open=false で即時に行い、DOM の除去だけを退出
+  // アニメの分だけ遅らせる。usePopoverPlacement は open=false で null を
+  // 返すため、退出中に描き続ける位置は最後の測定値を保持する。
+  const exit = useExitAnimation(props.open);
+  const lastPlacement = useRef<PopoverPlacement | null>(null);
+  if (placement !== null) lastPlacement.current = placement;
+  if (!exit.mounted || lastPlacement.current === null) return null;
   return createPortal(
     <div
       className="mp-popover mp-popover-dialog"
-      style={placement.style}
+      data-exit={exit.exiting || undefined}
+      onAnimationEnd={exit.onAnimationEnd}
+      style={lastPlacement.current.style}
       ref={popoverRef}
     >
       <ModelPicker

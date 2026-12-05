@@ -3,6 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import { connectionLabel } from "../connections.ts";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
 import { useConnectionSwitch } from "../hooks/useConnectionSwitch.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useT } from "../i18n.ts";
 
 interface ConnectionPickerProps {
@@ -35,6 +36,8 @@ export function ConnectionPicker({ onManage }: ConnectionPickerProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useClickOutside(rootRef, () => setOpen(false), open);
+  // 閉じる判定は open で即時に行い、DOM の除去だけを退出アニメの分だけ遅らせる。
+  const exit = useExitAnimation(open);
   const connection = useConnectionSwitch();
   const current = connection.currentLabel();
 
@@ -63,8 +66,13 @@ export function ConnectionPicker({ onManage }: ConnectionPickerProps) {
         </span>
       </button>
 
-      {open && (
-        <div className="connection-picker-popover" role="menu">
+      {exit.mounted && (
+        <div
+          className="connection-picker-popover"
+          role="menu"
+          data-exit={exit.exiting || undefined}
+          onAnimationEnd={exit.onAnimationEnd}
+        >
           <button
             type="button"
             role="menuitemradio"

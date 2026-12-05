@@ -47,6 +47,10 @@ export interface ComposerPopoverProps<T> {
   header?: ReactNode;
   /** One row's content, inside the button the list draws. */
   renderRow: (item: T) => ReactNode;
+  /** 退出中は true: 呼び出し側の useExitAnimation が渡し、ルートに
+   * data-exit が立つ。 */
+  exiting?: boolean;
+  onAnimationEnd?: (event: AnimationEvent) => void;
 }
 
 export function ComposerPopover<T>({
@@ -62,6 +66,8 @@ export function ComposerPopover<T>({
   empty,
   header,
   renderRow,
+  exiting,
+  onAnimationEnd,
 }: ComposerPopoverProps<T>) {
   /** The row class: `.mention-popover` → `.mention-item`. */
   const itemClass = `${className.replace("-popover", "")}-item`;
@@ -73,6 +79,8 @@ export function ComposerPopover<T>({
           : `${className} ${placementClass}`
       }
       {...(style === undefined ? {} : { style })}
+      data-exit={exiting || undefined}
+      onAnimationEnd={onAnimationEnd}
     >
       {header}
       {items.length === 0

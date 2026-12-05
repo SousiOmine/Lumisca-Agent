@@ -131,6 +131,42 @@
   }
 }
 
+/* ---- exits ---------------------------------------------------------------
+ *
+ * 入場アニメを持つ面の「閉じる」。閉じる判定は呼び出し側が今までどおり
+ * 即時に行い、hooks/useExitAnimation.ts が DOM の除去だけを --lum-dur-fast
+ * の間遅らせて要素に data-exit を立てる。退出の移動距離は入場（下から
+ * 4px の lum-rise-small）より小さく: 消える側は決定済みなので、大きく
+ * 動いて意味を主張させない。 */
+
+@keyframes lum-vanish-small {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/* 退出中は操作対象ではなくなった面なので、ポインタのイベントは拾わせない。
+ * 常時マウントして表示を切り替える面（.tab-context-submenu 等）は含めない:
+ * ホバーの往復で退出が立つとちらつくため。 */
+.app-menu[data-exit],
+.tab-context-menu[data-exit],
+.mp-popover[data-exit],
+.select-popover[data-exit],
+.mention-popover[data-exit],
+.slash-popover[data-exit],
+.attach-popover[data-exit],
+.ctx-popover[data-exit],
+.workspace-popover[data-exit],
+.connection-picker-popover[data-exit] {
+  animation: lum-vanish-small var(--lum-dur-fast) var(--lum-ease-out) both;
+  pointer-events: none;
+}
+
 /* ---- waiting and working ------------------------------------------------- */
 
 /* The typing dots of a reply that has not produced text yet: only opacity

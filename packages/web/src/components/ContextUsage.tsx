@@ -72,7 +72,14 @@ export function ContextUsageCard({
   summary,
   contextWindow,
   warnRatio = DEFAULT_WARN_RATIO,
-}: ContextUsageData) {
+  exiting,
+  onAnimationEnd,
+}: ContextUsageData & {
+  /** 退出中は true: 呼び出し側の useExitAnimation が渡し、ルートに
+   * data-exit が立つ。 */
+  exiting?: boolean;
+  onAnimationEnd?: (event: AnimationEvent) => void;
+}) {
   const t = useT();
   const current = summary.currentTokens ?? 0;
   const ratio = contextUsageRatio(summary, contextWindow);
@@ -89,6 +96,8 @@ export function ContextUsageCard({
       className="ctx-popover"
       role="dialog"
       aria-label={t("panels.context.title")}
+      data-exit={exiting || undefined}
+      onAnimationEnd={onAnimationEnd}
     >
       <div className="ctx-row">
         <span>{t("panels.context.limit")}</span>

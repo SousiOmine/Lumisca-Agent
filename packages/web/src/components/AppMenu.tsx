@@ -11,6 +11,7 @@ import {
 import { useRef, useState } from "preact/hooks";
 import { useCodeModeEnabled } from "../codeMode.ts";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
+import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useT } from "../i18n.ts";
 
 /** One entry of the app menu, as the list decides it (see menuEntries).
@@ -110,6 +111,8 @@ export function AppMenu({
   const btnRef = useRef<HTMLButtonElement>(null);
 
   useClickOutside(menuRef, () => setOpen(false), open);
+  // 閉じる判定は open で即時に行い、DOM の除去だけを退出アニメの分だけ遅らせる。
+  const menuExit = useExitAnimation(open);
 
   return (
     <div className="app-menu-wrapper" ref={menuRef}>
@@ -131,10 +134,12 @@ export function AppMenu({
       >
         <IconMenu2 size={16} />
       </button>
-      {open && (
+      {menuExit.mounted && (
         <div
           className="app-menu"
           role="menu"
+          data-exit={menuExit.exiting || undefined}
+          onAnimationEnd={menuExit.onAnimationEnd}
           style={{
             position: "fixed",
             top: pos.y,
