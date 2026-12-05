@@ -2,9 +2,11 @@ import { extname } from "node:path";
 import {
   type AttachmentRef,
   attachmentDisplayName,
+  attachmentMediaKind,
   attachmentMimeType,
   isInlineImageExtension,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
   MAX_ATTACHMENT_NAME_CHARS,
 } from "../shared/mod.ts";
 import { AssetDir } from "./asset-dir.ts";
@@ -38,9 +40,10 @@ export class SessionAttachmentStore {
 
   /** Store `bytes` as a new attachment of `sessionId`, under `sourceName`
    * (the file's own name, used for the download and the card's label).
-   * Throws when the file is over MAX_ATTACHMENT_BYTES. Never truncates or
-   * renames the bytes: a file too large is an error the agent has to solve
-   * (by sending a smaller one), not a silently different file.
+   * Throws when the file is over its size limit — MAX_ATTACHMENT_BYTES for
+   * most files, MAX_ATTACHMENT_MEDIA_BYTES for audio and video. Never
+   * truncates or renames the bytes: a file too large is an error the agent
+   * has to solve (by sending a smaller one), not a silently different file.
    *
    * A session holds an UNBOUNDED number of attachments. A conversation that
    * lives for years hands over files the whole time, and a cap turns that
@@ -54,16 +57,19 @@ export class SessionAttachmentStore {
     bytes: Uint8Array,
     sourceName: string,
   ): Promise<AttachmentRef> {
-    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
-      throw new Error(
-        `Attachment is too large: ${bytes.byteLength} bytes ` +
-          `(limit ${MAX_ATTACHMENT_BYTES})`,
-      );
-    }
     const displayName = attachmentDisplayName(sourceName);
     // A name without a dot still gets served (as a download); the stored
     // name needs an extension to carry the content type, and "" is not one.
     const extension = extname(displayName).toLowerCase();
+    const media = attachmentMediaKind(extension);
+    const limit =
+      media === null ? MAX_ATTACHMENT_BYTES : MAX_ATTACHMENT_MEDIA_BYTES;
+    if (bytes.byteLength > limit) {
+      throw new Error(
+        `Attachment is too large: ${bytes.byteLength} bytes ` +
+          `(limit ${limit})`,
+      );
+    }
     const name = await this.#dir.write(
       sessionId,
       bytes,
@@ -84,7 +90,10 @@ export class SessionAttachmentStore {
       name,
       displayName,
       size: bytes.byteLength,
-      inline: isInlineImageExtension(extension),
+      // `inline` means the browser shows the file in place: a drawn image
+      // or a playable media element.
+      inline: isInlineImageExtension(extension) || media !== null,
+      ...(media === null ? {} : { media }),
     };
   }
 

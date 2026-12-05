@@ -19,7 +19,9 @@ const PEER_PROBE_TIMEOUT_MS = 3000;
  *   routes say "forever", and that must survive the hub);
  * - `etag` / `vary`: the validators a cache re-checks with;
  * - `content-security-policy`: what an SVG served by the peer may execute;
- * - `x-content-type-options`: no type sniffing of that body.
+ * - `x-content-type-options`: no type sniffing of that body;
+ * - `content-range` / `accept-ranges`: the 206 a media element's seek gets,
+ *   and the "ranges work here" it reads before asking.
  *
  * Not `content-encoding`: the hub's own fetch decoded the body, so the
  * client would be told to decompress plain text. Not `content-length` for
@@ -32,6 +34,8 @@ const PROXIED_RESPONSE_HEADERS = [
   "vary",
   "content-security-policy",
   "x-content-type-options",
+  "content-range",
+  "accept-ranges",
 ] as const;
 
 /**
@@ -134,12 +138,17 @@ export function federationRoutes(fed: FederationClient): Hono {
       : "";
     const search = new URL(c.req.url).search;
     const raw = await c.req.text();
+    // A media element's `Range` request is the one request header the peer
+    // must see: without it the peer answers the whole file (200), and the
+    // client's player cannot seek.
+    const range = c.req.header("range");
     const res = await fed.request(
       peer,
       c.req.method,
       `/api/${rest}${search}`,
       undefined,
       raw.length > 0 ? raw : undefined,
+      range === undefined ? undefined : { range },
     );
     const headers: Record<string, string> = {
       "content-type": res.headers.get("content-type") ?? "application/json",

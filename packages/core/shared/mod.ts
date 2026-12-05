@@ -70,17 +70,22 @@ export {
   isAppMode,
 } from "./app-mode.ts";
 export type {
+  AttachmentMediaKind,
   AttachmentRef,
   PromptFileRef,
 } from "./attachments.ts";
 export {
+  ATTACHMENT_MEDIA_MIME_BY_EXTENSION,
   attachmentDisplayName,
+  attachmentMediaKind,
   attachmentMimeType,
   attachmentsOfDetails,
   formatAttachmentSize,
   INLINE_IMAGE_MIME_BY_EXTENSION,
+  isAttachmentMediaExtension,
   isInlineImageExtension,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
   MAX_ATTACHMENT_NAME_CHARS,
   MAX_ATTACHMENTS_PER_CALL,
   MAX_ATTACHMENTS_TOTAL_BYTES,

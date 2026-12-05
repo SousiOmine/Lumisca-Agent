@@ -261,6 +261,17 @@ export const chat = {
     ja: "この画像は表示できません",
     en: "This image cannot be displayed",
   },
+  /** Accessible name of the audio player (with the file's name appended). */
+  "chat.attach.audio": { ja: "音声", en: "Audio" },
+  /** Accessible name of the video player (with the file's name appended). */
+  "chat.attach.video": { ja: "動画", en: "Video" },
+  /** A media file the browser cannot play. The file itself may still be
+   * there (an unread codec is far more common than a deleted file), so this
+   * is a different sentence from "gone" — and the download is still shown. */
+  "chat.attach.mediaFailed": {
+    ja: "このファイルは再生できません",
+    en: "This file cannot be played",
+  },
 
   // --- the modes' names ---------------------------------------------------
   // The reader meets the modes by their product names, not by the names this

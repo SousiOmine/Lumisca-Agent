@@ -45,6 +45,9 @@ const SLOW_PATH_PATTERNS = [
   /^\/api\/sessions\/[^/]+\/rewind$/,
   /^\/api\/stella\/conversations\/[^/]+\/messages(\?|$)/,
   /^\/api\/stella\/conversations\/[^/]+\/prompt$/,
+  // A media attachment is fetched in byte ranges, and one range of a file
+  // on a slow tailnet can outlast the ordinary budget.
+  /^\/api\/sessions\/[^/]+\/attachment\//,
 ];
 
 /** The budget one proxied path gets (see {@link PROXY_TIMEOUT_MS}). */
@@ -144,15 +147,18 @@ export class FederationClient {
 
   /** Proxy a request to a peer (token header attached; the budget depends on
    * the path, see proxyTimeoutFor). `rawBody` (when given) is sent verbatim;
-   * otherwise `body` is JSON-serialized. Throws PeerError: 502 when
-   * unreachable (or too slow), or the peer's own status with its error
-   * message. */
+   * otherwise `body` is JSON-serialized. `headers` carries the few request
+   * headers worth forwarding verbatim (a media fetch's `range`); anything a
+   * hop must decide itself — the token, the body type — stays the client's
+   * own. Throws PeerError: 502 when unreachable (or too slow), or the
+   * peer's own status with its error message. */
   async request(
     peer: ConnectionEntry,
     method: string,
     path: string,
     body?: unknown,
     rawBody?: string,
+    headers?: Record<string, string>,
   ): Promise<Response> {
     return await this.requestWithTimeout(
       peer,
@@ -161,6 +167,7 @@ export class FederationClient {
       proxyTimeoutFor(path),
       body,
       rawBody,
+      headers,
     );
   }
 
@@ -175,6 +182,7 @@ export class FederationClient {
     timeoutMs: number,
     body?: unknown,
     rawBody?: string,
+    headers?: Record<string, string>,
   ): Promise<Response> {
     const url = `${peer.url.replace(/\/+$/, "")}${path}`;
     const hasBody = body !== undefined || rawBody !== undefined;
@@ -183,6 +191,7 @@ export class FederationClient {
       res = await fetch(url, {
         method,
         headers: {
+          ...headers,
           ...(hasBody ? { "content-type": "application/json" } : {}),
           "x-lumisca-token": peer.token,
         },

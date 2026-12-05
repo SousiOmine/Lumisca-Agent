@@ -9,11 +9,11 @@
  * keeps showing what the agent sent even after the original file changes,
  * and the store's names are the only addresses the route serves.
  *
- * Images are shown inline; everything else is offered as a download. That
- * split is decided here, once, because the route, the store and the UI all
- * have to answer it the same way: a file the route marks `inline` had better
- * be one the UI can draw, and a name the UI links had better be one the
- * route serves.
+ * Images are shown inline, audio and video play in place; everything else is
+ * offered as a download. That split is decided here, once, because the
+ * route, the store and the UI all have to answer it the same way: a file the
+ * route marks `inline` had better be one the UI can draw, and a name the UI
+ * links had better be one the route serves.
  */
 
 import { formatBytes } from "./bytes-format.ts";
@@ -25,16 +25,26 @@ import { RASTER_IMAGE_MIME_BY_EXTENSION } from "./mime.ts";
  * stay readable. */
 export const MAX_ATTACHMENTS_PER_CALL = 10;
 
-/** Largest single attachment (bytes). The same cap the visual store uses:
- * a peer's session serves its assets through the federation proxy, which
- * carries a whole-response deadline, so a bigger file would arrive as a
- * timeout rather than as a file — and a timeout looks like a broken app. */
+/** Largest single non-media attachment (bytes). The same cap the visual
+ * store uses: a peer's session serves its assets through the federation
+ * proxy, which carries a whole-response deadline, so a bigger file would
+ * arrive as a timeout rather than as a file — and a timeout looks like a
+ * broken app. Media gets its own, larger cap (MAX_ATTACHMENT_MEDIA_BYTES):
+ * 4 MiB is four seconds of a phone video, too small to be worth sending. */
 export const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
 
-/** Largest total of one call (bytes). Ten files at the single-file cap
- * would still be a 40 MiB response for a peer; this keeps the whole call
- * inside what a browser will render without stalling. */
-export const MAX_ATTACHMENTS_TOTAL_BYTES = 16 * 1024 * 1024;
+/** Largest single audio or video attachment (bytes): about 40 seconds of
+ * 6 Mbps 1080p video, and about 34 minutes of 128 kbps audio. Larger than
+ * the plain cap because the asset route serves a stored media file in byte
+ * ranges, so a peer fetches only the part the player asks for — the whole-
+ * response deadline bounds a range, not the file. */
+export const MAX_ATTACHMENT_MEDIA_BYTES = 32 * 1024 * 1024;
+
+/** Largest total of one call (bytes). Ten media files at their own cap
+ * would be 320 MiB, but a media response is served in byte ranges now, so
+ * the total bounds one call's transfer, not what a browser has to hold at
+ * once; this keeps the call inside what a peer answers without stalling. */
+export const MAX_ATTACHMENTS_TOTAL_BYTES = 48 * 1024 * 1024;
 
 /** Content type per extension the store may hold, for the files it shows
  * inline. Extensions absent from this map are still attachable — they are
@@ -44,6 +54,47 @@ export const MAX_ATTACHMENTS_TOTAL_BYTES = 16 * 1024 * 1024;
  * for it. As a download it is just a file. */
 export const INLINE_IMAGE_MIME_BY_EXTENSION: Readonly<Record<string, string>> =
   RASTER_IMAGE_MIME_BY_EXTENSION;
+
+/** Content type per extension the store may hold, for the files the browser
+ * plays in place with its own `<audio>`/`<video>` element. What "plays"
+ * means per format is the browser's codec support, not a table here: a file
+ * the browser cannot decode is offered as a download again (the card's
+ * error state), which is what it would have been before. */
+export const ATTACHMENT_MEDIA_MIME_BY_EXTENSION: Readonly<
+  Record<string, string>
+> = {
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".flac": "audio/flac",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+};
+
+/** Which of the two media elements plays a file. */
+export type AttachmentMediaKind = "audio" | "video";
+
+/** Whether a file with this extension plays in place rather than being
+ * offered as a download only. Accepts the extension with its dot, in any
+ * case. */
+export function isAttachmentMediaExtension(extension: string): boolean {
+  return extension.toLowerCase() in ATTACHMENT_MEDIA_MIME_BY_EXTENSION;
+}
+
+/** The element a file with this extension plays in, or null when it is not
+ * media. Accepts the extension with its dot, in any case. */
+export function attachmentMediaKind(
+  extension: string,
+): AttachmentMediaKind | null {
+  const mime = ATTACHMENT_MEDIA_MIME_BY_EXTENSION[extension.toLowerCase()];
+  if (mime === undefined) return null;
+  return mime.startsWith("audio/") ? "audio" : "video";
+}
 
 /** Whether a file with this extension is shown inline rather than offered
  * as a download. Accepts the extension with its dot, in any case. */
@@ -60,13 +111,15 @@ export function attachmentMimeType(extension: string): string {
   const suffix = extension.toLowerCase();
   return (
     INLINE_IMAGE_MIME_BY_EXTENSION[suffix] ??
+    ATTACHMENT_MEDIA_MIME_BY_EXTENSION[suffix] ??
     DOWNLOAD_MIME_BY_EXTENSION[suffix] ??
     "application/octet-stream"
   );
 }
 
-/** Content types of the non-image formats worth naming. Everything else is
- * `application/octet-stream` (see attachmentMimeType). */
+/** Content types of the formats worth naming that are neither drawn nor
+ * played. Everything else is `application/octet-stream` (see
+ * attachmentMimeType). */
 const DOWNLOAD_MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".txt": "text/plain; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
@@ -81,10 +134,6 @@ const DOWNLOAD_MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".zip": "application/zip",
   ".gz": "application/gzip",
   ".tar": "application/x-tar",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
 };
 
 /** The longest original file name the store keeps for a download. Long
@@ -103,9 +152,13 @@ export interface AttachmentRef {
   displayName: string;
   /** Size in bytes (the card shows it). */
   size: number;
-  /** True when the browser shows the file inline (an image); false when it
-   * offers a download. Decided by the extension (isInlineImageExtension). */
+  /** True when the browser shows the file in place (an image, audio or
+   * video); false when it offers a download. Decided by the extension
+   * (isInlineImageExtension, isAttachmentMediaExtension). */
   inline: boolean;
+  /** Which media element plays the file, when it is one. Absent for an
+   * image and for a plain download. */
+  media?: AttachmentMediaKind;
 }
 
 /** Sanitize a path's last segment into a display name: a name that cannot
@@ -149,11 +202,17 @@ export function attachmentsOfDetails(details: unknown): AttachmentRef[] {
       typeof ref.size === "number" &&
       typeof ref.inline === "boolean"
     ) {
+      // A stored result from before media existed has no field, and a
+      // malformed one is ignored — the file is still a download, never a
+      // dropped row.
+      const media =
+        ref.media === "audio" || ref.media === "video" ? ref.media : undefined;
       refs.push({
         name: ref.name,
         displayName: ref.displayName,
         size: ref.size,
         inline: ref.inline,
+        ...(media === undefined ? {} : { media }),
       });
     }
   }

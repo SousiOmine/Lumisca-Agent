@@ -18,6 +18,11 @@ export interface AssetHeadersInput {
   /** The name the user knows the file by (a download keeps it). Omitted for
    * a visual, which is only ever displayed inline. */
   downloadName?: string;
+  /** Whether this URL answers a Range request with a 206 slice. Only the
+   * file-backed asset branch does; a store that reads bytes for the machine
+   * has nothing to slice, and advertising ranges there would promise a
+   * player a seek it cannot get. */
+  acceptRanges?: boolean;
 }
 
 export function assetHeaders(input: AssetHeadersInput): Record<string, string> {
@@ -26,10 +31,16 @@ export function assetHeaders(input: AssetHeadersInput): Record<string, string> {
     "cache-control": IMMUTABLE_CACHE,
     "x-content-type-options": "nosniff",
   };
+  if (input.acceptRanges === true) {
+    // A media element reads this before it tries to seek (see
+    // asset-response.ts, which answers the Range).
+    headers["accept-ranges"] = "bytes";
+  }
   if (input.downloadName !== undefined) {
-    // An image is shown in place; anything else is a file to keep. What this
-    // route lets a browser RENDER is the server's decision, not the client's.
-    const inline = input.mimeType.startsWith("image/");
+    // An image is drawn and audio/video play in place; anything else is a
+    // file to keep. What this route lets a browser RENDER is the server's
+    // decision, not the client's.
+    const inline = /^(image|audio|video)\//.test(input.mimeType);
     headers["content-disposition"] = `${
       inline ? "inline" : "attachment"
     }; filename*=UTF-8''${encodeURIComponent(input.downloadName)}`;

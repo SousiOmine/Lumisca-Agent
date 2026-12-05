@@ -39,7 +39,9 @@ import {
   type AttachmentRef,
   type ChatMessage,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
   MAX_ATTACHMENTS_PER_CALL,
+  MAX_ATTACHMENTS_TOTAL_BYTES,
   TOOL_SEND_CHAT,
 } from "../shared/mod.ts";
 import { firstAppCardProblem } from "../shared/ui-app/check.ts";
@@ -57,9 +59,12 @@ const sendChatSchema = object({
       string("Path of one file to send"),
       "Files to send with the message, in the same form the file tools take " +
         "(absolute, or relative to the working folder); each must exist. " +
-        `Images are shown inline, other files are offered as downloads. Up to ` +
-        `${MAX_ATTACHMENTS_PER_CALL} files, ` +
-        `${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MiB each.`,
+        "Images, audio and video are shown in place, other files are " +
+        `offered as downloads. Up to ${MAX_ATTACHMENTS_PER_CALL} files, ` +
+        `${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MiB each (` +
+        `${MAX_ATTACHMENT_MEDIA_BYTES / (1024 * 1024)} MiB for audio and ` +
+        `video), ${MAX_ATTACHMENTS_TOTAL_BYTES / (1024 * 1024)} MiB in ` +
+        "total.",
     ),
   ),
 });

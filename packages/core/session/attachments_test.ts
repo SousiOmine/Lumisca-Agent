@@ -3,7 +3,10 @@ import * as fsp from "node:fs/promises";
 import { tmpdir as osTmpdir } from "node:os";
 import { join, join as pathJoin } from "node:path";
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { MAX_ATTACHMENT_BYTES } from "../shared/mod.ts";
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
+} from "../shared/mod.ts";
 import { SessionAttachmentStore } from "./attachments.ts";
 
 /** Run `fn` against a store on a temp directory, and remove it afterwards. */
@@ -51,6 +54,46 @@ test("put refuses bytes over the limit", async () => {
       Error,
       "too large",
     );
+  });
+});
+
+test("put gives media its own, larger limit", async () => {
+  await withStore(async (store) => {
+    // Between the two caps: media fits, a plain file does not.
+    const ref = await store.put(
+      "s1",
+      new Uint8Array(MAX_ATTACHMENT_BYTES + 1),
+      "song.mp3",
+    );
+    assertEquals(ref.media, "audio");
+    assertEquals(ref.inline, true);
+    await assertRejects(
+      () =>
+        store.put("s1", new Uint8Array(MAX_ATTACHMENT_BYTES + 1), "big.txt"),
+      Error,
+      "too large",
+    );
+    // Past the media cap even a playable file is refused, not truncated.
+    await assertRejects(
+      () =>
+        store.put(
+          "s1",
+          new Uint8Array(MAX_ATTACHMENT_MEDIA_BYTES + 1),
+          "long.mp3",
+        ),
+      Error,
+      "too large",
+    );
+  });
+});
+
+test("put marks a video as media shown in place", async () => {
+  await withStore(async (store) => {
+    const ref = await store.put("s1", new Uint8Array([1]), "clip.mov");
+    assertEquals(ref.media, "video");
+    assertEquals(ref.inline, true);
+    const resolved = await store.resolve("s1", ref.name);
+    assertEquals(resolved?.mimeType, "video/quicktime");
   });
 });
 

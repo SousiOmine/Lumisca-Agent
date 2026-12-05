@@ -1,5 +1,6 @@
 import { formatAttachmentSize } from "@lumisca/core/shared";
 import { IconDownload } from "@tabler/icons-preact";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import { saveFile, saveFileSupported } from "../../shell.ts";
@@ -35,7 +36,22 @@ export interface AttachmentFile {
   check?: boolean;
 }
 
-export type AttachmentView = AttachmentImage | AttachmentFile;
+/** One media file in a message's attachment block, played by the browser's
+ * own element. */
+export interface AttachmentMedia {
+  key: string;
+  kind: "audio" | "video";
+  name: string;
+  size: number;
+  /** Where the bytes are read from. */
+  src: string;
+  /** Where the download link points. Defaults to `src`. */
+  downloadHref?: string;
+  /** The name the browser saves under. Defaults to `name`. */
+  downloadName?: string;
+}
+
+export type AttachmentView = AttachmentImage | AttachmentFile | AttachmentMedia;
 
 /**
  * The pictures and files one message brought in, as a block of its own.
@@ -70,8 +86,12 @@ export function MessageAttachments({
   const images = items.filter(
     (item): item is AttachmentImage => item.kind === "image",
   );
-  const files = items.filter(
-    (item): item is AttachmentFile => item.kind === "file",
+  const videos = items.filter(
+    (item): item is AttachmentMedia => item.kind === "video",
+  );
+  const rows = items.filter(
+    (item): item is AttachmentFile | AttachmentMedia =>
+      item.kind === "file" || item.kind === "audio",
   );
 
   if (items.length === 0) return null;
@@ -93,15 +113,26 @@ export function MessageAttachments({
           ))}
         </ul>
       )}
-      {files.length > 0 && (
+      {videos.map((item) => (
+        <AttachmentVideoBlock key={item.key} item={item} />
+      ))}
+      {rows.length > 0 && (
         <ul className="msg-attachment-files">
-          {files.map((item) => (
-            <AttachmentFileCard
-              key={item.key}
-              item={item}
-              missingText={missing}
-            />
-          ))}
+          {rows.map((item) => {
+            if (item.kind === "file") {
+              return (
+                <AttachmentFileCard
+                  key={item.key}
+                  item={item}
+                  missingText={missing}
+                />
+              );
+            }
+            if (item.kind === "audio") {
+              return <AttachmentAudioRow key={item.key} item={item} />;
+            }
+            return null;
+          })}
         </ul>
       )}
       {/* Rendered even when closed: the overlay stays up while it shrinks
@@ -299,5 +330,182 @@ function AttachmentFileCard({
         <span className="visually-hidden">{t("chat.attach.download")}</span>
       </a>
     </li>
+  );
+}
+
+/** The download affordance every media card keeps: a file that cannot play
+ * is still a file worth keeping. The desktop window has no download folder
+ * of its own, so the click goes to the shell's save dialog; a browser's own
+ * download attribute does the rest. */
+function MediaDownload({
+  href,
+  name,
+  withText,
+  onGone,
+}: {
+  href: string;
+  name: string;
+  /** Show the word instead of the bare icon (the failed card's link). */
+  withText?: boolean;
+  onGone?: () => void;
+}) {
+  const t = useT();
+  const desktop = saveFileSupported();
+  const click = (event: {
+    preventDefault: () => void;
+    button: number;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    altKey: boolean;
+  }) => {
+    if (
+      !desktop ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    void saveFile(href, name).then((result) => {
+      // A file the store no longer has is failed playback as far as the
+      // card is concerned: the player shows the same state.
+      if (result.status === "gone") onGone?.();
+    });
+  };
+  return (
+    <a
+      className="msg-attachment-media-download"
+      href={href}
+      download={name}
+      aria-label={withText ? undefined : t("chat.attach.download")}
+      onClick={click}
+    >
+      {withText === true ? (
+        t("chat.attach.download")
+      ) : (
+        <IconDownload size={16} stroke={1.5} aria-hidden="true" />
+      )}
+    </a>
+  );
+}
+
+/** A media element that will not play is not a broken frame: the card says
+ * so and keeps the download. The file may still be there — a codec the
+ * browser does not read is far more common than a file that is gone. */
+function MediaFailure({
+  item,
+  icon,
+}: {
+  item: AttachmentMedia;
+  icon: ComponentChildren;
+}) {
+  const t = useT();
+  return (
+    <div className="msg-attachment-file gone" role="status">
+      <span className="msg-attachment-file-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="msg-attachment-file-body">
+        <span className="msg-attachment-file-name">{item.name}</span>
+        <span className="msg-attachment-file-size">
+          {t("chat.attach.mediaFailed")}
+        </span>
+      </span>
+      <MediaDownload
+        href={item.downloadHref ?? item.src}
+        name={item.downloadName ?? item.name}
+      />
+    </div>
+  );
+}
+
+/** One audio file: a row of the files list with the browser's player in
+ * it. No custom controls — the element owns play, seek and volume, and it
+ * never plays on its own (`preload="metadata"` only asks for the length). */
+function AttachmentAudioRow({ item }: { item: AttachmentMedia }) {
+  const t = useT();
+  const [failed, setFailed] = useState(false);
+  const Icon = attachmentIcon(item.name);
+  if (failed) {
+    return (
+      <li>
+        <MediaFailure item={item} icon={<Icon size={20} stroke={1.5} />} />
+      </li>
+    );
+  }
+  return (
+    <li>
+      <div className="msg-attachment-audio">
+        <div className="msg-attachment-audio-head">
+          <span className="msg-attachment-file-icon" aria-hidden="true">
+            <Icon size={20} stroke={1.5} />
+          </span>
+          <span className="msg-attachment-file-body">
+            <span className="msg-attachment-file-name">{item.name}</span>
+            <span className="msg-attachment-file-size">
+              {formatAttachmentSize(item.size)}
+            </span>
+          </span>
+          <MediaDownload
+            href={item.downloadHref ?? item.src}
+            name={item.downloadName ?? item.name}
+            onGone={() => setFailed(true)}
+          />
+        </div>
+        <audio
+          className="msg-attachment-audio-player"
+          controls
+          preload="metadata"
+          src={item.src}
+          aria-label={`${t("chat.attach.audio")}: ${item.name}`}
+          onError={() => setFailed(true)}
+        />
+      </div>
+    </li>
+  );
+}
+
+/** One video: a rounded frame of its own above the file rows, holding the
+ * browser's player. `playsinline` keeps it inside the conversation on a
+ * phone instead of forcing the fullscreen player. */
+function AttachmentVideoBlock({ item }: { item: AttachmentMedia }) {
+  const t = useT();
+  const [failed, setFailed] = useState(false);
+  const href = item.downloadHref ?? item.src;
+  const downloadName = item.downloadName ?? item.name;
+  if (failed) {
+    return (
+      <div className="msg-attachment-video-gone" role="status">
+        <span>{t("chat.attach.mediaFailed")}</span>
+        <MediaDownload href={href} name={downloadName} withText />
+      </div>
+    );
+  }
+  return (
+    <div className="msg-attachment-video">
+      <video
+        controls
+        preload="metadata"
+        playsinline
+        src={item.src}
+        aria-label={`${t("chat.attach.video")}: ${item.name}`}
+        onError={() => setFailed(true)}
+      />
+      <div className="msg-attachment-video-meta">
+        <span className="msg-attachment-file-name">{item.name}</span>
+        <span className="msg-attachment-file-size">
+          {formatAttachmentSize(item.size)}
+        </span>
+        <MediaDownload
+          href={href}
+          name={downloadName}
+          onGone={() => setFailed(true)}
+        />
+      </div>
+    </div>
   );
 }

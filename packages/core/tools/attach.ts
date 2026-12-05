@@ -1,3 +1,4 @@
+import { extname } from "node:path";
 import { CoreError } from "../errors.ts";
 import type { FileBackend } from "../ports/file-backend.ts";
 import {
@@ -10,7 +11,10 @@ import {
 import type { SessionAttachmentStore } from "../session/attachments.ts";
 import {
   type AttachmentRef,
+  attachmentDisplayName,
+  attachmentMediaKind,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
   MAX_ATTACHMENTS_PER_CALL,
   MAX_ATTACHMENTS_TOTAL_BYTES,
   TOOL_CHAT_ATTACH,
@@ -21,9 +25,9 @@ const attachSchema = object({
   paths: array(
     string("Path of one file to send"),
     "Paths of existing files to send, in the same form the file tools " +
-      "take (absolute, or relative to the working folder). Images are shown " +
-      "inline; every other file is offered as a download. Capped at " +
-      `${MAX_ATTACHMENTS_PER_CALL} files.`,
+      "take (absolute, or relative to the working folder). Images, audio " +
+      "and video are shown in place; every other file is offered as a " +
+      `download. Capped at ${MAX_ATTACHMENTS_PER_CALL} files.`,
   ),
 });
 
@@ -78,13 +82,19 @@ export async function attachFiles(
   for (const requested of paths) {
     signal?.throwIfAborted();
     const { path, size } = await requireExistingFileWithSize(files, requested);
-    if (size > MAX_ATTACHMENT_BYTES) {
+    // Media has its own cap: the store decides the same way from the same
+    // name, so a file the tool lets through is one the store keeps.
+    const limit =
+      attachmentMediaKind(extname(attachmentDisplayName(requested))) === null
+        ? MAX_ATTACHMENT_BYTES
+        : MAX_ATTACHMENT_MEDIA_BYTES;
+    if (size > limit) {
       throw new Error(
-        `${requested} is larger than ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} ` +
+        `${requested} is larger than ${limit / (1024 * 1024)} ` +
           "MiB; send it in a form that fits",
       );
     }
-    const { bytes } = await files.readHead(path, MAX_ATTACHMENT_BYTES);
+    const { bytes } = await files.readHead(path, limit);
     total += bytes.byteLength;
     if (total > MAX_ATTACHMENTS_TOTAL_BYTES) {
       throw new Error(
@@ -126,15 +136,16 @@ export function createChatAttachTool(
     name: TOOL_CHAT_ATTACH,
     label: "Chat Attach",
     description:
-      "Send files to the user beside your text: images are shown inline, " +
-      "other files are offered as downloads. `paths` takes the same form as " +
-      "the file tools (absolute, or relative to the working folder) and " +
-      "each must exist. Up to " +
+      "Send files to the user beside your text: images, audio and video " +
+      "are shown in place, other files are offered as downloads. `paths` " +
+      "takes the same form as the file tools (absolute, or relative to the " +
+      "working folder) and each must exist. Up to " +
       `${MAX_ATTACHMENTS_PER_CALL} files per call, ` +
-      `${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MiB each and ` +
-      `${MAX_ATTACHMENTS_TOTAL_BYTES / (1024 * 1024)} MiB in total. Your ` +
-      "text is already shown, so do not paste the file's content here as " +
-      "well; say what the file is.",
+      `${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MiB each (` +
+      `${MAX_ATTACHMENT_MEDIA_BYTES / (1024 * 1024)} MiB for audio and ` +
+      `video) and ${MAX_ATTACHMENTS_TOTAL_BYTES / (1024 * 1024)} MiB in ` +
+      "total. Your text is already shown, so do not paste the file's " +
+      "content here as well; say what the file is.",
     parameters: attachSchema,
     execute: async (_id, params, signal): Promise<ToolResult> => {
       const paths = params.paths ?? [];

@@ -5,6 +5,11 @@ import { join, join as pathJoin } from "node:path";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import type { ToolResult } from "../ports/tool.ts";
 import { SessionAttachmentStore } from "../session/attachments.ts";
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_MEDIA_BYTES,
+  MAX_ATTACHMENTS_TOTAL_BYTES,
+} from "../shared/mod.ts";
 import { Sandbox } from "../workspace/sandbox.ts";
 import { createChatAttachTool } from "./attach.ts";
 import { HostFileBackend } from "./host/files.ts";
@@ -53,6 +58,7 @@ function details(result: ToolResult): {
     displayName: string;
     size: number;
     inline: boolean;
+    media?: string;
   }>;
 } {
   return result.details as {
@@ -61,6 +67,7 @@ function details(result: ToolResult): {
       displayName: string;
       size: number;
       inline: boolean;
+      media?: string;
     }>;
   };
 }
@@ -130,6 +137,78 @@ test("chat_attach: SVG is a download, never an inline document", async () => {
     assertEquals(attachment.inline, false);
     const stored = await test.store.resolve("s1", attachment.name);
     assertEquals(stored?.mimeType, "application/octet-stream");
+  } finally {
+    await test.cleanup();
+  }
+});
+
+/** A sparse file of `size` bytes: the size stat reports is real, the disk
+ * write is not. */
+async function sparse(path: string, size: number): Promise<void> {
+  await fsp.writeFile(path, "");
+  await fsp.truncate(path, size);
+}
+
+test("chat_attach: media gets the larger cap, other files keep theirs", async () => {
+  const test = await fixture();
+  try {
+    await sparse(join(test.root, "song.mp3"), MAX_ATTACHMENT_BYTES + 1);
+    const result = await test.tool.execute(
+      "t",
+      { paths: [join(test.root, "song.mp3")] },
+      undefined,
+    );
+    const attachment = details(result).attachments[0]!;
+    assertEquals(attachment.media, "audio");
+    assertEquals(attachment.inline, true);
+    // The same size on a non-media name is refused.
+    await sparse(join(test.root, "big.txt"), MAX_ATTACHMENT_BYTES + 1);
+    await assertRejects(
+      () =>
+        test.tool.execute(
+          "t",
+          { paths: [join(test.root, "big.txt")] },
+          undefined,
+        ),
+      Error,
+      "larger than 4 MiB",
+    );
+    // And media past its own cap is refused too, not truncated.
+    await sparse(join(test.root, "long.mp3"), MAX_ATTACHMENT_MEDIA_BYTES + 1);
+    await assertRejects(
+      () =>
+        test.tool.execute(
+          "t",
+          { paths: [join(test.root, "long.mp3")] },
+          undefined,
+        ),
+      Error,
+      "larger than 32 MiB",
+    );
+  } finally {
+    await test.cleanup();
+  }
+});
+
+test("chat_attach: the per-call total still bounds one call", async () => {
+  const test = await fixture();
+  try {
+    // Two media files that each fit but together overflow the total.
+    const half = Math.floor(MAX_ATTACHMENTS_TOTAL_BYTES / 2) + 1;
+    await sparse(join(test.root, "a.mp3"), half);
+    await sparse(join(test.root, "b.mp3"), half);
+    await assertRejects(
+      () =>
+        test.tool.execute(
+          "t",
+          {
+            paths: [join(test.root, "a.mp3"), join(test.root, "b.mp3")],
+          },
+          undefined,
+        ),
+      Error,
+      "total more than 48 MiB",
+    );
   } finally {
     await test.cleanup();
   }

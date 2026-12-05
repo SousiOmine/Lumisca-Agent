@@ -396,3 +396,54 @@ test("the fed proxy keeps the headers only the peer can set", async () => {
     peerServer.stop(true);
   }
 });
+
+test("the fed proxy carries a range request and its 206 back", async () => {
+  // A media element seeks by sending `Range`; the hub must forward it (the
+  // peer answers 206) and keep the range headers on the way back — dropping
+  // them would leave the player's seek answered with a 200 it cannot use.
+  let seenRange: string | null = null;
+  const peerServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (req) => {
+      if (new URL(req.url).pathname === "/api/health") {
+        return Response.json({ ok: true, now: Date.now(), instanceId: "peer" });
+      }
+      // The peer also receives the hub's event-stream connection; only the
+      // attachment request is the one whose header this test is about.
+      if (new URL(req.url).pathname.includes("/attachment/")) {
+        seenRange = req.headers.get("range");
+      }
+      return new Response("0123456789", {
+        status: 206,
+        headers: {
+          "content-type": "video/mp4",
+          "content-range": "bytes 0-9/16",
+          "accept-ranges": "bytes",
+        },
+      });
+    },
+  });
+  const peerUrl = `http://127.0.0.1:${peerServer.port}`;
+  const core = forTestingCore([fauxProvider().provider]);
+  core.settings.setConnections([
+    { id: "p1", name: "p1", url: peerUrl, token: "t" },
+  ]);
+  const server = startServer(core, 0, {});
+  try {
+    const base = `http://127.0.0.1:${server.addr.port}`;
+    const res = await fetch(
+      `${base}/api/fed/p1/sessions/s1/attachment/1a2b3c4d5e6f.mp4`,
+      { headers: { range: "bytes=0-9" } },
+    );
+    assertEquals(seenRange, "bytes=0-9", "the peer saw the range");
+    assertEquals(res.status, 206);
+    assertEquals(res.headers.get("content-range"), "bytes 0-9/16");
+    assertEquals(res.headers.get("accept-ranges"), "bytes");
+    assertEquals(await res.text(), "0123456789");
+  } finally {
+    server.shutdown();
+    await core.close();
+    peerServer.stop(true);
+  }
+});

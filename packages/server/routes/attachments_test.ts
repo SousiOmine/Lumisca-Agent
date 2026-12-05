@@ -29,7 +29,7 @@ interface RouteFixture {
   core: LumiscaCore;
   sessionId: string;
   storeDir: string;
-  get(path: string): Promise<Response>;
+  get(path: string, headers?: Record<string, string>): Promise<Response>;
 }
 
 /** A file-backed core (so its attachment store sits in a known directory)
@@ -64,8 +64,10 @@ async function withApp(
       JSON.stringify({ displayName: "summary of the run.txt" }),
     );
     const { app } = createApp(core, { repoRoot: process.cwd() });
-    const get = async (path: string) =>
-      await app.request(`${BASE}${path}`, { headers: { host: HOST } });
+    const get = async (path: string, headers: Record<string, string> = {}) =>
+      await app.request(`${BASE}${path}`, {
+        headers: { host: HOST, ...headers },
+      });
     await fn({ core, sessionId: session.id, storeDir, get });
   } finally {
     await core.close();
@@ -89,6 +91,9 @@ test("an attached image is served inline", async () => {
       res.headers.get("cache-control"),
       "private, max-age=31536000, immutable",
     );
+    // A stored file advertises ranges: a media element reads this before it
+    // asks for a slice.
+    assertEquals(res.headers.get("accept-ranges"), "bytes");
   });
 });
 
@@ -122,6 +127,71 @@ test("an SVG attachment is a download, never an inline document", async () => {
     );
     // And the content type is the neutral one, not the script-capable one.
     assertEquals(res.headers.get("content-type"), "application/octet-stream");
+  });
+});
+
+test("a media attachment answers a byte range with a 206", async () => {
+  await withApp(async ({ get, sessionId, storeDir }) => {
+    const name = "1a2b3c4d5e6f.mp4";
+    // Sixteen bytes whose positions are readable: byte i is its own index
+    // in hex-ish text, so a slice is checked by its content.
+    const bytes = "0123456789abcdef";
+    await fsp.writeFile(join(storeDir, name), bytes);
+    const url = `/api/sessions/${sessionId}/attachment/${name}`;
+
+    const head = await get(url, { range: "bytes=0-9" });
+    assertEquals(head.status, 206);
+    assertEquals(head.headers.get("content-range"), "bytes 0-9/16");
+    assertEquals(head.headers.get("content-length"), "10");
+    assertEquals(head.headers.get("content-type"), "video/mp4");
+    assertEquals(head.headers.get("accept-ranges"), "bytes");
+    assertEquals(
+      head.headers.get("cache-control"),
+      "private, max-age=31536000, immutable",
+    );
+    // Media plays in place, so the slice is marked inline like the whole
+    // file.
+    assertEquals(
+      head.headers.get("content-disposition")?.startsWith("inline"),
+      true,
+    );
+    assertEquals(await head.text(), "0123456789");
+
+    const suffix = await get(url, { range: "bytes=-6" });
+    assertEquals(suffix.status, 206);
+    assertEquals(suffix.headers.get("content-range"), "bytes 10-15/16");
+    assertEquals(await suffix.text(), "abcdef");
+
+    const open = await get(url, { range: "bytes=8-" });
+    assertEquals(open.status, 206);
+    assertEquals(open.headers.get("content-range"), "bytes 8-15/16");
+    assertEquals(await open.text(), "89abcdef");
+  });
+});
+
+test("a range past the end answers 416; a malformed one, the whole file", async () => {
+  await withApp(async ({ get, sessionId, storeDir }) => {
+    const name = "1a2b3c4d5e6f.mp4";
+    await fsp.writeFile(join(storeDir, name), "0123456789abcdef");
+    const url = `/api/sessions/${sessionId}/attachment/${name}`;
+
+    const past = await get(url, { range: "bytes=100-" });
+    assertEquals(past.status, 416);
+    assertEquals(past.headers.get("content-range"), "bytes */16");
+    assertEquals(await past.text(), "");
+
+    // A header that does not parse is ignored: the whole file comes back,
+    // exactly as if it had not been sent.
+    for (const bad of [
+      "bytes=abc",
+      "bytes=0-4,6-8",
+      "items=0-4",
+      "bytes=5-3",
+    ]) {
+      const res = await get(url, { range: bad });
+      assertEquals(res.status, 200, bad);
+      assertEquals(await res.text(), "0123456789abcdef", bad);
+    }
   });
 });
 
