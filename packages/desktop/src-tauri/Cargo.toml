@@ -1,6 +1,6 @@
 [package]
 name = "lumisca-desktop"
-version = "0.11.27"
+version = "0.11.28"
 description = "Lumisca Agent desktop shell"
 license = "MIT"
 edition = "2021"
