@@ -40,6 +40,11 @@ pub(crate) fn install_crypto_provider() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
         if rustls::crypto::CryptoProvider::get_default().is_none() {
+            // rustls 0.23.48 deprecates ring's provider for lacking
+            // post-quantum key exchange. The desktop build is deliberately
+            // ring-only and this shell only reaches the local server, so the
+            // provider stays.
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
         }
     });
