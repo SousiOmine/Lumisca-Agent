@@ -7,6 +7,7 @@ import {
   sessionVisualBase,
   stellaUploadBase,
 } from "../api-client.ts";
+import { TranscriptPositionStore } from "../hooks/transcript-positions.ts";
 import { useAgentMachine } from "../hooks/useAgentMachine.ts";
 import { useNarrowViewport, useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { usePresence } from "../hooks/usePresence.ts";
@@ -196,6 +197,10 @@ export function StellaView({
   // The transcript owns the scroll element (see TranscriptScrollOptions.
   // pinToken): this view only records that a submit happened.
   const [pinToken, setPinToken] = useState(0);
+  // One scroll-position memory for every conversation this view swaps
+  // through: the transcript is reused across agents and unmounted by the
+  // loading skeleton, so the store has to live here to outlive both.
+  const scrollPositions = useRef(new TranscriptPositionStore());
   const [sending, setSending] = useState(false);
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -468,6 +473,8 @@ export function StellaView({
             loadingOlder={loadingOlder}
             pinToken={pinToken}
             highlightedKey={highlightedKey}
+            scrollKey={agent?.id}
+            scrollPositions={scrollPositions.current}
           />
         )}
         <div className="input-area">

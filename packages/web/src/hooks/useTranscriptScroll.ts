@@ -6,6 +6,10 @@ import {
   useRef,
   useState,
 } from "preact/hooks";
+import {
+  restoreScrollTop,
+  TranscriptPositionStore,
+} from "./transcript-positions.ts";
 import { useReducedMotion } from "./useMediaQuery.ts";
 
 /** The scroll contract of a transcript: stay pinned to the newest content
@@ -49,6 +53,18 @@ export interface TranscriptScrollOptions {
    * reads older windows, and its position is put back when it is shown (see
    * the restore below). */
   active?: boolean;
+  /** Identity of the conversation the scroll element is drawing. When it
+   * changes, the outgoing key's position is stored and the new key's is
+   * restored: a stella transcript stays mounted while the view swaps its
+   * conversation, so without a key the next conversation opened at the
+   * pixel offset the previous one was left at. A transcript that never
+   * swaps (code mode) leaves it unset, and its positions go to a store
+   * only this hook instance reads. */
+  scrollKey?: string;
+  /** Where positions are kept by scroll key. The caller passes one when
+   * the memory must outlive the transcript's mount — a loading skeleton
+   * unmounts it — and leaves it out otherwise. */
+  scrollPositions?: TranscriptPositionStore;
 }
 
 /** Distance from the top (px) at which the previous window is requested. */
@@ -133,6 +149,22 @@ export function useTranscriptScroll(
   onReachTopRef.current = options.onReachTop;
   const firstKeyRef = useRef(options.firstMessageKey);
   firstKeyRef.current = options.firstMessageKey;
+  /** Where each scroll key's last position is kept: the caller's store when
+   * the memory must outlive this hook's mount (a stella transcript is
+   * replaced by the loading skeleton and remounted), else one per
+   * instance — what the code-mode transcript gets, its positions never
+   * read back past the one key it never changes. */
+  const ownPositions = useRef<TranscriptPositionStore | null>(null);
+  const positions =
+    options.scrollPositions ??
+    (ownPositions.current ??= new TranscriptPositionStore());
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
+  /** The conversation the element currently draws, read by the listeners
+   * installed once (a prop cannot be their dependency). */
+  const scrollKeyRef = useRef(options.scrollKey);
+  scrollKeyRef.current = options.scrollKey;
+  const scrollKey = options.scrollKey;
 
   /** Ask for the window before the loaded one, holding the reader's place.
    * Returns whether a read started. */
@@ -194,10 +226,25 @@ export function useTranscriptScroll(
     };
     const onScroll = () => {
       shownTop.current = el.scrollTop;
+      /** Where the current key's reader is now — recorded on every event,
+       * including the ones the glide and echo checks return early on: the
+       * store always holds the offset this conversation would open at if
+       * it were swapped back to this frame. */
+      const remember = (scrolledUpNow: boolean) => {
+        const key = scrollKeyRef.current;
+        if (key === undefined) return;
+        positionsRef.current.remember(key, {
+          top: el.scrollTop,
+          scrolledUp: scrolledUpNow,
+        });
+      };
       // スムーススクロールの途中経過は echo にも読者の操作にも当たらない。
       // ここで判定すると userScrolledUp が立って追従が止まるため、着くまで
       // 分類そのものを見送る（着陸後の位置は次のイベントで正しく評価される）。
-      if (glide.current) return;
+      if (glide.current) {
+        remember(userScrolledUp.current);
+        return;
+      }
       // The echo of this hook's own write, seen after the content changed
       // height: its distance is the growth, not the reader moving. Reading it
       // as a move is what stopped the follow after a long message was sent —
@@ -210,12 +257,14 @@ export function useTranscriptScroll(
         el.scrollTop === echo.top &&
         el.scrollHeight !== echo.height
       ) {
+        remember(userScrolledUp.current);
         return;
       }
       const away =
         el.scrollHeight - el.scrollTop - el.clientHeight >= STICK_DISTANCE;
       userScrolledUp.current = away;
       setScrolledUp(away);
+      remember(away);
       // Not at the top: nothing to read before, and the position the reader
       // is at now is the one worth keeping.
       if (el.scrollTop > OLDER_DISTANCE) return;
@@ -261,7 +310,64 @@ export function useTranscriptScroll(
     const el = scrollRef.current;
     if (!el || el.scrollHeight > el.clientHeight + 1) return;
     reachTop(el);
-  }, [active, firstKey, loadingOlder, reachTop]);
+  }, [active, firstKey, loadingOlder, reachTop, scrollKey]);
+
+  // The conversation this element draws has a position of its own, kept
+  // under scrollKey: the element is reused across conversations, so the key
+  // switching means saving where the outgoing conversation's reader was and
+  // putting the incoming one back where they left it — at its live edge,
+  // where messages that arrived meanwhile land, when there is nothing
+  // saved. A first mount restores too: a transcript remounted after the
+  // loading skeleton must not open at a bottom the reader never chose.
+  // Declared before the hidden-pane restore below so its refs are the ones
+  // that restore reads when the two run in one commit.
+  const appliedKey = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const previous = appliedKey.current;
+    appliedKey.current = scrollKey;
+    if (previous !== undefined && previous !== scrollKey) {
+      // The outgoing key's last position. Scroll events record it
+      // continuously, but the element can leave holding an offset no event
+      // reported yet — a write still echoing, a clamp the browser applied
+      // silently.
+      positionsRef.current.remember(previous, {
+        top: shownTop.current,
+        scrolledUp: userScrolledUp.current,
+      });
+    }
+    if (scrollKey === undefined) return;
+    // Everything in flight belongs to the conversation that left: a
+    // pending submit pin, a held anchor for a page still being read, an
+    // unfinished glide.
+    pendingSubmit.current = false;
+    anchor.current = null;
+    holding.current = false;
+    endGlide();
+    const saved = positionsRef.current.get(scrollKey);
+    if (!activeRef.current) {
+      // A hidden pane has no box to write into: the restored position goes
+      // to the refs the active-restore below reads when the pane is shown.
+      userScrolledUp.current = saved?.scrolledUp === true;
+      shownTop.current = saved?.top ?? 0;
+      setScrolledUp(userScrolledUp.current);
+      return;
+    }
+    const el = scrollRef.current;
+    if (el === null) return;
+    el.scrollTop = restoreScrollTop(saved, el.scrollHeight, el.clientHeight);
+    // The write's echo must not be read as the reader moving (see
+    // ownWrite).
+    ownWrite.current = { top: el.scrollTop, height: el.scrollHeight };
+    shownTop.current = el.scrollTop;
+    // Classify by the distance actually restored, not by the saved flag:
+    // content that shrank since (a rewind) can put the saved offset AT the
+    // bottom, and a stale "scrolled up" would leave the jump button
+    // showing on a conversation already at its live edge.
+    const away =
+      el.scrollHeight - el.scrollTop - el.clientHeight >= STICK_DISTANCE;
+    userScrolledUp.current = away;
+    setScrolledUp(away);
+  }, [scrollKey, endGlide]);
 
   // A hidden pane keeps no box, so the engine drops its scroll offset: the
   // element reads 0 when the pane is shown again. Coming back puts the reader

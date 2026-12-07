@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 import { formatDaySeparator, startOfDay } from "../../format.ts";
+import type { TranscriptPositionStore } from "../../hooks/transcript-positions.ts";
 import { useArrivals } from "../../hooks/useArrivals.ts";
 import { useTranscriptScroll } from "../../hooks/useTranscriptScroll.ts";
 import { useLocale, useT } from "../../i18n.ts";
@@ -47,6 +48,8 @@ export function StellaTranscript({
   loadingOlder,
   pinToken,
   highlightedKey,
+  scrollKey,
+  scrollPositions,
 }: {
   conversation: StellaConversationState;
   /** The agent the conversation is with (its face and name). */
@@ -87,6 +90,15 @@ export function StellaTranscript({
    * pinToken). */
   pinToken?: number;
   highlightedKey?: string | null;
+  /** Which conversation the scroll element is drawing. This component is
+   * kept mounted while the view swaps the conversation underneath it, so
+   * the position has to be kept under the conversation's key rather than
+   * in the element (see useTranscriptScroll's scrollKey). */
+  scrollKey?: string;
+  /** The positions by scroll key, owned by the view so the memory
+   * survives this component's unmount (the loading skeleton replaces
+   * it). */
+  scrollPositions?: TranscriptPositionStore;
 }) {
   // The transcript holds a WINDOW of the conversation (see the core's
   // session/transcript-window.ts): reaching the top reads the page before it
@@ -107,6 +119,8 @@ export function StellaTranscript({
     loadingOlder,
     firstMessageKey: first === undefined ? undefined : entryKey(first),
     pinToken,
+    scrollKey,
+    scrollPositions,
   });
 
   // Which messages may animate in: only the ones that arrived at the live
