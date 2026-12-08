@@ -347,6 +347,7 @@ test("corners come from the radius ramp", async () => {
     "var(--radius)",
     "var(--radius-lg)",
     "var(--radius-xl)",
+    "var(--radius-bubble)",
     "var(--radius-pill)",
   ]);
   const offenders: string[] = [];

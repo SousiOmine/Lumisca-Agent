@@ -184,7 +184,9 @@
  * apart as a bubble — aligned to the right edge, so the reading order is
  * "them on the sheet, me in a bubble". The bubble is a capsule of the
  * surface ramp (never a second box with its own border), so it reads as the
- * same paper, pressed in. */
+ * same paper, pressed in. Its bottom-right corner is cut to the smallest
+ * step: that is the corner nearest the reader, and the one corner that
+ * makes the capsule point at whoever wrote it. */
 .msg-user-wrap {
   display: flex;
   flex-direction: column;
@@ -196,7 +198,8 @@
 .msg.user {
   max-width: 85%;
   background: var(--user-msg-bg);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-xs)
+    var(--radius-bubble);
   padding: 12px 16px;
 }
 

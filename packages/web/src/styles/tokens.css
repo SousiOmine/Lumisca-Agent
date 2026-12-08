@@ -95,13 +95,16 @@
    *   sm    rows: menu items, list entries, tabs
    *   md    controls and small panes: inputs, cards, popovers
    *   lg    dialogs and the floating cards inside the chat
-   *   xl    the composer, a user's message
+   *   xl    the composer
+   *   bubble  a user's message: three corners rounded, the corner at the
+   *         reader's edge cut to xs, so the capsule points at its writer
    *   pill  buttons, tags, toggles: anything read as a capsule */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 11px;
   --radius-xl: 13px;
+  --radius-bubble: 18px;
   --radius-pill: 999px;
 
   /* The margin a floating pane leaves around itself (stella's panes, the
