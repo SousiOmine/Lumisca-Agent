@@ -1,7 +1,9 @@
 #!/bin/sh
-# The desktop of one stella machine: a window manager, a browser with the
-# agent's own profile, and the VNC bridge the chat's screen pane reaches
-# through the server.
+# The desktop of one stella machine: a window manager, a panel with an
+# application menu, a browser with the agent's own profile, and the VNC
+# bridge the chat's screen pane reaches through the server. The panel
+# (tint2) and its menu (jgmenu) are what the person at the screen starts a
+# program from during a hand-over; the agent uses vm_launch instead.
 #
 # One container serves one agent, so a machine has exactly one desktop. The X
 # server and the session bus belong to the container itself (entry.sh); this
@@ -70,10 +72,10 @@ wait_for_port() {  # $1: port
   listening "$1"
 }
 
-# The browser, its bridge and the window manager. Killing the browser first
-# takes its renderers with it.
+# The browser, its bridge, the panel and the window manager. Killing the
+# browser first takes its renderers with it.
 stop_desktop() {
-  for name in chromium websockify x11vnc openbox; do
+  for name in chromium tint2 websockify x11vnc openbox; do
     if alive "$STATE_DIR/$name.pid" "$name"; then
       kill "$(cat "$STATE_DIR/$name.pid")" 2>/dev/null || true
     fi
@@ -116,30 +118,43 @@ start)
   fi
   mkdir -p "$STATE_DIR" "$PROFILE_ROOT/$agent"
 
+  # The browser wrapper reads the id and the profile root from these; the id
+  # file is its fallback for a `podman exec` that inherited neither (a
+  # podman exec gets the container's environment, not this script's).
+  export LUMISCA_AGENT_ID="$agent"
+  export LUMISCA_PROFILE_ROOT="$PROFILE_ROOT"
+  printf '%s\n' "$agent" > "$STATE_DIR/agent-id"
+
   if ! alive "$STATE_DIR/openbox.pid" openbox; then
     openbox >/dev/null 2>&1 &
     echo $! > "$STATE_DIR/openbox.pid"
   fi
 
-  # The browser. Its own profile directory is what keeps one agent's logins
-  # out of another's; `--force-renderer-accessibility` is what publishes the
-  # PAGE's contents on the bus rather than only the window chrome (without it
-  # the web area is an empty frame to `vm_find`). The profile outlives the
-  # container, so it is also what would bring the previous tabs back: chromium
-  # is started without `--restore-last-session` so that a stopped machine
-  # starts on a blank page. `--hide-crash-restore-bubble` keeps the "restore
-  # pages?" prompt from appearing after a hard stop.
+  # jgmenu reads its config from ~/.config/jgmenu; installed only when absent
+  # because the home is a shared volume — an edit there is a user's own and
+  # must survive a desktop restart. It belongs to the panel, so it is in place
+  # before the panel can be clicked.
+  if [ ! -e "$HOME/.config/jgmenu/jgmenurc" ]; then
+    mkdir -p "$HOME/.config/jgmenu"
+    cp /usr/local/lib/lumisca/jgmenurc "$HOME/.config/jgmenu/jgmenurc"
+  fi
+
+  # The panel, after the window manager so it finds a strut-honouring owner.
+  if ! alive "$STATE_DIR/tint2.pid" tint2; then
+    tint2 -c /usr/local/lib/lumisca/tint2rc >/dev/null 2>&1 &
+    echo $! > "$STATE_DIR/tint2.pid"
+  fi
+
+  # The browser, through the wrapper that owns the flag list
+  # (lumisca-browser — the same one the menu and the panel launcher run). Its
+  # own profile directory is what keeps one agent's logins out of another's.
+  # The profile outlives the container, so it is also what would bring the
+  # previous tabs back: the browser opens about:blank rather than restoring,
+  # and the Singleton files a hard stop leaves behind are removed first —
+  # otherwise the new browser would hand off to a dead instance and exit.
   if ! alive "$STATE_DIR/chromium.pid" chromium; then
     rm -f "$PROFILE_ROOT/$agent/Singleton"* 2>/dev/null || true
-    chromium \
-      --user-data-dir="$PROFILE_ROOT/$agent" \
-      --force-renderer-accessibility \
-      --no-first-run \
-      --no-default-browser-check \
-      --hide-crash-restore-bubble \
-      --window-size=1280,800 \
-      --window-position=0,0 \
-      about:blank >/dev/null 2>&1 &
+    lumisca-browser about:blank >/dev/null 2>&1 &
     echo $! > "$STATE_DIR/chromium.pid"
   fi
 

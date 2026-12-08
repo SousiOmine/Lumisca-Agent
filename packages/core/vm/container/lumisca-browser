@@ -1,0 +1,41 @@
+#!/bin/sh
+# The one place the browser's flags live. desktop.sh, the openbox root menu
+# and the panel's Chromium launcher all start the browser through this
+# wrapper, so every path agrees on the same profile and the same window
+# geometry instead of repeating a flag list.
+set -eu
+
+id=${LUMISCA_AGENT_ID:-}
+# A `podman exec` inherits the container's environment, not desktop.sh's
+# exports; the id file is the fallback for a shell that got here without it.
+if [ -z "$id" ] && [ -r /tmp/lumisca-desktop/agent-id ]; then
+  id=$(cat /tmp/lumisca-desktop/agent-id)
+fi
+if [ -z "$id" ]; then
+  echo "lumisca-browser: no agent id (LUMISCA_AGENT_ID unset and" \
+    "/tmp/lumisca-desktop/agent-id missing)" >&2
+  exit 2
+fi
+# The id names the profile's directory, so it may not name a path (the same
+# rule desktop.sh checks).
+case "$id" in
+  "" | *[!A-Za-z0-9_-]*)
+    echo "lumisca-browser: not an agent id: $id" >&2
+    exit 2
+    ;;
+esac
+
+root=${LUMISCA_PROFILE_ROOT:-$HOME/.config/chromium}
+
+# --window-size is 770 tall, not the screen's 800: the bottom 30 px is the
+# panel, and a full-height window would slide under it until the strut
+# resized it.
+exec chromium \
+  --user-data-dir="$root/$id" \
+  --force-renderer-accessibility \
+  --no-first-run \
+  --no-default-browser-check \
+  --hide-crash-restore-bubble \
+  --window-size=1280,770 \
+  --window-position=0,0 \
+  "$@"

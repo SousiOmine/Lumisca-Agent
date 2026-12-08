@@ -1,9 +1,9 @@
 #!/bin/sh
 # The stella machine's first process: its screen (:99), its session bus, and
-# the accessibility switch. The window manager, the browser and the VNC bridge
-# — the desktop the conversation works on — are started on first use by
-# container/desktop.sh, so a machine that only runs shell commands does not
-# pay for a browser.
+# the accessibility switch. The window manager, the panel, the browser and the
+# VNC bridge — the desktop the conversation works on — are started on first
+# use by container/desktop.sh, so a machine that only runs shell commands does
+# not pay for a browser.
 #
 # One container serves one agent. The screen, the bus and the accessibility
 # tree are therefore the machine's own, and no second display or numbered bus

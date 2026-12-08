@@ -1,0 +1,164 @@
+# The panel the person at the screen drives during a hand-over.
+#
+# Based on the Debian package's default /etc/xdg/tint2/tint2rc, reduced to
+# what this machine has: launchers (the Applications button is itself a
+# launcher whose Exec is jgmenu_run), a taskbar and a clock. There is no
+# system tray (panel_items has no S): nothing in the machine puts an icon
+# there and an empty tray area would only confuse.
+
+#-------------------------------------
+# Backgrounds
+#-------------------------------------
+# Background 1: Panel
+rounded = 0
+border_width = 1
+border_sides = T
+background_color = #15151b 100
+border_color = #26262f 100
+
+# Background 2: Task, iconified task
+rounded = 6
+border_width = 1
+border_sides = TBLR
+background_color = #15151b 0
+border_color = #26262f 0
+background_color_hover = #2a2a35 60
+border_color_hover = #26262f 100
+background_color_pressed = #2a2a35 100
+border_color_pressed = #26262f 100
+
+# Background 3: Active task
+rounded = 6
+border_width = 1
+border_sides = TBLR
+background_color = #2a2a35 100
+border_color = #26262f 100
+background_color_hover = #2a2a35 100
+border_color_hover = #26262f 100
+background_color_pressed = #2a2a35 100
+border_color_pressed = #26262f 100
+
+# Background 4: Urgent task
+rounded = 6
+border_width = 1
+border_sides = TBLR
+background_color = #6b3f3f 100
+border_color = #8a5555 100
+background_color_hover = #7a4848 100
+border_color_hover = #8a5555 100
+background_color_pressed = #6b3f3f 100
+border_color_pressed = #8a5555 100
+
+# Background 5: Tooltip
+rounded = 6
+border_width = 1
+border_sides = TBLR
+background_color = #15151b 100
+border_color = #26262f 100
+
+#-------------------------------------
+# Panel
+panel_items = LTC
+panel_size = 100% 30
+panel_margin = 0 0
+panel_padding = 4 2 4
+panel_background_id = 1
+wm_menu = 1
+panel_dock = 0
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+panel_shrink = 0
+autohide = 0
+autohide_show_timeout = 0
+autohide_hide_timeout = 0.5
+autohide_height = 2
+strut_policy = follow_size
+panel_window_name = tint2
+disable_transparency = 1
+mouse_effects = 1
+font_shadow = 0
+mouse_hover_icon_asb = 100 0 10
+mouse_pressed_icon_asb = 100 0 0
+
+#-------------------------------------
+# Taskbar
+taskbar_mode = single_desktop
+taskbar_hide_if_empty = 0
+taskbar_padding = 0 0 3
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_hide_inactive_tasks = 0
+taskbar_hide_different_monitor = 0
+taskbar_hide_different_desktop = 0
+taskbar_always_show_all_desktop_tasks = 0
+taskbar_distribute_size = 0
+taskbar_sort_order = none
+task_align = left
+
+#-------------------------------------
+# Task
+task_text = 1
+task_icon = 1
+task_centered = 1
+urgent_nb_of_blink = 8
+task_maximum_size = 200 30
+task_padding = 4 3 3
+task_font = Sans 10
+task_tooltip = 1
+task_font_color = #bebec9 100
+task_active_font_color = #f3f3f7 100
+task_iconified_font_color = #bebec9 80
+task_background_id = 2
+task_active_background_id = 3
+task_urgent_background_id = 4
+task_iconified_background_id = 2
+mouse_left = toggle_iconify
+mouse_middle = close
+mouse_right = none
+mouse_scroll_up = toggle
+mouse_scroll_down = iconify
+
+#-------------------------------------
+# Launcher
+launcher_padding = 2 4 3
+launcher_background_id = 0
+launcher_icon_background_id = 0
+launcher_icon_size = 18
+launcher_icon_asb = 100 0 0
+launcher_icon_theme_override = 0
+startup_notifications = 1
+launcher_tooltip = 1
+# The first icon is the menu: apps.desktop's Exec is jgmenu_run, so it opens
+# jgmenu over the button. It is deliberately not the openbox menu — that one
+# stays on right-click (wm_menu) and holds the window-manager actions.
+launcher_item_app = /usr/local/share/applications/lumisca-apps.desktop
+launcher_item_app = /usr/share/applications/debian-xterm.desktop
+launcher_item_app = /usr/share/applications/chromium.desktop
+
+#-------------------------------------
+# Clock
+time1_format = %H:%M
+time1_font = Sans 10
+time2_format =
+time1_timezone =
+time2_timezone =
+clock_font_color = #f3f3f7 100
+clock_padding = 4 0
+clock_background_id = 0
+clock_tooltip = %A %d %B
+clock_tooltip_timezone =
+clock_lclick_command =
+clock_rclick_command =
+clock_mclick_command =
+clock_uwheel_command =
+clock_dwheel_command =
+
+#-------------------------------------
+# Tooltip
+tooltip_show_timeout = 0.5
+tooltip_hide_timeout = 0.1
+tooltip_padding = 4 4
+tooltip_background_id = 5
+tooltip_font_color = #f3f3f7 100

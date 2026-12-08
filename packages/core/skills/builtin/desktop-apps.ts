@@ -140,6 +140,14 @@ That lists static text and containers as well, which answers questions like
 "what does this page say" for a fraction of the cost of an image. For a table,
 search by \`role: "table cell"\`.
 
+## The panel at the bottom
+
+The bottom 30 px of the 1280x800 screen is a panel — the menu button, the
+task buttons and the clock belong to the person at the screen, not to you.
+An application's window ends above it, so a coordinate in that strip is the
+panel, not the app: do not aim \`vm_act\` at it, and do not read a window's
+edge there as part of the app.
+
 ## A machine without a GPU
 
 The machine normally has no graphics device: no \`/dev/dri/renderD*\` was

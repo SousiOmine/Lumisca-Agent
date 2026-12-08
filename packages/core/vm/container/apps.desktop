@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Applications
+Comment=All programs on this machine
+Exec=jgmenu_run
+Icon=jgmenu
+NoDisplay=true

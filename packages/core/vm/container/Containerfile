@@ -161,6 +161,50 @@ ENV DISPLAY=:99
 # it belongs to this agent alone.
 ENV DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/lumisca-dbus/session.sock
 
+# The desktop furniture for the person at the screen during a hand-over: a
+# tint2 panel (launcher icons, taskbar, clock) and a jgmenu application menu,
+# plus a static openbox root menu. jgmenu reads the freedesktop entries each
+# time it opens, so a program installed later is listed without any menu file
+# being regenerated. tint2 is the only added daemon; jgmenu runs while it is
+# shown and exits.
+#
+# This is deliberately the LAST build step: the packages and configs above
+# change rarely and stay in the build cache, while the files copied here are
+# the ones edited most often — putting them last keeps an edit to a menu from
+# rebuilding the whole image.
+#
+# Chromium's entry is rewritten through the wrapper: the `.desktop` files are
+# the menu's whole inventory, and a menu browser that bypassed lumisca-browser
+# would open on the shared default profile instead of the agent's own.
+# The removed entries are ones whose program must not start a second time
+# from a menu click: another panel (tint2, tint2conf), another VNC server
+# (x11vnc) and the menu itself (jgmenu).
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      tint2 jgmenu lxmenu-data hicolor-icon-theme; \
+    sed -i 's|^Exec=/usr/bin/chromium %U$|Exec=/usr/local/bin/lumisca-browser %U|' \
+      /usr/share/applications/chromium.desktop; \
+    grep -q '^Exec=/usr/local/bin/lumisca-browser %U$' \
+      /usr/share/applications/chromium.desktop; \
+    rm -f \
+      /usr/share/applications/x11vnc.desktop \
+      /usr/share/applications/tint2.desktop \
+      /usr/share/applications/tint2conf.desktop \
+      /usr/share/applications/jgmenu.desktop; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY menu.xml /etc/xdg/openbox/menu.xml
+COPY tint2rc /usr/local/lib/lumisca/tint2rc
+COPY jgmenurc /usr/local/lib/lumisca/jgmenurc
+COPY apps.desktop /usr/local/share/applications/lumisca-apps.desktop
+COPY lumisca-browser /usr/local/bin/lumisca-browser
+RUN chmod 0644 /etc/xdg/openbox/menu.xml \
+      /usr/local/lib/lumisca/tint2rc \
+      /usr/local/lib/lumisca/jgmenurc \
+      /usr/local/share/applications/lumisca-apps.desktop \
+ && chmod 0755 /usr/local/bin/lumisca-browser
+
 USER agent
 WORKDIR /home/agent
 

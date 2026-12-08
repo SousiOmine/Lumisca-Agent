@@ -1,13 +1,14 @@
 /**
  * Starting a program on the machine's screen.
  *
- * The machine has a display but no desktop menu: a window manager (openbox)
- * draws frames and nothing more, so a program the agent wants to use has to be
- * started from a shell with `DISPLAY` set — and the agent has no way to know
- * what is even installed. Both halves are one tool: `vm_launch` lists the
- * programs (`action: "list"`) and starts one (`action: "start"`), because an
- * agent that can only start would invent names, and one that can only list
- * would still not know how to run anything.
+ * The machine's screen has a panel and an application menu — those are for
+ * the person sitting at it during a hand-over. The agent drives the screen
+ * without a pointer, so for it a program is started from a shell with
+ * `DISPLAY` set — and it has no way to know what is even installed. Both
+ * halves are one tool: `vm_launch` lists the programs (`action: "list"`)
+ * and starts one (`action: "start"`), because an agent that can only start
+ * would invent names, and one that can only list would still not know how
+ * to run anything.
  *
  * The list comes from the freedesktop entries the image installs
  * (`/usr/share/applications/*.desktop`): the same file a real desktop menu

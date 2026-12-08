@@ -1,0 +1,43 @@
+# The application menu the panel's "Applications" button and the openbox
+# root menu open (both run `jgmenu_run`). desktop.sh installs this file as
+# ~/.config/jgmenu/jgmenurc on the first desktop start; the home is a shared
+# volume, so an edit there survives a rebuild and is not overwritten.
+#
+# `csv_cmd = apps` builds the menu from the freedesktop entries under
+# /usr/share/applications, so a program installed later is listed without
+# anything being regenerated.
+
+csv_cmd = apps
+
+# Shown while the menu is used, then gone: stay_alive=0 keeps jgmenu from
+# becoming a second resident process — tint2 is the only daemon this desktop
+# adds, and an idle machine should not hold a menu nobody can see.
+stay_alive = 0
+# The launcher button and the root-menu item both call jgmenu_run at the
+# pointer; fixed would anchor the menu to a screen corner away from it.
+position_mode = pointer
+
+menu_width = 240
+menu_height_max = 480
+menu_radius = 6
+menu_border = 0
+menu_padding_top = 4
+menu_padding_right = 4
+menu_padding_bottom = 4
+menu_padding_left = 4
+
+item_height = 26
+item_radius = 6
+item_border = 0
+
+font = Sans 10
+icon_size = 16
+
+# The same dark palette as the panel (tint2rc).
+color_menu_bg = #15151b 100
+color_menu_border = #26262f 100
+color_norm_bg = #000000 0
+color_norm_fg = #f3f3f7 100
+color_sel_bg = #2a2a35 100
+color_sel_fg = #ffffff 100
+color_sep_fg = #bebec9 20

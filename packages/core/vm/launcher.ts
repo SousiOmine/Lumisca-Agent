@@ -1,9 +1,9 @@
 /**
  * The launcher tool: `vm_launch`.
  *
- * A screen with no desktop menu — the machine runs openbox, which draws
- * frames and nothing else — leaves the agent two questions it cannot answer
- * from a picture: what is installed, and how to start it. Both are this tool.
+ * The panel's menu is for the person at the screen; the agent drives it
+ * without a pointer, which leaves it two questions a picture cannot answer:
+ * what is installed, and how to start it. Both are this tool.
  *
  * `action: "list"` reads the same freedesktop entries a desktop menu reads
  * (see applications.ts), so "installed" means what it means to a person at
@@ -151,8 +151,9 @@ export function createVmLaunchTool(
       'screen. `action: "list"` returns what is installed (the same entries ' +
       'a desktop menu reads). `action: "start"` runs one by its id, ' +
       "detached, and waits a moment for its window; take a screenshot " +
-      "afterwards to see it. The machine has no desktop menu: a program " +
-      "that is not started this way has no window.",
+      "afterwards to see it. The screen's menu belongs to the person at " +
+      "it — starting a program from there opens it too — but this tool is " +
+      "your way to open one without a pointer.",
     parameters: launchSchema,
     async execute(_id, params): Promise<ToolResult> {
       const action = params.action.trim();
