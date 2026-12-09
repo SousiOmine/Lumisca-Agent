@@ -86,8 +86,25 @@ export interface ImageManager {
   ensure(): Promise<void>;
   /** Whether the image was built from files that have since changed. */
   isStale(): Promise<boolean>;
+  /** The image's own id (`sha256:...`), which a container records as the
+   * image it was created from, or null when podman does not answer it.
+   * Compared with a container's image so a machine made before a rebuild is
+   * replaced rather than started on the old filesystem (machine-manager.ts).
+   * Read in the same inspect as the digest label: one spawn answers both. */
+  id(): Promise<string | null>;
   /** Whether a build is in flight (the client says "preparing"). */
   readonly building: boolean;
+}
+
+/** What one `podman image inspect` says about the image: its own id and the
+ * digest of the container files it was built from. The pair belongs to one
+ * build, so it is read and remembered together. */
+interface ImageRecord {
+  /** The image's id, or "" when podman did not print one. */
+  id: string;
+  /** The digest recorded in the image's label, or null when the image has no
+   * usable record (built before the label existed, which counts as stale). */
+  digest: string | null;
 }
 
 export function createImageManager(options: {
@@ -101,9 +118,8 @@ export function createImageManager(options: {
 }): ImageManager {
   const run = options.run;
   const containerfilePath = join(options.containerDir, VM_CONTAINERFILE_NAME);
-  /** The digest recorded in the image's label, or null when the image has no
-   * usable record (built before the label existed, which counts as stale). */
-  let imageDigestCache: { value: string | null } | undefined;
+  /** The image's id and digest label, as the last inspect read them. */
+  let imageRecordCache: { value: ImageRecord } | undefined;
   /** The in-flight image build, shared by every machine that asks for one. */
   let buildInFlight: Promise<void> | undefined;
 
@@ -112,31 +128,51 @@ export function createImageManager(options: {
    * then the only definition and must not be rebuilt from nothing). */
   const containerDigest = () => containerFilesDigest(options.containerDir);
 
-  /** The digest recorded in the image's label, or null when the image has no
-   * usable record.
+  /** The image's id and digest label as one answer.
    *
-   * The answer is kept for the life of this host: a label only changes when
-   * the image is rebuilt, and a rebuild is something this host does itself
-   * (see buildImage, which forgets the cached value). Asking podman again on
-   * every status read was a process spawn per poll for an answer that could
-   * not have moved. */
-  async function imageDigest(): Promise<string | null> {
-    if (imageDigestCache !== undefined) return imageDigestCache.value;
+   * The answer is kept for the life of this host: both only change when the
+   * image is rebuilt, and a rebuild is something this host does itself (see
+   * buildImage, which forgets the cached value). Asking podman again on every
+   * status read was a process spawn per poll for an answer that could not
+   * have moved; asking twice for the two fields was two. */
+  async function imageRecord(): Promise<ImageRecord | null> {
+    if (imageRecordCache !== undefined) return imageRecordCache.value;
     const result = await run(
       podman([
         "image",
         "inspect",
         "--format",
-        `{{ index .Labels "${VM_IMAGE_DIGEST_LABEL}" }}`,
+        `{{.Id}}\t{{ index .Labels "${VM_IMAGE_DIGEST_LABEL}" }}`,
         VM_IMAGE_NAME,
       ]),
       { timeoutMs: 30_000, maxOutput: 4096 },
     );
     if (result.exitCode !== 0) return null;
-    const value = result.stdout.trim();
-    const digest = value === "" || value === "<no value>" ? null : value;
-    imageDigestCache = { value: digest };
-    return digest;
+    const line = result.stdout.trim().split("\n")[0] ?? "";
+    // A one-field answer carries the digest alone: the id is missing, not the
+    // whole record, so the staleness check still works and the id check
+    // stands aside.
+    const tab = line.indexOf("\t");
+    const id = (tab === -1 ? "" : line.slice(0, tab)).trim();
+    const printed = (tab === -1 ? line : line.slice(tab + 1)).trim();
+    const record: ImageRecord = {
+      id,
+      digest: printed === "" || printed === "<no value>" ? null : printed,
+    };
+    imageRecordCache = { value: record };
+    return record;
+  }
+
+  /** The digest recorded in the image's label, or null when the image has no
+   * usable record. */
+  async function imageDigest(): Promise<string | null> {
+    return (await imageRecord())?.digest ?? null;
+  }
+
+  /** The image's own id, or null when podman did not print one. */
+  async function imageId(): Promise<string | null> {
+    const id = (await imageRecord())?.id ?? "";
+    return id === "" ? null : id;
   }
 
   /** Whether the image still matches the container files on disk. Unknown
@@ -182,9 +218,9 @@ export function createImageManager(options: {
         "unavailable",
       );
     }
-    // The image the label belonged to is gone: the next read must ask again
+    // The image the record belonged to is gone: the next read must ask again
     // rather than compare against the build that was just replaced.
-    imageDigestCache = undefined;
+    imageRecordCache = undefined;
     options.probe.noteImageBuilt();
   }
 
@@ -212,6 +248,7 @@ export function createImageManager(options: {
   return {
     ensure,
     isStale,
+    id: imageId,
     get building() {
       return buildInFlight !== undefined;
     },

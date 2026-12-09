@@ -15,6 +15,7 @@ import { createLogger } from "../log.ts";
 import { VM_TEXT_OUTPUT_LIMIT, type VmCommandRunner } from "./command.ts";
 import {
   gpuMismatch,
+  imageMismatch,
   limitsMismatch,
   readContainerFacts,
 } from "./container-facts.ts";
@@ -112,6 +113,15 @@ export function createMachineManager(
               "application)"
             : `the machine belongs to another agent (${facts.agent})`,
       };
+    }
+    // A container keeps the image it was created from; `podman start` on it
+    // brings that filesystem back, not the one `lumisca-stella` was rebuilt
+    // to. Judged before the running/stopped answer, because a stopped machine
+    // left over from an update is normally started rather than recreated, and
+    // it would come back on the old files.
+    const image = imageMismatch(facts, await options.image.id());
+    if (image !== null) {
+      return { state: "stopped", vncPort: facts.vncPort, reason: image };
     }
     if (facts.status !== "running") {
       return { state: "stopped", vncPort: null, reason: "" };

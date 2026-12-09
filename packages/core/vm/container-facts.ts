@@ -6,8 +6,8 @@
  *
  * One inspect, parsed here: every `podman` call is a process spawn and the
  * client polls the status while it watches stella mode, so the state, the
- * instance, the published port, the ceilings and the agent label are asked in
- * one call and read from one answer.
+ * instance, the image it was created from, the published port, the ceilings
+ * and the agent label are asked in one call and read from one answer.
  */
 
 import type { VmCommandRunner } from "./command.ts";
@@ -36,13 +36,18 @@ import { podman } from "./podman.ts";
  * (or a recreation) is verified again and a running one is not asked again on
  * every poll.
  */
-const CONTAINER_FACTS_FORMAT = `{{.Id}}\t{{.State.Status}}\t{{.State.StartedAt}}\t{{json .NetworkSettings.Ports}}\t{{.HostConfig.Memory}}\t{{.HostConfig.MemorySwap}}\t{{.HostConfig.PidsLimit}}\t{{json .Config.Labels}}`;
+const CONTAINER_FACTS_FORMAT = `{{.Id}}\t{{.Image}}\t{{.State.Status}}\t{{.State.StartedAt}}\t{{json .NetworkSettings.Ports}}\t{{.HostConfig.Memory}}\t{{.HostConfig.MemorySwap}}\t{{.HostConfig.PidsLimit}}\t{{json .Config.Labels}}`;
 
 /** What one inspect answered about the container. */
 export interface ContainerFacts {
   /** The container's own id and when its current run began: together they
    * name the instance whose contract was verified. */
   id: string;
+  /** The image the container was created from, as podman prints it, or ""
+   * when the answer did not carry it. A container keeps the image it was
+   * created from: a rebuilt image is a different filesystem, and
+   * `podman start` on the old container brings the old one back. */
+  image: string;
   startedAt: string;
   /** `podman`'s status word; `running` is the only one the machine can serve
    * calls in. */
@@ -84,6 +89,35 @@ function vncPortOf(ports: Record<string, unknown>): number | null {
     if (Number.isInteger(port) && port > 0) return port;
   }
   return null;
+}
+
+/** One image id without the digest prefix some podman versions print, so two
+ * answers about the same image compare equal either way. */
+function imageIdOf(value: string): string {
+  return value.trim().replace(/^sha256:/i, "");
+}
+
+/** The sentence a machine created from an image other than the one on disk
+ * contributes, or null when it was created from the current image.
+ *
+ * A container keeps the image it was created from. Rebuilding `lumisca-stella`
+ * replaces the tag, not the filesystem of a container already made from the
+ * old image, and `podman start` on that container brings the old files back.
+ * The machine is therefore replaced whenever the image it records is not the
+ * image this installation built — the ordinary case after an update.
+ *
+ * Unjudgeable answers are not drift: when either id is missing (an older
+ * podman, or an inspect that failed) the machine is left alone rather than
+ * replaced on a guess. */
+export function imageMismatch(
+  facts: ContainerFacts,
+  current: string | null,
+): string | null {
+  if (current === null) return null;
+  const wanted = imageIdOf(current);
+  const actual = imageIdOf(facts.image);
+  if (wanted === "" || actual === "" || wanted === actual) return null;
+  return "the machine was created from an older image of this application";
 }
 
 /** The sentence a machine whose cgroup has no ceilings contributes, or null
@@ -147,8 +181,17 @@ export async function readContainerFacts(
   );
   if (result.exitCode !== 0) return undefined;
   const line = result.stdout.trim().split("\n")[0] ?? "";
-  const [id, status, startedAt, ports, memory, memorySwap, pidsLimit, labels] =
-    line.split("\t");
+  const [
+    id,
+    image,
+    status,
+    startedAt,
+    ports,
+    memory,
+    memorySwap,
+    pidsLimit,
+    labels,
+  ] = line.split("\t");
   if (id === undefined || status === undefined) return undefined;
   let published: Record<string, unknown> = {};
   try {
@@ -168,6 +211,7 @@ export async function readContainerFacts(
   const gpu = named[VM_GPU_LABEL];
   return {
     id,
+    image: image ?? "",
     startedAt: startedAt ?? "",
     status,
     ports: published,

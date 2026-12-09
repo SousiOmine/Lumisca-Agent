@@ -58,6 +58,10 @@ const RENDER = "/dev/dri/renderD128";
  * neither branch is what this file pins down. */
 const PLATFORM = "linux";
 
+/** The image the test host answers for, and the one its healthy containers
+ * were created from. A test that states an older id drives the replacement. */
+const IMAGE_ID = "sha256:0f1e2d3c";
+
 /** One agent's machine. Every test here drives one machine; the host it comes
  * from is what owns podman and the image. */
 function machineOf(options: {
@@ -220,6 +224,10 @@ function containerFacts(
     /** The graphics device the container was created with (the
      * VM_GPU_LABEL label). Absent states a machine created without one. */
     gpu?: string;
+    /** The image the container was created from. The default is the image
+     * the test host answers for; an older id states a container a rebuild
+     * left behind. */
+    image?: string;
   } = {},
 ): string {
   const ports =
@@ -234,7 +242,8 @@ function containerFacts(
           ],
         };
   return (
-    `${options.id ?? "c0ffee"}\t${options.status ?? "running"}\t` +
+    `${options.id ?? "c0ffee"}\t${options.image ?? IMAGE_ID}\t` +
+    `${options.status ?? "running"}\t` +
     `${options.startedAt ?? "2026-01-01T00:00:00Z"}\t${JSON.stringify(ports)}` +
     `\t${options.memory ?? String(VM_MEMORY_LIMIT_BYTES)}` +
     `\t${options.memorySwap ?? String(VM_MEMORY_SWAP_BYTES)}` +
@@ -263,7 +272,8 @@ function runningMachine(
       { match: /^podman image exists/, result: ok() },
       {
         match: new RegExp(`^podman image inspect .*${VM_IMAGE_DIGEST_LABEL}`),
-        result: ok(`${digest}\n`),
+        // One inspect carries the image id and the digest label.
+        result: ok(`${IMAGE_ID}\t${digest}\n`),
       },
       {
         match: /^podman container inspect/,
@@ -358,6 +368,40 @@ test("status: a running machine reports its VNC port", async () => {
     assertEquals(status.state, "running");
     assertEquals(status.vncPort, 49153);
     assertEquals(status.reason, "");
+  } finally {
+    await fsp.rm(dir, { recursive: true });
+  }
+});
+
+test("status: a container created from an older image is reported stopped", async () => {
+  // An update rebuilds `lumisca-stella`, but a container keeps the image it
+  // was created from: `podman start` on it brings the old files back. The
+  // machine must not be offered as healthy just because it still runs.
+  const dir = await containerDir();
+  const digest = await currentDigest(dir);
+  const { run, calls } = makeRunner(
+    runningMachine(digest, [
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153, image: "sha256:older" })),
+      },
+    ]),
+  );
+  try {
+    const manager = machineOf({ containerDir: dir, run });
+    const status = await manager.status();
+    assertEquals(status.state, "stopped");
+    assert(
+      status.reason.includes("older image"),
+      `the reason must name the old image: ${status.reason}`,
+    );
+    // The id and the digest label come from one inspect, not two spawns a
+    // poll.
+    assertEquals(
+      calls.filter((call) => call.join(" ").startsWith("podman image inspect"))
+        .length,
+      1,
+    );
   } finally {
     await fsp.rm(dir, { recursive: true });
   }
@@ -934,6 +978,61 @@ test("start: a machine created without its ceilings is replaced", async () => {
         create!.includes(`--memory-swap ${VM_MEMORY_SWAP_BYTES}`) &&
         create!.includes(`--pids-limit ${VM_PIDS_LIMIT}`),
       `the replacement must carry the ceilings: ${create}`,
+    );
+  } finally {
+    await fsp.rm(dir, { recursive: true });
+  }
+});
+
+test("start: a stopped container from an older image is recreated", async () => {
+  // The ordinary case after an update: the machine is asleep, and the next
+  // prompt wakes it. A plain `podman start` would bring the old image back,
+  // so the container must be replaced instead.
+  const dir = await containerDir();
+  const digest = await currentDigest(dir);
+  const { run, calls } = makeRunner(
+    runningMachine(digest, [
+      {
+        match: /^podman container inspect/,
+        result: ok(
+          containerFacts({
+            status: "exited",
+            port: null,
+            image: "sha256:older",
+          }),
+        ),
+        once: true,
+      },
+      {
+        match: /^podman container inspect/,
+        result: ok(containerFacts({ port: 49153 })),
+      },
+      { match: /^podman stop/, result: ok() },
+      { match: /^podman rm/, result: ok() },
+      { match: /^podman create /, result: ok("abc123\n") },
+      {
+        // Anchored: the contract probe's script also contains this command.
+        match: /xdotool getdisplaygeometry$/,
+        result: ok(`${VM_SCREEN_WIDTH} ${VM_SCREEN_HEIGHT}\n`),
+      },
+    ]),
+  );
+  try {
+    const manager = machineOf({ containerDir: dir, run });
+    assertEquals((await manager.start()).state, "running");
+    const joined = calls.map((c) => c.join(" "));
+    const removed = joined.findIndex((c) => c.startsWith("podman rm --force"));
+    const created = joined.findIndex((c) => c.startsWith("podman create "));
+    assert(
+      removed !== -1,
+      `the old container must be removed: ${joined.join("\n")}`,
+    );
+    assert(created > removed, "a fresh container must follow the removal");
+    const create = joined[created];
+    assert(create !== undefined, "the replacement must be created");
+    assert(
+      create.includes(`--volume ${VM_HOME_VOLUME}:${VM_WORKDIR}`),
+      `the replacement must keep the home volume: ${create}`,
     );
   } finally {
     await fsp.rm(dir, { recursive: true });
