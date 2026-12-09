@@ -219,6 +219,42 @@ test("the desktop window lets the page handle file drops", async () => {
   assertEquals(main.dragDropEnabled, false);
 });
 
+/**
+ * The desktop window may play the files an agent attaches.
+ *
+ * The bundled UI is served from the app's own origin (`tauri://localhost`
+ * or `http://tauri.localhost`) and reaches the server on another origin, so
+ * a media request is judged by this CSP alone: the document the server
+ * sends names `media-src`, and the bundled one carries no policy of its
+ * own. Without the directive the request falls back to
+ * `default-src 'self'`, which names the app's origin, and every audio and
+ * video attachment in the desktop app fails to load while pictures still
+ * draw (img-src names http and https).
+ */
+test("the desktop window may play attached audio and video", async () => {
+  const config = JSON.parse(
+    await fsp.readFile(
+      new URL("packages/desktop/src-tauri/tauri.conf.json", ROOT),
+      "utf8",
+    ),
+  ) as { app?: { security?: { csp?: string } } };
+  const csp = config.app?.security?.csp;
+  assert(typeof csp === "string", "tauri.conf.json sets no CSP");
+  const media = csp
+    .split(";")
+    .map((directive) => directive.trim())
+    .find((directive) => directive.startsWith("media-src "));
+  assert(media !== undefined, "the desktop CSP names no media-src");
+  // The server is the loopback one or a peer, and either scheme has to be
+  // named: 'self' is the app's origin, never the server's.
+  for (const scheme of ["http:", "https:"]) {
+    assert(
+      media.split(/\s+/).includes(scheme),
+      `media-src does not name ${scheme}: ${media}`,
+    );
+  }
+});
+
 test("every i18n catalogue key is referenced by some source", async () => {
   // The catalogue test (shared/i18n_test.ts) proves the entries are
   // complete and translated; nothing proves they are still used, so a key
