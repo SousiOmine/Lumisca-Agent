@@ -317,7 +317,14 @@ export interface CoreGraph {
 export interface CoreHost {
   buildGeneratedPrompt(
     workspace: Workspace,
-    stella?: boolean | { role: string; identity: string; id: string },
+    stella?:
+      | boolean
+      | {
+          role: string;
+          identity: string;
+          id: string;
+          identityUpdatedAt: number | null;
+        },
   ): string;
   browserBackend(): BrowserBackend | undefined;
   computerHostForSession(): ComputerHost | undefined;
@@ -551,7 +558,12 @@ export function createCoreGraph(
           workspace,
           stella === undefined
             ? false
-            : { role: stella.role, identity: stella.identity, id: stella.id },
+            : {
+                role: stella.role,
+                identity: stella.identity,
+                id: stella.id,
+                identityUpdatedAt: stella.identityUpdatedAt,
+              },
         ),
       personalInstructions: () => {
         const personal = graph.personalization.get();
@@ -601,7 +613,12 @@ export function createCoreGraph(
         const agent = graph.stellaAgents.get(agentId);
         return agent === undefined
           ? undefined
-          : { role: agent.role, identity: agent.identity, id: agentId };
+          : {
+              role: agent.role,
+              identity: agent.identity,
+              id: agentId,
+              identityUpdatedAt: agent.identityUpdatedAt,
+            };
       },
       globalSkillDirs: graph.globalSkillDirs,
       appSkillDirs: graph.appSkillDirs,

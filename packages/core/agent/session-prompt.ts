@@ -24,6 +24,7 @@ import type { SessionToolRegistries } from "../tools/registries.ts";
 import { codeExecutionPrompt } from "./code-execution-prompt.ts";
 import { createDateProvider } from "./date-context.ts";
 import type { SessionPoolDeps } from "./deps.ts";
+import { createIdentityReviewProvider } from "./identity-context.ts";
 import { createLanguageProvider } from "./language-context.ts";
 import { createModelProvider } from "./model-context.ts";
 import type { SessionWhere } from "./session-location.ts";
@@ -62,6 +63,7 @@ export function ensureSystemPrompt(
           role: "",
           identity: "",
           id: session.personaId ?? "",
+          identityUpdatedAt: null,
         })
       : undefined,
   );
@@ -132,6 +134,18 @@ export function buildContextProviders(
           }),
         ]),
     createDateProvider(),
+    // A stella agent's identity is written into the prompt when the prompt
+    // is generated, so it cannot say how old it is or ask to be checked.
+    // This provider supplies the missing half: after two weeks it publishes
+    // one review task, with the checklist for what belongs in the text.
+    // Only stella has an identity; every other session gets no provider.
+    ...(stella !== undefined
+      ? [
+          createIdentityReviewProvider({
+            persona: () => deps.stellaAgentPersona?.(session),
+          }),
+        ]
+      : []),
     // The model the session runs on. Published rather than put in the
     // prompt for the same reason as the date: a session can be switched to
     // another model, and the prompt is a snapshot that never changes. The

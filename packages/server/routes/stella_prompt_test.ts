@@ -34,6 +34,7 @@ function fakeCore(received: Received): StellaApi {
       name: "Aide",
       role: "",
       identity: "",
+      identityUpdatedAt: null,
       icon: "",
       model: null,
       onboardedAt: null,

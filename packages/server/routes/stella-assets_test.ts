@@ -16,6 +16,7 @@ function setup(files: Record<string, { bytes: Uint8Array; mimeType: string }>) {
             name: "Aide",
             role: "",
             identity: "",
+            identityUpdatedAt: null,
             icon: "",
             model: null,
             onboardedAt: null,

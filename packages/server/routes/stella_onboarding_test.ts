@@ -35,6 +35,7 @@ function agent(): StellaAgent {
     name: "Aide",
     role: "Help.",
     identity: "",
+    identityUpdatedAt: null,
     icon: "",
     model: null,
     onboardedAt: null,

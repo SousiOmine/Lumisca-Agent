@@ -40,6 +40,7 @@ function agent(disabledAt: number | null): StellaAgent {
     name: "Aide",
     role: "",
     identity: "",
+    identityUpdatedAt: null,
     icon: "",
     model: null,
     onboardedAt: null,

@@ -52,10 +52,18 @@ export interface StellaAgent extends StellaAgentSummaryBase {
   role: string;
   /** The agent's own description of itself (its role, what it is responsible
    * for, and the knowledge the work needs), written with the `identity`
-   * tool. Empty until it writes one. Published to the model as a context
-   * message, so a write reaches it from the next run — never as a
-   * system-prompt edit (see stella/identity.ts). */
+   * tool. Empty until it writes one. It is baked into the system prompt when
+   * that prompt is generated, so a write reaches the model when the
+   * conversation is reopened or compacted — never while the same prompt is
+   * the request's cached prefix (see stella/identity.ts). */
   identity: string;
+  /** When `identity` was last written, or null when the agent never wrote
+   * one. The identity is text in the cached prefix, so its age decides
+   * whether the model should trust a line: the review context
+   * (agent/identity-context.ts) uses this to ask for a check after two
+   * weeks, and the dialog shows it. Kept apart from `updatedAt`, which
+   * moves on every conversation. */
+  identityUpdatedAt: number | null;
   /** The picture the user picked for this agent: a name the icon store
    * generated (see stella/icons.ts), or "" when there is none. The client
    * appends it to `/api/stella/agents/:id/icon/`; an agent without one is
@@ -123,7 +131,8 @@ export interface StellaAgentRepo {
   ): void;
   /** Replace the agent's identity (its own text). Trimmed and length-checked
    * here, so the tool and every other caller share one rule. An empty string
-   * clears it. */
+   * clears it. A non-empty write also records when it happened: the age of
+   * the text is what the review context reads. */
   writeIdentity(id: string, content: string): void;
   /** Switch the agent off (`at` is when) or back on (`null`). The row is all
    * this writes: closing the conversation, giving the desktop back and
@@ -152,6 +161,7 @@ interface AgentRow {
   name: string;
   role: string;
   identity?: string | null;
+  identity_updated_at?: number | null;
   icon?: string | null;
   model_provider?: string | null;
   model_id?: string | null;
@@ -167,6 +177,7 @@ function toAgent(row: AgentRow): StellaAgent {
     name: row.name,
     role: row.role,
     identity: row.identity ?? "",
+    identityUpdatedAt: row.identity_updated_at ?? null,
     icon: row.icon ?? "",
     // Both columns or neither: a half-written pair is not a model, and a
     // conversation built from it would fail to open.
@@ -276,7 +287,8 @@ export function createStellaAgentRepo(db: LumiscaDb): StellaAgentRepo {
       "VALUES (?, ?, ?, ?, ?)",
   );
   const writeIdentityStmt = db.db.prepare(
-    "UPDATE stella_agents SET identity = ?, updated_at = ? WHERE id = ?",
+    "UPDATE stella_agents SET identity = ?, identity_updated_at = ?, " +
+      "updated_at = ? WHERE id = ?",
   );
   const updateStmt = db.db.prepare(
     // One statement for all three: they travel together from the edit
@@ -334,6 +346,7 @@ export function createStellaAgentRepo(db: LumiscaDb): StellaAgentRepo {
         name,
         role,
         identity: "",
+        identityUpdatedAt: null,
         icon: "",
         model: null,
         onboardedAt: null,
@@ -390,7 +403,9 @@ export function createStellaAgentRepo(db: LumiscaDb): StellaAgentRepo {
       }
       // The row is what the provider reads, so a write for an agent that no
       // longer exists fails instead of quietly doing nothing.
-      const result = writeIdentityStmt.run(text, Date.now(), id);
+      const now = Date.now();
+      const writtenAt = text.length === 0 ? null : now;
+      const result = writeIdentityStmt.run(text, writtenAt, now, id);
       if (Number(result.changes) === 0) {
         throw new CoreError(`Agent not found: ${id}`, "not_found");
       }

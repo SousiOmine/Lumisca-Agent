@@ -80,6 +80,7 @@ export function stellaAgent(overrides: Partial<StellaAgent> = {}): StellaAgent {
     name: "Agent",
     role: "Help with the task.",
     identity: "",
+    identityUpdatedAt: null,
     icon: "",
     model: null,
     onboardedAt: null,

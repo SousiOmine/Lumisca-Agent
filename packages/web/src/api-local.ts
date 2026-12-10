@@ -326,7 +326,7 @@ export const api = {
   /** The agent's own text, the identity: what the row menu's editor loads
    * before it shows anything. */
   getStellaAgentIdentity: (id: string) =>
-    request<{ identity: string }>(
+    request<{ identity: string; updatedAt: number | null }>(
       `/api${apiPathOf(paths.stellaAgentIdentity, { id: enc(id) })}`,
     ),
   /** Replace the agent's own text with what the user typed. The whole text

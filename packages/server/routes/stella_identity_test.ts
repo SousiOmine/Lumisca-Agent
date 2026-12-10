@@ -18,6 +18,7 @@ function agent(identity: string): StellaAgent {
     name: "Aide",
     role: "",
     identity,
+    identityUpdatedAt: null,
     icon: "",
     model: null,
     onboardedAt: null,
@@ -46,7 +47,10 @@ function app(writes: string[], identity = "I keep the ledger.") {
 test("identity: the stored text is what the editor loads", async () => {
   const response = await app([]).request("/stella/agents/a1/identity");
   assertEquals(response.status, 200);
-  assertEquals(await response.json(), { identity: "I keep the ledger." });
+  assertEquals(await response.json(), {
+    identity: "I keep the ledger.",
+    updatedAt: null,
+  });
 });
 
 test("identity: an agent that is gone is a 404, not an empty text", async () => {

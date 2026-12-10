@@ -219,16 +219,20 @@ test("agents: the identity is the agent's own text, kept apart from the role", (
     const agent = repo.create({ name: "Aide", role: "Keep notes." });
     // Empty until written: the role is the user's, not the agent's.
     assertEquals(agent.identity, "");
+    assertEquals(agent.identityUpdatedAt, null);
     assertEquals(repo.get(agent.id)?.identity, "");
 
     repo.writeIdentity(agent.id, "  I take care of the notes.  ");
     // Trimmed, and the user's role is untouched.
     assertEquals(repo.get(agent.id)?.identity, "I take care of the notes.");
     assertEquals(repo.get(agent.id)?.role, "Keep notes.");
+    // A non-empty write records its time: the identity review reads it.
+    assert(repo.get(agent.id)?.identityUpdatedAt !== null);
 
     // An empty string clears it (the tool's documented way to remove one).
     repo.writeIdentity(agent.id, "");
     assertEquals(repo.get(agent.id)?.identity, "");
+    assertEquals(repo.get(agent.id)?.identityUpdatedAt, null);
   } finally {
     db.close();
   }
@@ -441,6 +445,7 @@ async function agentToolFixture(
           name: input.name,
           role: input.role,
           identity: "",
+          identityUpdatedAt: null,
           icon: "",
           model: null,
           onboardedAt: null,

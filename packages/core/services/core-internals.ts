@@ -67,7 +67,14 @@ export class CoreInternals {
    * variant for a stella agent. */
   buildGeneratedPrompt(
     workspace: Workspace,
-    stella: boolean | { role: string; identity: string; id: string } = false,
+    stella:
+      | boolean
+      | {
+          role: string;
+          identity: string;
+          id: string;
+          identityUpdatedAt: number | null;
+        } = false,
   ): string {
     const appUiGuide = this.#deps.capabilities.isAppUiInSystemPrompt();
     if (stella !== false) {
@@ -75,7 +82,11 @@ export class CoreInternals {
         stella === true
           ? { appUiGuide }
           : {
-              agent: { role: stella.role, identity: stella.identity },
+              agent: {
+                role: stella.role,
+                identity: stella.identity,
+                identityUpdatedAt: stella.identityUpdatedAt,
+              },
               workdir: vmAgentDir(stella.id),
               appUiGuide,
             },

@@ -434,8 +434,8 @@ export const chat = {
   "chat.stella.agents.identityField": { ja: "identity", en: "Identity" },
   /** What the field holds, and what saving an empty one does. */
   "chat.stella.agents.identityHint": {
-    ja: "エージェントが自分について書いた文章です。役割や担当、仕事に必要な知識を書きます。空にして保存すると削除されます。",
-    en: "The text the agent wrote about itself: the role it takes, what it is responsible for, and the knowledge its work needs. Saving an empty field removes it.",
+    ja: "エージェントが自分について書いた文章です。役割や担当、依頼者の好み、仕事に必要な知識を書きます。進捗や予定は書きません。空にして保存すると削除されます。",
+    en: "The text the agent wrote about itself: the role it takes, what the user wants, and the knowledge its work needs. Progress and plans do not belong here. Saving an empty field removes it.",
   },
   "chat.stella.agents.identityPlaceholder": {
     ja: "エージェントはまだidentityを書いていません。",
@@ -447,6 +447,20 @@ export const chat = {
   "chat.stella.agents.identityNote": {
     ja: "保存した内容は、会話を開き直すか、履歴の圧縮のあとに反映されます。",
     en: "A saved change reaches the conversation when it is reopened or after the history is compacted.",
+  },
+  /** When the agent last wrote the text, and how long ago that was. The
+   * review context asks for a check at the same age (see
+   * agent/identity-context.ts); the dialog shows it so the user can judge
+   * whether the note is current. */
+  "chat.stella.agents.identityUpdated": {
+    ja: "最終更新: {date}、{ago}",
+    en: "Last updated: {date}, {ago}",
+  },
+  "chat.stella.agents.identityUpdatedToday": { ja: "今日", en: "today" },
+  "chat.stella.agents.identityUpdatedOneDay": { ja: "1日前", en: "1 day ago" },
+  "chat.stella.agents.identityUpdatedAgo": {
+    ja: "{days}日前",
+    en: "{days} days ago",
   },
   "chat.stella.agents.identityLoadFailed": {
     ja: "identityを読み込めませんでした: {error}",

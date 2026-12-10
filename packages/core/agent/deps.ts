@@ -95,7 +95,12 @@ export interface SessionPersistence {
      * `id` is what names the session's working folder. The name is
      * deliberately absent: it is the label the user can change, and the model
      * does not need it. */
-    stella?: { role: string; identity: string; id: string },
+    stella?: {
+      role: string;
+      identity: string;
+      id: string;
+      identityUpdatedAt: number | null;
+    },
   ): string;
   /** Store the session's current system prompt (see
    * agent/session-prompt.ts's ensureSystemPrompt: written only when it changed). */
@@ -191,9 +196,14 @@ export interface AgentRuntime {
    * different from another (see stella/agents.ts and stella/identity.ts). The
    * agent's NAME is not part of it: it is a label the user can change at any
    * time, and the prompt is a snapshot. */
-  stellaAgentPersona?: (
-    session: SessionInfo,
-  ) => { role: string; identity: string; id: string } | undefined;
+  stellaAgentPersona?: (session: SessionInfo) =>
+    | {
+        role: string;
+        identity: string;
+        id: string;
+        identityUpdatedAt: number | null;
+      }
+    | undefined;
   /** Global skills directory override (default ~/.agents/skills).
    * LumiscaCore.forTesting passes an empty list, so a test's skill catalog
    * is built from its own fixture only. */

@@ -1903,8 +1903,86 @@ test("stella conversation: identity is written into the prompt at generation", a
     core.services.sessions.openSession(session.id);
     const reopened = core.services.sessions.getAgent(session.id)!.agent.state
       .systemPrompt;
-    assert(reopened.includes("<identity>"), reopened);
+    assert(reopened.includes("<identity"), reopened);
     assert(reopened.includes("I keep the project's notes"), reopened);
+  } finally {
+    await core.close();
+  }
+});
+
+test("stella prompt: the identity says what belongs there and when it was written", async () => {
+  // The identity is a stable self-description, not a work log: progress
+  // belongs in MEMORY.md, and the age of the text is visible so a line from
+  // months ago is read as a claim rather than a fact.
+  const { buildStellaSystemPrompt } = await import("./agent/system-prompt.ts");
+  const prompt = buildStellaSystemPrompt({
+    agent: {
+      role: "r",
+      identity: "I keep the notes.",
+      identityUpdatedAt: new Date(2026, 10, 4, 12).getTime(),
+    },
+  });
+  assert(prompt.includes('<identity written="2026-11-04">'), prompt);
+  assert(
+    prompt.includes("It is not a record of what you are doing now"),
+    prompt,
+  );
+  assert(prompt.includes("progress, plans and dates"), prompt);
+  assert(prompt.includes("claim to check, not a fact"), prompt);
+
+  // A row without a recorded date keeps the text but invents no date.
+  const undated = buildStellaSystemPrompt({
+    agent: { role: "r", identity: "I keep the notes." },
+  });
+  assert(
+    undated.includes("<identity>\nI keep the notes.\n</identity>"),
+    undated,
+  );
+  assertEquals(undated.includes("written="), false);
+});
+
+test("stella conversation: a two-week-old identity is reviewed once", async () => {
+  const { faux, core, agent, session } = await stellaConversation("Scribe");
+  try {
+    // The text predates this conversation. The row is written directly so
+    // the test does not wait two weeks.
+    core.db.db
+      .prepare(
+        "UPDATE stella_agents SET identity = ?, identity_updated_at = ? " +
+          "WHERE id = ?",
+      )
+      .run(
+        "I keep the notes.",
+        Date.now() - 15 * 24 * 60 * 60 * 1000,
+        agent.id,
+      );
+
+    faux.setResponses([fauxAssistantMessage("Noted.")]);
+    await promptSession(core, session.id, "hello");
+
+    const reviews = () =>
+      core.services.sessions
+        .getAgent(session.id)!
+        .messages.filter(
+          (message) =>
+            message.role === "context" && message.provider === "identity",
+        );
+    assertEquals(reviews().length, 1);
+    const review = reviews()[0]!;
+    assert(review.role === "context");
+    assert(review.body.includes("Your identity was written on"), review.body);
+    assert(review.body.includes("Delete a line"), review.body);
+
+    // The review is a context message, not a prompt edit: the cached
+    // prefix is untouched, and the checklist stays in the transcript.
+    const prompt = core.services.sessions.getAgent(session.id)!.agent.state
+      .systemPrompt;
+    assertEquals(prompt.includes("Delete a line"), false);
+
+    // A second turn in the same week does not repeat it.
+    faux.setResponses([fauxAssistantMessage("Still noted.")]);
+    await promptSession(core, session.id, "again");
+    assertEquals(reviews().length, 1);
   } finally {
     await core.close();
   }

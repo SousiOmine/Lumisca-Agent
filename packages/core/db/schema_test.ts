@@ -475,3 +475,39 @@ test("a migration that would commit a dangling reference is refused", () => {
     db.close();
   }
 });
+
+/** user_version one below the identity-timestamp migration (append-only
+ * list position 23). */
+const PRE_IDENTITY_TIMESTAMP_VERSION = 23;
+
+test("migrate dates every existing identity from its creation", () => {
+  const db = new Database(":memory:");
+  try {
+    applyMigrations(db, MIGRATIONS.slice(0, PRE_IDENTITY_TIMESTAMP_VERSION));
+    db.exec(
+      "INSERT INTO stella_agents " +
+        "(id, name, role, identity, created_at, updated_at) VALUES " +
+        "('written', 'Aide', 'r', 'I keep notes.', 111, 999), " +
+        "('empty', 'Blank', 'r', '', 222, 999)",
+    );
+    applyMigrations(db, MIGRATIONS);
+    const rows = db
+      .prepare("SELECT id, identity_updated_at FROM stella_agents ORDER BY id")
+      .all() as Array<{ id: string; identity_updated_at: number | null }>;
+    // The earliest the text can have been written, not updated_at: that
+    // column moves every time the agent is spoken to, and an old identity
+    // would look fresh on the first review. The migration uses this date
+    // once; writes keep it exact from then on.
+    assertEquals(
+      rows.find((row) => row.id === "written")?.identity_updated_at,
+      111,
+    );
+    // No text, no date: the review has nothing to date.
+    assertEquals(
+      rows.find((row) => row.id === "empty")?.identity_updated_at,
+      null,
+    );
+  } finally {
+    db.close();
+  }
+});

@@ -1,4 +1,5 @@
 import type { Workspace } from "../domain/workspace.ts";
+import { formatLocalDate } from "../shared/mod.ts";
 import { appHelp, UI_HELP, UI_HELP_INLINE } from "../shared/ui-app/help.ts";
 
 /** The card section of a prompt: the pointer alone, or the pointer and the
@@ -90,7 +91,15 @@ export function buildStellaSystemPrompt(
      * A compaction regenerates the prompt (see session-prompt.ts's ensureSystemPrompt
      * and SessionAgentOptions.refreshSystemPrompt), and that is where a later
      * identity reaches the model. */
-    agent?: { role: string; identity?: string };
+    agent?: {
+      role: string;
+      identity?: string;
+      /** When the identity text was written, or null when the row did not
+       * record it. Rendered as the `written` attribute so the model can tell
+       * a fresh note from a claim written months ago; the date itself is
+       * stable, so it does not change the prompt day by day. */
+      identityUpdatedAt?: number | null;
+    };
     /** The session's working folder inside the machine (relative paths and
      * bash start there). Omitted → the machine's home, which is what a
      * conversation without an agent's folder gets. */
@@ -107,17 +116,25 @@ export function buildStellaSystemPrompt(
   const workdir = options.workdir ?? VM_WORKDIR;
   const role = options.agent?.role ?? "";
   const identity = options.agent?.identity ?? "";
+  const identityWrittenAt = options.agent?.identityUpdatedAt ?? null;
+  const written =
+    identityWrittenAt === null
+      ? ""
+      : ` written="${formatLocalDate(identityWrittenAt)}"`;
   const identitySection =
     identity === ""
       ? ""
       : `
 
 Your identity: the text you wrote about yourself with the identity tool. It
-is your standing description of who you are and what you know, and it is
-separate from the role the user gave you at creation — that one stays as
-they wrote it.
+is what stays true about you across conversations: the role you take for this
+user, how they want the work done, and the facts of the job you cannot look
+up. It is not a record of what you are doing now; progress, plans and dates
+belong in MEMORY.md or the project's notes. It is separate from the role the
+user gave you at creation; that one stays as they wrote it. A line written
+long before today is a claim to check, not a fact.
 
-<identity>
+<identity${written}>
 ${identity}
 </identity>`;
   const persona = `You are a helpful assistant.${role === "" ? "" : ` ${role}`}${identitySection}

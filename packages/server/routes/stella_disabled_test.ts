@@ -21,6 +21,7 @@ function agent(overrides: Partial<StellaAgent> = {}): StellaAgent {
     name: "Aide",
     role: "",
     identity: "",
+    identityUpdatedAt: null,
     icon: "",
     model: null,
     onboardedAt: null,

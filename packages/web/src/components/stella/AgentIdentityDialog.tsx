@@ -1,4 +1,8 @@
-import { errorMessage, MAX_AGENT_IDENTITY_CHARS } from "@lumisca/core/shared";
+import {
+  errorMessage,
+  formatLocalDate,
+  MAX_AGENT_IDENTITY_CHARS,
+} from "@lumisca/core/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api.ts";
 import { useT } from "../../i18n.ts";
@@ -38,6 +42,9 @@ export function AgentIdentityDialog({
   /** What the server holds, or null until the read answers. It is what the
    * textarea starts from and what "unchanged" is compared with. */
   const [loaded, setLoaded] = useState<string | null>(null);
+  /** When the stored text was written, or null while the read is in flight
+   * or when the row does not record a date. */
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +61,7 @@ export function AgentIdentityDialog({
         if (cancelled) return;
         setLoaded(answer.identity);
         setText(answer.identity);
+        setUpdatedAt(answer.updatedAt ?? null);
       })
       .catch((failure: unknown) => {
         // A read that failed leaves the dialog without its starting point:
@@ -83,6 +91,17 @@ export function AgentIdentityDialog({
     }
   };
 
+  const days =
+    updatedAt === null
+      ? 0
+      : Math.max(0, Math.floor((Date.now() - updatedAt) / 86_400_000));
+  const ago =
+    days === 0
+      ? t("chat.stella.agents.identityUpdatedToday")
+      : days === 1
+        ? t("chat.stella.agents.identityUpdatedOneDay")
+        : t("chat.stella.agents.identityUpdatedAgo", { days });
+
   const title = t("chat.stella.agents.identityTitle", { name: agent.name });
   return (
     <Modal onClose={busy ? () => {} : onClose} width="640px" label={title}>
@@ -108,6 +127,14 @@ export function AgentIdentityDialog({
             <p className="agent-icon-hint">
               {text.length}/{MAX_AGENT_IDENTITY_CHARS}
             </p>
+            {updatedAt !== null && (
+              <p className="agent-icon-hint">
+                {t("chat.stella.agents.identityUpdated", {
+                  date: formatLocalDate(updatedAt),
+                  ago,
+                })}
+              </p>
+            )}
             <p className="agent-icon-hint">
               {t("chat.stella.agents.identityNote")}
             </p>

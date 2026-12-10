@@ -286,7 +286,10 @@ export function stellaRoutes(
    * switched-off agent, whose history stays readable. */
   app.get(routePath(paths.stellaAgentIdentity), (c) => {
     const agent = requireAgent(core, c.req.param("id"));
-    return c.json({ identity: agent.identity });
+    return c.json({
+      identity: agent.identity,
+      updatedAt: agent.identityUpdatedAt,
+    });
   });
 
   /** Replace the agent's own text, the identity.

@@ -90,10 +90,13 @@ export function createIdentityTool(
     name: TOOL_IDENTITY,
     label: "Identity",
     description:
-      "Your identity: the text you wrote about yourself — the role you take, " +
-      "what you are responsible for, and the knowledge your work needs. You " +
-      "own it, and it is separate from the role the user gave you at " +
-      'creation. Action "read" returns the stored text; action "write" ' +
+      "Your identity: the text you wrote about yourself. It is what stays " +
+      "true about you across conversations: the role you take, how this " +
+      "user wants the work done, and the facts of the job you cannot look " +
+      "up. It is not a record of progress, plans or dates; those belong in " +
+      "MEMORY.md or the project's notes. It is separate from the role the " +
+      'user gave you at creation. Action "read" returns the stored text; ' +
+      'action "write" ' +
       "replaces the whole text with `content` (an empty string clears it); " +
       'action "edit" replaces one occurrence of `old_string` with ' +
       "`new_string` (it must appear exactly once — include more context " +
@@ -102,8 +105,9 @@ export function createIdentityTool(
       "conversation is compacted or reopened, so check the stored text " +
       'with "read" rather than assuming the prompt above changed. Keep it ' +
       "under " +
-      `${MAX_AGENT_IDENTITY_CHARS} characters, write what a future you needs, ` +
-      "and never put secrets or tokens in it.",
+      `${MAX_AGENT_IDENTITY_CHARS} characters. Write what a future you could ` +
+      "not learn from the work itself, and never put secrets or tokens in " +
+      "it.",
     parameters: identitySchema,
     execute: (_toolCallId, params): Promise<ToolResult> => {
       const action = params.action.trim();
