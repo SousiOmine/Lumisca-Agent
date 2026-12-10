@@ -514,6 +514,15 @@ export class SessionAgent {
     return this.transcript.persistedCount;
   }
 
+  /** The messages the running exchange has queued behind the current turn
+   * (see Agent.queuedMessages): a prompt the user sent mid-run, and any
+   * notification delivered in the same window. They were announced to
+   * clients when they arrived, so a transcript read must include them even
+   * though they are not in the view yet. */
+  get queuedMessages(): readonly AgentMessage[] {
+    return this.agent.queuedMessages;
+  }
+
   /** Update the reasoning level used from the next run onward. The
    * in-flight run (if any) keeps the level it started with: the agent
    * snapshots `thinkingLevel` into the loop config at run start, so

@@ -175,6 +175,16 @@ export class Agent {
     return this.state.messages;
   }
 
+  /** The messages a run has queued up but not appended to the transcript
+   * yet: a steer (see {@link steer}) or a follow-up that waits for the next
+   * turn boundary, and every notification delivered mid-run. They are
+   * announced to clients the moment they arrive, so a reader that rebuilds
+   * a transcript from the snapshot must include them, or they vanish until
+   * the queue drains (see SessionTranscript.unpersistedTail). */
+  get queuedMessages(): readonly AgentMessage[] {
+    return this.steerQueue;
+  }
+
   /** Subscribe to agent events; returns an unsubscribe function. */
   subscribe(fn: (event: AgentEvent) => void): () => void {
     return this.events.subscribe(fn);

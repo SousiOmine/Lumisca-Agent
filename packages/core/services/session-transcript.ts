@@ -171,12 +171,22 @@ export class SessionTranscript {
       : { items: page.items.concat(tail), older: page.older };
   }
 
-  /** The rows of one session the store does NOT hold yet. */
+  /** The rows of one session the store does NOT hold yet: the view's
+   * unwritten tail, then what a run has queued behind its current turn.
+   *
+   * A queued message — a prompt the user sent mid-run, a notification
+   * delivered in the same window — is announced to clients the moment it
+   * arrives but does not enter the view until the next turn boundary. A
+   * transcript read that left it out made a conversation reopened mid-run
+   * drop the message until the queue drained; the queue follows the view
+   * tail because that is where the run will append it. */
   private unpersistedTail(id: string): AgentMessage[] {
     const agent = this.deps.pool.get(id);
     if (agent === undefined) return [];
     const view = agent.messages;
     const count = agent.persistedCount;
-    return count >= view.length ? [] : view.slice(count);
+    const tail = count >= view.length ? [] : view.slice(count);
+    const queued = agent.queuedMessages;
+    return queued.length === 0 ? tail : [...tail, ...queued];
   }
 }

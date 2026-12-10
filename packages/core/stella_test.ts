@@ -1546,6 +1546,71 @@ test("stella conversation: the agent's reply is what the store serves", async ()
   }
 });
 
+test("stella conversation: a prompt sent mid-run survives a re-read", async () => {
+  // A prompt sent while the agent works is announced at once but stays in
+  // the run's queue until the next turn boundary. A conversation reopened
+  // mid-run rebuilds its transcript from the snapshot, so the snapshot must
+  // carry the queue: without it the message disappeared until the run
+  // drained the queue.
+  const { faux, core, session } = await stellaConversation("Interrupted");
+  try {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    faux.setResponses([
+      async () => {
+        await gate;
+        return fauxAssistantMessage("最初の返事です。");
+      },
+      fauxAssistantMessage("2つ目の返事です。"),
+    ]);
+
+    core.services.sessions.startPrompt(session.id, "最初の依頼");
+    const agent = core.services.sessions.getAgent(session.id)!;
+    while (!agent.isStreaming) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    // Past the millisecond of the first prompt, so the two carry their own
+    // timestamps.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    core.services.sessions.startPrompt(session.id, "追加の依頼");
+
+    const midRun = core.services.sessions.readStellaConversation(
+      session.id,
+      {},
+    )!;
+    assertEquals(
+      midRun.items.map((entry) => [entry.role, entry.text]),
+      [
+        ["user", "最初の依頼"],
+        ["user", "追加の依頼"],
+      ],
+    );
+
+    release();
+    await agent.waitForIdle();
+
+    // Drained: both prompts are rows, each exactly once, in the order the
+    // conversation keeps.
+    const settled = core.services.sessions.readStellaConversation(
+      session.id,
+      {},
+    )!;
+    assertEquals(
+      settled.items.map((entry) => [entry.role, entry.text]),
+      [
+        ["user", "最初の依頼"],
+        ["assistant", "最初の返事です。"],
+        ["user", "追加の依頼"],
+        ["assistant", "2つ目の返事です。"],
+      ],
+    );
+  } finally {
+    await core.close();
+  }
+});
+
 test("stella conversation: what send_chat sends is the conversation", async () => {
   const { faux, core, session } = await stellaConversation("Aide");
   try {

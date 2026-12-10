@@ -367,6 +367,70 @@ test("startPrompt steers a prompt sent while streaming", async () => {
   core.close();
 });
 
+test("a transcript read mid-run includes a steered prompt", async () => {
+  // The regression: a prompt sent while the agent works is announced to
+  // clients at once but stays in the run's queue until the next turn
+  // boundary, so it is neither stored nor in the view. A transcript read
+  // (a reload, another window) that left it out made the message vanish
+  // until the queue drained.
+  const { core, faux, providerId, modelId } = setup();
+  const { ws } = await makeWorkspace(core);
+
+  const session = await core.services.sessions.createSession({
+    workspaceId: ws.id,
+    modelProvider: providerId,
+    modelId,
+  });
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  faux.setResponses([
+    async () => {
+      await gate;
+      return fauxAssistantMessage("slow reply");
+    },
+    fauxAssistantMessage("follow-up reply"),
+  ]);
+
+  core.services.sessions.startPrompt(session.id, "go");
+  const agent = core.services.sessions.getAgent(session.id)!;
+  while (!agent.isStreaming) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  // Past the millisecond of the first prompt, so the two are told apart by
+  // their own timestamps.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  core.services.sessions.startPrompt(session.id, "again");
+
+  // Read while the first response is still blocked: the prompt in the queue
+  // must be part of the page, in the order the conversation will keep.
+  const midRun = core.services.sessions.readTranscript(session.id, {
+    limit: 200,
+  })!;
+  assertEquals(
+    midRun.items
+      .filter((message) => message.role === "user")
+      .map((message) => textsOf([message])[0]),
+    ["go", "again"],
+  );
+
+  release();
+  await agent.waitForIdle();
+  // Once drained the prompt is a row like any other: the same two prompts,
+  // exactly once each, with the replies between them.
+  const settled = core.services.sessions.readTranscript(session.id, {
+    limit: 200,
+  })!;
+  assertEquals(
+    textsOf(settled.items),
+    ["go", "slow reply", "again", "follow-up reply"],
+  );
+
+  core.close();
+});
+
 test("rewind deletes a user message and everything after it", async () => {
   const { core, faux, providerId, modelId } = setup();
   const { ws } = await makeWorkspace(core);
