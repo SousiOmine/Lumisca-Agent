@@ -423,10 +423,12 @@ test("a transcript read mid-run includes a steered prompt", async () => {
   const settled = core.services.sessions.readTranscript(session.id, {
     limit: 200,
   })!;
-  assertEquals(
-    textsOf(settled.items),
-    ["go", "slow reply", "again", "follow-up reply"],
-  );
+  assertEquals(textsOf(settled.items), [
+    "go",
+    "slow reply",
+    "again",
+    "follow-up reply",
+  ]);
 
   core.close();
 });
