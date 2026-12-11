@@ -233,8 +233,7 @@ export type StellaActivity =
 export type StellaEvent =
   | { type: "agent_start" }
   /** The run ended. `silent` marks a routine's run that said nothing and was
-   * removed from the conversation: the run is over, but there is nothing to
-   * notify (see ClientEvent's `agent_end`). */
+   * removed from the conversation. */
   | { type: "agent_end"; silent?: boolean }
   /** Coarse phase of an active run, derived from tool traffic without
    * exposing tool names or arguments. */

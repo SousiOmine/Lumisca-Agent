@@ -4,7 +4,6 @@ import { ApiError } from "../api-client.ts";
 import { connectStellaEvents, stellaApi } from "../api-stella.ts";
 import { describeError, useT } from "../i18n.ts";
 import {
-  maybeNotifyAgentEnd,
   maybeNotifyEnv,
   maybeNotifyHandover,
   maybeNotifyShare,
@@ -219,13 +218,6 @@ export function useStellaConversation(
       return;
     }
     let closed = false;
-    /** Whether a run was under way when the last event arrived. A duplicate
-     * `agent_end` (the same run's end seen twice) must not notify twice, and
-     * a resynced snapshot is the truth about it. */
-    let wasRunning = false;
-    /** The last thing the agent said in this run: the notification's body,
-     * because "finished" alone does not say whether it is worth opening. */
-    let lastReply = "";
     /** The hand-over already announced: a duplicate `handover` event (the
      * same request seen twice) must not notify twice. Tool call ids are
      * unique, so the id alone tells "the same request" from a new one. */
@@ -242,7 +234,6 @@ export function useStellaConversation(
         // Merged, not replaced: the client may hold windows the reader paged
         // back to, and the snapshot is only the newest one (see stellaStateOf).
         if (!closed) {
-          wasRunning = snapshot.running;
           setConversation((current) =>
             stellaStateOf(snapshot, current ?? undefined),
           );
@@ -260,16 +251,6 @@ export function useStellaConversation(
         // Every event of a conversation is a whole message or a change of
         // what the run is waiting on: there is no streamed text to buffer,
         // so each one is applied as it arrives.
-        // A run's end is the moment a user who is looking elsewhere needs
-        // to hear about it. Code mode does this in its own event handler;
-        // stella's stream is a different one, so a routine's result was
-        // silent here (#41). A hand-over is the same need from the other
-        // side: the run is blocked AT THE SCREEN, and only the user can
-        // release it.
-        if (event.type === "agent_start") wasRunning = true;
-        if (event.type === "entry" && event.entry.role === "assistant") {
-          lastReply = event.entry.text;
-        }
         if (
           event.type === "handover" &&
           event.handover !== null &&
@@ -303,20 +284,6 @@ export function useStellaConversation(
             conversationRef.current?.agentName ?? "",
             event.request.reason,
           );
-        }
-        if (event.type === "agent_end") {
-          if (wasRunning) {
-            wasRunning = false;
-            // A silent routine's run is removed from the conversation, so
-            // there is nothing to open the app for.
-            if (event.silent !== true) {
-              void maybeNotifyAgentEnd(
-                conversationRef.current?.agentName ?? "",
-                lastReply,
-              );
-            }
-          }
-          lastReply = "";
         }
         setConversation((current) => {
           if (current === null) return current;
