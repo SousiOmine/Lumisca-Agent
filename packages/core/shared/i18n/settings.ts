@@ -362,8 +362,12 @@ export const settings = {
     en: "Sign in with your subscription account.",
   },
   "settings.provider.loginRemoteHint": {
-    ja: "ブラウザでのログインは、このサーバーと同じマシンで開いたページでのみ使えます。リモート接続ではデバイスコードを使ってください。",
-    en: "Browser sign-in works only on a page opened on the server machine. Use a device code when connecting remotely.",
+    ja: "ブラウザでのログインは、このサーバーと同じマシンで開いたページでのみ使えます。",
+    en: "Browser sign-in works only on a page opened on the server machine.",
+  },
+  "settings.provider.loginRemotePasteHint": {
+    ja: "リモート接続では、ブラウザで認証した後に表示されるURLをこの画面に貼り付けてログインします。",
+    en: "When connected remotely, paste the URL shown in your browser after signing in.",
   },
   "settings.provider.authWaiting": {
     ja: "認証を待機中…",

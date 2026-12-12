@@ -17,6 +17,7 @@ import {
 import type { TargetedEvent, TargetedKeyboardEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api.ts";
+import { apiBase } from "../../api-client.ts";
 import { confirmAction } from "../../confirm.ts";
 import { useAsyncEffect } from "../../hooks/useAsync.ts";
 import { useSavedNotice } from "../../hooks/useSave.ts";
@@ -97,11 +98,22 @@ export function ProviderDetail({
   const authType = auth.authType ?? provider?.authType;
   const isOAuth = authType === "oauth";
   const loginMethods = provider?.loginMethods ?? [];
-  /** The browser flow finishes at a callback on the server machine, so it
-   * is offered only to a page opened there. Remote pages get the device
-   * code (which works from anywhere). */
-  const pageHost = globalThis.location.hostname;
-  const localPage = isLoopbackHost(pageHost) || pageHost === "tauri.localhost";
+  const browserLogin = loginMethods.includes("browser");
+  const deviceLogin = loginMethods.includes("device_code");
+  const remoteLogin = provider?.remoteLogin === true;
+  /** The page's own host is not the server's when the desktop shell shows a
+   * remote server, so the API origin decides where the page really is. */
+  const pageHost = (() => {
+    const base = apiBase();
+    if (base === "") return globalThis.location.hostname;
+    try {
+      return new URL(base).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  const localPage = isLoopbackHost(pageHost);
+  const canBrowserLogin = browserLogin && (localPage || remoteLogin);
 
   /** Poll the running flow until it settles; on completion reload the
    * provider auth state (the server freshly resolved it). */
@@ -351,9 +363,9 @@ export function ProviderDetail({
     // written as a literal in each branch: preact's JSX types make the
     // input attributes a union discriminated by `type` (its ARIA role
     // rules), and a `"text" | "password"` value cannot pick one member.
-    // The flow's question names the field: this branch draws no visible
-    // caption for it (only a select prompt shows its message), so the
-    // placeholder alone would be the whole name, and it may be absent.
+    // The flow's question names the field. A manual_code prompt shows that
+    // question because the paste instruction is the whole point; text and
+    // secret prompts keep the placeholder as their only caption.
     const field = {
       placeholder: prompt.placeholder,
       "aria-label": prompt.message,
@@ -369,23 +381,25 @@ export function ProviderDetail({
       style: { flex: 1 },
     };
     return (
-      <div
-        key={prompt.id}
-        style={{ display: "flex", gap: 6, alignItems: "flex-start" }}
-      >
-        {prompt.type === "secret" ? (
-          <input type="password" {...field} />
-        ) : (
-          <input type="text" {...field} />
+      <div key={prompt.id} className="stack-6">
+        {prompt.type === "manual_code" && (
+          <p className="settings-note">{prompt.message}</p>
         )}
-        <button
-          type="button"
-          className="btn primary"
-          onClick={submit}
-          disabled={!promptValue.trim()}
-        >
-          <IconSend size={14} /> {t("settings.provider.send")}
-        </button>
+        <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+          {prompt.type === "secret" ? (
+            <input type="password" {...field} />
+          ) : (
+            <input type="text" {...field} />
+          )}
+          <button
+            type="button"
+            className="btn primary"
+            onClick={submit}
+            disabled={!promptValue.trim()}
+          >
+            <IconSend size={14} /> {t("settings.provider.send")}
+          </button>
+        </div>
       </div>
     );
   };
@@ -454,7 +468,7 @@ export function ProviderDetail({
 
             {!loginFlow && (
               <div className="stack-8">
-                {localPage && loginMethods.includes("browser") && (
+                {canBrowserLogin && (
                   <button
                     type="button"
                     className="btn primary"
@@ -469,10 +483,10 @@ export function ProviderDetail({
                     {t("settings.provider.loginWithBrowser")}
                   </button>
                 )}
-                {loginMethods.includes("device_code") && (
+                {deviceLogin && (
                   <button
                     type="button"
-                    className={localPage ? "btn" : "btn primary"}
+                    className={canBrowserLogin ? "btn" : "btn primary"}
                     onClick={() => startLogin("device_code")}
                     disabled={loginBusy}
                   >
@@ -487,7 +501,9 @@ export function ProviderDetail({
                 <p className="settings-note">
                   {localPage
                     ? t("settings.provider.loginHint")
-                    : t("settings.provider.loginRemoteHint")}
+                    : remoteLogin && browserLogin
+                      ? t("settings.provider.loginRemotePasteHint")
+                      : t("settings.provider.loginRemoteHint")}
                 </p>
               </div>
             )}

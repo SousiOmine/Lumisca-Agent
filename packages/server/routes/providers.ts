@@ -79,9 +79,10 @@ export interface ProviderApi {
 }
 
 /** Whether the page that asked lives on this machine: both the request's
- * Host and the page's Origin are loopback. The browser sign-in finishes at
- * a callback on the server's own 127.0.0.1, so a page opened elsewhere
- * cannot receive it. */
+ * Host and the page's Origin are loopback. The browser sign-in normally
+ * finishes at a callback on the server's own 127.0.0.1. A page elsewhere
+ * cannot receive it, so the flow is told the page is remote and may accept
+ * the redirect URL the browser lands on instead. */
 function pageIsLocal(c: Context): boolean {
   if (!isLoopbackHost(hostnameOf(c.req.header("host")))) return false;
   const origin = c.req.header("origin");
@@ -161,7 +162,10 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
           name: p.name,
           ...check,
           ...(p.auth.oauth !== undefined
-            ? { loginMethods: p.auth.oauth.methods }
+            ? {
+                loginMethods: p.auth.oauth.methods,
+                ...(p.auth.oauth.remote === true ? { remoteLogin: true } : {}),
+              }
             : {}),
           userDefined: core.isUserProvider(p.id),
         };
@@ -236,8 +240,9 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
   // providers). The flow runs server-side; the client polls the session
   // until it settles and answers any prompt the flow forwards. The sign-in
   // method is the client's: no default is chosen here, because the two
-  // methods are not interchangeable (only a page on this machine can finish
-  // the browser flow).
+  // methods are not interchangeable. A provider that supports a remote page
+  // finishes the browser flow by accepting the redirect URL the browser
+  // lands on; the flow is told whether the page is on this machine.
   const loginSessions = new LoginSessions();
 
   app.post("/providers/:id/login", async (c) => {
@@ -261,10 +266,13 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
         400,
       );
     }
-    if (method === "browser" && !pageIsLocal(c)) {
+    const remotePage = method === "browser" && !pageIsLocal(c);
+    if (remotePage && oauth.remote !== true) {
       throw new AppError(
         "browser login needs the page to be opened on the server machine; " +
-          "use device_code",
+          (oauth.methods.includes("device_code")
+            ? "use device_code"
+            : "this provider does not support signing in from another machine"),
         400,
       );
     }
@@ -272,8 +280,11 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
     // concurrent polls (which OpenAI rate-limits with 429 errors).
     const active = loginSessions.getActive(id);
     if (active) return c.json({ sessionId: active.sessionId });
-    const session = loginSessions.create(id, method, (interaction) =>
-      core.loginProvider(id, "oauth", interaction),
+    const session = loginSessions.create(
+      id,
+      method,
+      (interaction) => core.loginProvider(id, "oauth", interaction),
+      remotePage,
     );
     return c.json({ sessionId: session.sessionId });
   });

@@ -269,7 +269,8 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
   stella の会話では 2 つの一覧を扱います。アプリ全体の一覧はホスト側で動く共有設定、エージェント専用の一覧はそのマシンの中で動く設定です。
   `command` を持つサーバーはマシンに属するため必ず専用に入れ、`command` と `scope: "global"` の組み合わせは拒否します。`url` を持つサーバーは省略時にアプリ全体へ入り、`scope: "agent"` で専用になります。
   追加時は接続確認後（401 は要サインイン状態で保存）に設定 JSON の該当エントリだけを差し替え、他エントリの `${VAR}` 展開値を確定させないようにします。
-- **ChatGPT OAuth ログイン（`packages/core/models/chatgpt/`）**：サーバーと同一マシンのブラウザコールバック（`127.0.0.1`）のみ対応します。
+- **ChatGPT OAuth ログイン（`packages/core/models/chatgpt/`）**：ブラウザのコールバックはサーバー機の`127.0.0.1`で受けます。
+  リモートページでは、ブラウザが認証後に表示するリダイレクトURLを貼り付けて同じコードを受け取ります。
   初回は動的クライアント登録を行い、`chatgpt.tokens.use.direct` スコープとモデル一覧取得を検証します。
   推論リクエスト（`packages/core/ai/stream.ts`）では `store: false` と `stream: true` を付与し、`max_output_tokens` を省略します。
   リフレッシュトークンの更新は同時リクエスト間で 1 回に共有します。

@@ -57,6 +57,7 @@ export class LoginSession {
     method: "browser" | "device_code",
     startLogin: (interaction: AuthInteraction) => Promise<void>,
     private readonly onExpire: (sessionId: string) => void,
+    private readonly remotePage = false,
   ) {
     this.providerId = providerId;
     this.method = method;
@@ -131,6 +132,7 @@ export class LoginSession {
     const interaction: AuthInteraction = {
       signal: this.abort.signal,
       method: this.method,
+      remotePage: this.remotePage,
       prompt: (prompt) => this.prompt(prompt),
       notify: (event) => this.notify(event),
     };
@@ -216,9 +218,14 @@ export class LoginSessions {
     providerId: string,
     method: "browser" | "device_code",
     startLogin: (interaction: AuthInteraction) => Promise<void>,
+    remotePage = false,
   ): LoginSession {
-    const session = new LoginSession(providerId, method, startLogin, (id) =>
-      this.sessions.delete(id),
+    const session = new LoginSession(
+      providerId,
+      method,
+      startLogin,
+      (id) => this.sessions.delete(id),
+      remotePage,
     );
     this.sessions.set(session.sessionId, session);
     return session;

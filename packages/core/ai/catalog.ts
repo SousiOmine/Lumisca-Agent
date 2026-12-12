@@ -152,6 +152,9 @@ export interface OAuthAuth {
   /** Sign-in methods the flow can run, in the order the UI offers them.
    * A provider with more than one has to be told which one to run. */
   methods: readonly ProviderLoginMethod[];
+  /** Whether the browser flow can finish from a page on another machine by
+   * accepting the redirect URL instead of the loopback callback. */
+  remote?: boolean;
   login(interaction: AuthInteraction): Promise<Credential>;
   /** End the provider-side session before the local credential is deleted.
    * Resolves to a warning when the remote revocation could not be
@@ -285,6 +288,11 @@ export interface AuthInteraction {
    * server never picks one on the flow's behalf: a flow that supports more
    * than one method refuses to start without it. */
   method?: ProviderLoginMethod;
+  /** True when the page driving the flow is not on this machine (the
+   * desktop app showing a remote server, or a browser on another machine).
+   * A browser flow's loopback callback cannot reach it, so a flow that
+   * supports this asks the user for the redirect URL instead. */
+  remotePage?: boolean;
   /** Abort the flow (user cancelled). */
   abort?(): void;
   signal: AbortSignal;

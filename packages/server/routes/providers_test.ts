@@ -18,6 +18,7 @@ import { jsonError } from "./util.ts";
  * real core does after `models.login`. */
 class FakeProviderApi implements ProviderApi {
   oauthProviders = new Set(["openai-codex"]);
+  oauthRemote = true;
   loggedIn = new Set<string>();
   /** Providers whose auth resolves through an ambient env var (the SDK
    * resolves them, but they are not stored in Lumisca). */
@@ -40,6 +41,7 @@ class FakeProviderApi implements ProviderApi {
                 oauth: {
                   name: id,
                   methods: ["browser", "device_code"] as const,
+                  remote: this.oauthRemote,
                   login: () => Promise.reject(new Error("unused")),
                 },
               }
@@ -185,6 +187,7 @@ test("/providers exposes authType per provider", async () => {
       configured: false,
       authType: "oauth",
       loginMethods: ["browser", "device_code"],
+      remoteLogin: true,
       userDefined: false,
     },
     {
@@ -287,8 +290,10 @@ test("login needs an explicit method", async () => {
   assertEquals(unknown.status, 400);
 });
 
-test("browser login is refused for a page that is not on this machine", async () => {
-  const app = makeApp(new FakeProviderApi());
+test("browser login is refused remotely when the provider has no remote flow", async () => {
+  const fake = new FakeProviderApi();
+  fake.oauthRemote = false;
+  const app = makeApp(fake);
   const remote = await startLogin(app, "browser", {
     host: "myserver.tailnet.ts.net:8000",
     origin: "http://myserver.tailnet.ts.net:8000",
@@ -301,10 +306,37 @@ test("browser login is refused for a page that is not on this machine", async ()
   assertEquals(mismatch.status, 400);
 });
 
+test("browser login from a remote page runs when the provider supports it", async () => {
+  const fake = new FakeProviderApi();
+  fake.loginScript = (interaction) => {
+    assertEquals(interaction.method, "browser");
+    assertEquals(interaction.remotePage, true);
+    interaction.notify({
+      type: "auth_url",
+      url: "https://auth.openai.com/oauth/authorize?x=1",
+    });
+  };
+  const app = makeApp(fake);
+  const start = await startLogin(app, "browser", {
+    host: "myserver.tailnet.ts.net:8000",
+    origin: "http://myserver.tailnet.ts.net:8000",
+  });
+  assertEquals(start.status, 200);
+  const { sessionId } = await start.json();
+  const snap = await pollUntil(app, sessionId, "done");
+  assertEquals(snap.events, [
+    {
+      type: "auth_url",
+      url: "https://auth.openai.com/oauth/authorize?x=1",
+    },
+  ]);
+});
+
 test("browser login runs when the page is on this machine", async () => {
   const fake = new FakeProviderApi();
   fake.loginScript = (interaction) => {
     assertEquals(interaction.method, "browser");
+    assertEquals(interaction.remotePage, false);
     interaction.notify({
       type: "auth_url",
       url: "https://auth.openai.com/oauth/authorize?x=1",

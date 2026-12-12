@@ -6,6 +6,7 @@ import { friendlyLoginError, LoginSession } from "./login.ts";
 function create(
   script: (interaction: AuthInteraction) => Promise<void> | void,
   method: "browser" | "device_code" = "device_code",
+  remotePage = false,
 ) {
   const session = new LoginSession(
     "openai-codex",
@@ -14,6 +15,7 @@ function create(
       await script(interaction);
     },
     () => {},
+    remotePage,
   );
   const wait = (status: string, timeoutMs = 2000) => {
     const deadline = Date.now() + timeoutMs;
@@ -31,6 +33,19 @@ function create(
   };
   return { session, wait };
 }
+
+test("LoginSession carries whether the page is remote to the flow", async () => {
+  let seen: boolean | undefined;
+  const { wait } = create(
+    (interaction) => {
+      seen = interaction.remotePage;
+    },
+    "browser",
+    true,
+  );
+  await wait("done");
+  assertEquals(seen, true);
+});
 
 test("LoginSession carries the chosen method to the flow", async () => {
   let seen: "browser" | "device_code" | undefined;

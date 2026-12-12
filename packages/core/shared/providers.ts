@@ -48,6 +48,9 @@ export interface ProviderInfo {
   /** Sign-in methods the OAuth flow supports, in the order the UI offers
    * them. Present exactly when `authType` is "oauth". */
   loginMethods?: readonly ProviderLoginMethod[];
+  /** Whether the browser flow can finish from a page on another machine by
+   * accepting the redirect URL. Present only when the provider supports it. */
+  remoteLogin?: boolean;
   /** True when the provider was added by the user (OpenAI-compatible
    * custom provider) rather than built in or from env/models.json config. */
   userDefined?: boolean;

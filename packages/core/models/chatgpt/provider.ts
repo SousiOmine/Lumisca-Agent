@@ -201,6 +201,7 @@ export function chatgptProvider(deps: ChatGptProviderDeps): Provider {
       oauth: {
         name: CHATGPT_PROVIDER_NAME,
         methods: ["browser"],
+        remote: true,
         login,
         logout,
       },
