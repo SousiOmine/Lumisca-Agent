@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { closeDatabase } from "./close.ts";
-import { migrate } from "./schema.ts";
+import { migrate, repairSchema } from "./schema.ts";
 import { inTransaction } from "./transaction.ts";
 
 /** Central SQLite access point. All repositories share one instance. */
@@ -17,6 +17,7 @@ export class LumiscaDb {
     lumisca.db.exec("PRAGMA journal_mode = WAL;");
     lumisca.db.exec("PRAGMA foreign_keys = ON;");
     migrate(db);
+    repairSchema(db);
     return lumisca;
   }
 

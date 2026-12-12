@@ -6,6 +6,7 @@ import {
   applyMigrations,
   MIGRATIONS,
   migrate,
+  repairSchema,
   SCHEMA_VERSION,
 } from "./schema.ts";
 
@@ -471,6 +472,38 @@ test("a migration that would commit a dangling reference is refused", () => {
     // Rolled back with its stamp: nothing landed, so a fixed retry can run.
     assertEquals(version(), 0);
     assertEquals(rows(), 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("repairSchema adds the identity timestamp to a database stamped past it", () => {
+  // A database written by a build from another branch can carry a
+  // user_version ahead of this build's migration list; migrate() then has
+  // nothing to run, and a column this build reads would stay missing. The
+  // repair is idempotent and dates every existing identity once.
+  const db = new Database(":memory:");
+  try {
+    applyMigrations(db, MIGRATIONS.slice(0, PRE_IDENTITY_TIMESTAMP_VERSION));
+    db.exec(
+      "INSERT INTO stella_agents " +
+        "(id, name, role, identity, created_at, updated_at) VALUES " +
+        "('written', 'Aide', 'r', 'I keep notes.', 333, 999)",
+    );
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+    migrate(db);
+    repairSchema(db);
+    const rows = db
+      .prepare("SELECT id, identity_updated_at FROM stella_agents")
+      .all() as Array<{ id: string; identity_updated_at: number | null }>;
+    assertEquals(rows[0]?.identity_updated_at, 333);
+    // A second pass must not move the date.
+    db.exec("UPDATE stella_agents SET identity_updated_at = 444");
+    repairSchema(db);
+    const again = db
+      .prepare("SELECT identity_updated_at FROM stella_agents")
+      .get() as { identity_updated_at: number };
+    assertEquals(again.identity_updated_at, 444);
   } finally {
     db.close();
   }

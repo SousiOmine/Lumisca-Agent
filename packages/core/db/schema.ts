@@ -4,6 +4,7 @@ import { migrations7to12 } from "./migrations/7to12.ts";
 import { migrations13to18 } from "./migrations/13to18.ts";
 import { migrations19to23 } from "./migrations/19to23.ts";
 import { migrations24to28 } from "./migrations/24to28.ts";
+import { addColumnIfMissing } from "./migrations/helpers.ts";
 
 /** Ordered schema migrations. Index i brings the DB from user_version i to
  * i+1; appending a new migration is the only thing needed to evolve the
@@ -21,6 +22,20 @@ export const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [
  * applied. Exposed so tests assert the invariant ("the stamp matches the
  * migration list") instead of a literal that every new migration breaks. */
 export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** Columns the current build reads or writes that a database from another
+ * build may lack. A database stamped past the migration that added one — a
+ * build from another branch, or a downgrade — cannot be repaired by the
+ * version list, because its user_version is already ahead. Adding the column
+ * is idempotent, so this runs on every open and is a no-op on a healthy
+ * database. */
+export function repairSchema(db: Database): void {
+  addColumnIfMissing(db, "stella_agents", "identity_updated_at", "INTEGER");
+  db.exec(
+    "UPDATE stella_agents SET identity_updated_at = created_at " +
+      "WHERE identity_updated_at IS NULL AND identity <> ''",
+  );
+}
 
 /** Apply pending migrations, tracked via PRAGMA user_version.
  *
