@@ -446,11 +446,6 @@ export function StellaView({
         ) : (
           <StellaTranscript
             conversation={conversation}
-            author={
-              agent === null
-                ? { id: "", name: "", icon: "" }
-                : { id: agent.id, name: agent.name, icon: agent.icon }
-            }
             visualBase={visualBase}
             attachBase={attachBase}
             uploadBase={uploadBase}

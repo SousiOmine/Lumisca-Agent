@@ -6,30 +6,17 @@ import type { StellaEntry } from "../../types.ts";
 import { AttachmentCard } from "../chat/AttachmentCard.tsx";
 import { MessageCopyButton } from "../chat/MessageCopyButton.tsx";
 import { SegmentView } from "../chat/SegmentView.tsx";
-import { AgentAvatar } from "./AgentAvatar.tsx";
 import { PromptAttachments } from "./PromptAttachments.tsx";
 
 /**
- * The agent a conversation's messages are drawn with: enough to name it and
- * to draw its face, which is all a bubble needs.
- */
-export interface MessageAuthor {
-  id: string;
-  name: string;
-  icon: string;
-}
-
-/**
  * One message of a stella conversation, as a message app draws it: the
- * agent's face at the start of a run of its messages, the bubble beside it,
- * and the time under the last one.
+ * speaker's capsule, then the time under it.
  *
- * The shape carries the reading order. The user's messages are a capsule at
- * the right edge (`.msg.user`, the same rule code mode uses); the agent's
- * are plain text on the sheet at the left, with its face in the margin. A
- * `showAvatar` false is a continuation: the agent spoke twice in a row, so
- * the face and the outer margin are already there and repeating them would
- * make one answer look like several.
+ * Both speakers wear the same capsule. The reader's is blue and right
+ * aligned; the agent's is the neutral bubble and left aligned, so the side
+ * and the fill say who spoke while the shape stays one. A `continued` true
+ * is the agent speaking twice in a row: the gap above closes, so the run
+ * reads as one answer without merging the bubbles.
  *
  * What a stella bubble can hold is what the server sends (see the core's
  * stella-stream projection): the agent's reply (its text), the card it sent
@@ -42,8 +29,7 @@ export interface MessageAuthor {
  */
 export function StellaMessage({
   entry,
-  author,
-  showAvatar,
+  continued,
   entering,
   entryKeyAttr,
   highlighted,
@@ -54,11 +40,9 @@ export function StellaMessage({
   onSend,
 }: {
   entry: StellaEntry;
-  /** The conversation's agent (every non-user entry is its words). */
-  author: MessageAuthor;
-  /** False when the previous entry was the same speaker: a continuation
-   * drops the repeated face and the gap above it. */
-  showAvatar: boolean;
+  /** True when the previous entry was the same speaker: a continuation
+   * closes the gap above it. */
+  continued: boolean;
   /** True when this message just arrived at the live edge of the
    * conversation, so it may animate in (see hooks/useArrivals). A message
    * drawn by the first paint — the loaded window, a page of history read
@@ -111,8 +95,7 @@ export function StellaMessage({
   return (
     <AgentBubble
       entry={entry}
-      author={author}
-      showAvatar={showAvatar}
+      continued={continued}
       entering={entering}
       entryKeyAttr={entryKeyAttr}
       highlighted={highlighted}
@@ -187,11 +170,11 @@ function UserBubble({
   );
 }
 
-/** The agent's message: its face in the margin, the words on the sheet. */
+/** The agent's message: the reader's capsule mirrored to the left, in the
+ * neutral bubble colour. */
 function AgentBubble({
   entry,
-  author,
-  showAvatar,
+  continued,
   entering,
   entryKeyAttr,
   highlighted,
@@ -201,8 +184,7 @@ function AgentBubble({
   time,
 }: {
   entry: StellaEntry;
-  author: MessageAuthor;
-  showAvatar: boolean;
+  continued: boolean;
   /** See StellaMessage's `entering`. */
   entering: boolean;
   entryKeyAttr?: string;
@@ -214,45 +196,34 @@ function AgentBubble({
 }) {
   return (
     <div
-      className={`stella-msg${showAvatar ? "" : " continued"}`}
+      className={`stella-msg${continued ? " continued" : ""}`}
       data-enter={entering || undefined}
       data-entry-key={entryKeyAttr}
       data-highlight={highlighted ? "true" : undefined}
     >
-      {/* The face is decorative: the header names the agent the whole
-          conversation is with, so a label on every message would be noise.
-          A continuation keeps the column so the text stays aligned. */}
-      <div className="stella-msg-avatar" aria-hidden="true">
-        {showAvatar && (
-          <AgentAvatar
-            agentId={author.id}
-            name={author.name}
-            icon={author.icon}
-            size={26}
-          />
-        )}
-      </div>
       <div className="stella-msg-main">
-        {/* `msg-body` as well as stella's own class: the body's shared
-         * language (code blocks, inline code, paragraph rhythm) is written
-         * once, in chat.css, keyed on that class — the same one the user's
-         * bubble and every code-mode body carry. Without it a `<pre>` is
-         * an unstyled element with `overflow-x: visible`, so one long line
-         * stretched the column and made the whole transcript scroll
-         * sideways instead of the code block scrolling inside itself. */}
-        <div className="stella-msg-body msg-body markdown">
-          {/* The message in the order it was written: its words and the
-           * cards the agent put between them (see
-           * shared/chat-ui/segments.ts). */}
-          {entry.segments.map((segment, index) => (
-            <SegmentView
-              key={index}
-              segment={segment}
-              onSend={onSend}
-              visualBase={visualBase}
-            />
-          ))}
-          <AttachmentCard attachments={entry.attachments} base={attachBase} />
+        <div className="stella-msg-bubble">
+          {/* `msg-body` as well as stella's own class: the body's shared
+           * language (code blocks, inline code, paragraph rhythm) is written
+           * once, in chat.css, keyed on that class — the same one the user's
+           * bubble and every code-mode body carry. Without it a `<pre>` is
+           * an unstyled element with `overflow-x: visible`, so one long line
+           * stretched the column and made the whole transcript scroll
+           * sideways instead of the code block scrolling inside itself. */}
+          <div className="stella-msg-body msg-body markdown">
+            {/* The message in the order it was written: its words and the
+             * cards the agent put between them (see
+             * shared/chat-ui/segments.ts). */}
+            {entry.segments.map((segment, index) => (
+              <SegmentView
+                key={index}
+                segment={segment}
+                onSend={onSend}
+                visualBase={visualBase}
+              />
+            ))}
+            <AttachmentCard attachments={entry.attachments} base={attachBase} />
+          </div>
         </div>
         {/* The time, then the copy control — the same shape as the reader's
          * own message, only mirrored: there the buttons come before the

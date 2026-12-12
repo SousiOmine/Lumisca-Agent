@@ -17,7 +17,6 @@ function render(state: Partial<StellaConversationState>): string {
   return renderToString(
     createElement(StellaTranscript, {
       conversation: { ...emptyStellaState("Aide"), ...state },
-      author: { id: "a1", name: "Aide", icon: "" },
       visualBase: "/api/sessions/s/visual/",
       attachBase: "/api/sessions/s/attachment/",
       uploadBase: "/api/stella/conversations/a1/upload",
@@ -108,12 +107,13 @@ test("StellaTranscript: a message never streams", () => {
 
 test("StellaTranscript: a run with nothing to show yet is typing dots", () => {
   const html = render({ running: true });
-  // The wait is drawn where the reply will go: the agent's face in the
-  // avatar column, then three dots and a quiet high-level phase label.
+  // The wait is drawn where the reply will go: three dots and a quiet
+  // high-level phase label.
   assertStringIncludes(html, "stella-running");
   assertStringIncludes(html, "stella-typing-dot");
   assertStringIncludes(html, "stella-activity-label");
   assertStringIncludes(html, "作業中");
+  assertEquals(html.includes("stella-msg-avatar"), false, html);
   const browsing = render({ running: true, activity: "browsing" });
   assertStringIncludes(browsing, "画面を確認中");
 });
@@ -128,11 +128,11 @@ test("StellaTranscript: a blocked run asks in a card, not in dots", () => {
       expiresAt: Date.now() + 15 * 60_000,
     },
   });
-  // The request sits where the reply would: in the message column, with the
-  // agent's face, so the answer is given in the conversation it belongs to.
+  // The request sits where the reply would: in the message column, so the
+  // answer is given in the conversation it belongs to.
   assertStringIncludes(html, "env-request-card");
   assertStringIncludes(html, "OPENAI_API_KEY");
-  assertStringIncludes(html, "stella-msg-avatar");
+  assertEquals(html.includes("stella-msg-avatar"), false, html);
   // The dots say the agent is composing. It is blocked on the user instead,
   // and the card says so: both at once would read as a stuck run.
   assertEquals(html.includes("stella-typing"), false);
@@ -192,10 +192,11 @@ test("StellaTranscript: a conversation reads as messages, not rows", () => {
     ],
   });
   // The reader's own message keeps the shared capsule (the same element
-  // code mode draws), and the agent's answer sits in the avatar column.
+  // code mode draws), and the agent's answer wears the same capsule
+  // mirrored to the left.
   assertStringIncludes(html, "msg-user-wrap");
   assertStringIncludes(html, "stella-msg");
-  assertStringIncludes(html, "stella-msg-avatar");
+  assertStringIncludes(html, "stella-msg-bubble");
   // Each message carries the time it was said under it.
   assertStringIncludes(html, "msg-time");
   // The reader's own message: the time is the RIGHTMOST thing there, so the
@@ -221,7 +222,7 @@ test("StellaTranscript: a conversation reads as messages, not rows", () => {
   assert(agentOrder.includes("msg-action-btn rest"), agentOrder.join(","));
 });
 
-test("StellaTranscript: a run of the agent's messages shares one avatar", () => {
+test("StellaTranscript: consecutive agent messages are separate bubbles", () => {
   const now = Date.now();
   const html = render({
     entries: [
@@ -251,13 +252,11 @@ test("StellaTranscript: a run of the agent's messages shares one avatar", () => 
       },
     ],
   });
-  // Two replies in a row read as one answer: the second is a continuation
-  // (no repeated face, the gap closes), so the list does not look like the
-  // agent spoke three separate times.
+  // Two replies in a row keep the same capsule: the second is a
+  // continuation, so the gap closes and the run reads as one answer.
   assertEquals((html.match(/class="stella-msg continued"/g) ?? []).length, 1);
-  // One face for the run (`--agent-avatar-hue` also carries the name, so
-  // the element is counted by its class attribute).
-  assertEquals((html.match(/class="agent-avatar/g) ?? []).length, 1);
+  assertEquals((html.match(/class="stella-msg-bubble"/g) ?? []).length, 2);
+  assertEquals(html.includes("stella-msg-avatar"), false, html);
 });
 
 test("StellaTranscript: a new day opens a separator", () => {

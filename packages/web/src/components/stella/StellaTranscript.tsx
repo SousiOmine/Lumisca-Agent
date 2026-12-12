@@ -14,10 +14,9 @@ import { AppCard } from "../chat/AppCard.tsx";
 import { RunningIndicator } from "../chat/RunningIndicator.tsx";
 import { ScrollToBottomButton } from "../chat/ScrollToBottomButton.tsx";
 import { Fold } from "../Panel.tsx";
-import { AgentAvatar } from "./AgentAvatar.tsx";
 import { EnvRequestCard } from "./EnvRequestCard.tsx";
 import { ShareRequestCard } from "./ShareRequestCard.tsx";
-import { type MessageAuthor, StellaMessage } from "./StellaMessage.tsx";
+import { StellaMessage } from "./StellaMessage.tsx";
 
 /**
  * A stella conversation: the user's words and the messages the agent sent,
@@ -34,7 +33,6 @@ import { type MessageAuthor, StellaMessage } from "./StellaMessage.tsx";
  */
 export function StellaTranscript({
   conversation,
-  author,
   visualBase,
   attachBase,
   uploadBase,
@@ -52,8 +50,6 @@ export function StellaTranscript({
   scrollPositions,
 }: {
   conversation: StellaConversationState;
-  /** The agent the conversation is with (its face and name). */
-  author: MessageAuthor;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -163,11 +159,13 @@ export function StellaTranscript({
             const newDay = day !== previousDay;
             previousDay = day;
             const previous = entries[index - 1];
-            // A run of the agent's messages reads as one answer: the face and
-            // the gap belong to the first of the run only.
-            const showAvatar =
+            // A run of the agent's messages reads as one answer: the gap
+            // belongs to the first of the run only.
+            const continued =
               entry.role !== "user" &&
-              (newDay || previous === undefined || previous.role === "user");
+              !newDay &&
+              previous !== undefined &&
+              previous.role !== "user";
             const key = entryKey(entry);
             return (
               <Fragment key={`${entry.role}-${entry.timestamp}-${index}`}>
@@ -178,8 +176,7 @@ export function StellaTranscript({
                 )}
                 <StellaMessage
                   entry={entry}
-                  author={author}
-                  showAvatar={showAvatar}
+                  continued={continued}
                   entering={entering.has(key)}
                   entryKeyAttr={key}
                   highlighted={highlightedKey === key}
@@ -200,21 +197,13 @@ export function StellaTranscript({
             />
           )}
           {/* The question the run is blocked on, at the live edge where the
-           * answer belongs. It takes the agent's face and column like a
-           * message: the agent is the one asking. */}
+           * answer belongs. It sits in the message column like a message:
+           * the agent is the one asking. */}
           {/* 回答・切断で消える判定は即時に行い、DOM の除去だけは Fold が
            * 高さを畳むまで遅らせる（消えた瞬間に下の行が跳ばないように）。 */}
           <Fold open={conversation.envRequest !== null}>
             {conversation.envRequest !== null && (
               <div className="stella-msg">
-                <div className="stella-msg-avatar" aria-hidden="true">
-                  <AgentAvatar
-                    agentId={author.id}
-                    name={author.name}
-                    icon={author.icon}
-                    size={26}
-                  />
-                </div>
                 <div className="stella-msg-main">
                   <EnvRequestCard
                     // A different request is a different field: without this,
@@ -239,19 +228,11 @@ export function StellaTranscript({
             )}
           </Fold>
           {/* The agent wants a folder from this computer. Like the env card it
-           * takes the agent's face and column: the agent is the one asking.
+           * sits in the message column: the agent is the one asking.
            * 消える判定は即時に行い、除去だけを Fold の畳みに遅らせる。 */}
           <Fold open={conversation.shareRequest?.kind === "lend"}>
             {conversation.shareRequest?.kind === "lend" && (
               <div className="stella-msg">
-                <div className="stella-msg-avatar" aria-hidden="true">
-                  <AgentAvatar
-                    agentId={author.id}
-                    name={author.name}
-                    icon={author.icon}
-                    size={26}
-                  />
-                </div>
                 <div className="stella-msg-main">
                   <ShareRequestCard
                     key={conversation.shareRequest.toolCallId}
@@ -273,17 +254,7 @@ export function StellaTranscript({
           {conversation.running &&
             conversation.envRequest === null &&
             conversation.shareRequest?.kind !== "lend" && (
-              <RunningIndicator
-                activity={conversation.activity}
-                avatar={
-                  <AgentAvatar
-                    agentId={author.id}
-                    name={author.name}
-                    icon={author.icon}
-                    size={26}
-                  />
-                }
-              />
+              <RunningIndicator activity={conversation.activity} />
             )}
           {conversation.error !== undefined && (
             <p className="error-text" role="alert">

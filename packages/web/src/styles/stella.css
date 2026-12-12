@@ -1014,14 +1014,10 @@
 
 /* --- stella: messages ----------------------------------------------------- */
 
-/* The reading order is the layout: the agent speaks from the left (its face
- * in the margin, the words on the sheet), the reader speaks from the right
- * (a capsule). Only one of the two is a box — giving both a bubble would
- * turn a conversation into two facing columns of tiles and lose the
- * "them / me" asymmetry that makes a message list readable at a glance.
- *
- * The avatar column is a fixed width so a continuation (no face) keeps its
- * text on the same line as the message above it. */
+/* Both speakers wear the same capsule, mirrored: the reader's is blue and
+ * right aligned, the agent's is the neutral bubble and left aligned. The
+ * side and the fill carry who spoke; the shape stays one so the list reads
+ * as a conversation rather than two kinds of content. */
 .stella-column {
   gap: 12px;
 }
@@ -1040,8 +1036,9 @@
 
 .stella-msg {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 2px;
 }
 
 /* A message that just ARRIVED, not one that merely rendered (see
@@ -1053,18 +1050,10 @@
   animation: lum-rise-small var(--lum-dur-mid) var(--lum-ease-out) both;
 }
 
-/* A continuation belongs to the message above it: the gap closes and only
- * the text stays, so a run of replies reads as one answer rather than as
- * several separate ones. */
+/* A continuation belongs to the message above it: only the gap closes, so
+ * a run of replies reads as one answer without merging the bubbles. */
 .stella-msg.continued {
   margin-top: -8px;
-}
-
-.stella-msg-avatar {
-  flex: none;
-  width: 26px;
-  padding-top: 2px;
-  line-height: 0;
 }
 
 .stella-msg-main {
@@ -1073,6 +1062,29 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* The agent's capsule: the same radius ramp as the reader's, with the
+ * smallest step on the corner nearest its speaker. */
+.stella-msg-bubble {
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble)
+    var(--radius-xs);
+  background: var(--stella-agent-msg-bg);
+}
+
+/* The reader's capsule keeps the shared shape; stella fills it with the
+ * conversation's one colour. */
+.stella-transcript .msg.user {
+  background: var(--stella-user-msg-bg);
+}
+
+/* The time under the agent's capsule starts where its words start, not at
+ * the capsule's outer edge. */
+.stella-msg .msg-meta.start {
+  padding-left: 16px;
 }
 
 .stella-msg .stella-msg-body {
@@ -2102,7 +2114,7 @@
     font-size: var(--type-11-5);
   }
 
-  /* The face is what identifies a row at this size. */
+  /* The capsules take the width the phone gives them. */
   .stella-column {
     padding: 0 16px;
     gap: 12px;
