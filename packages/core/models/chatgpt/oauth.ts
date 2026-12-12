@@ -161,10 +161,16 @@ export async function loginWithBrowser(
     throw new Error(`unsupported ChatGPT login method: ${interaction.method}`);
   }
   const remote = interaction.remotePage === true;
+  const clientRedirectUri = interaction.redirectUri;
   const state = randomToken();
   const nonce = randomToken();
   const pkce = await createPkce();
-  const callback = startCallbackServer(state);
+  const callback =
+    clientRedirectUri === undefined ? startCallbackServer(state) : undefined;
+  const redirectUri = clientRedirectUri ?? callback?.redirectUri;
+  if (redirectUri === undefined) {
+    throw new Error("the ChatGPT login has no callback URI");
+  }
   try {
     const clientId = options.existing?.clientId ?? CHATGPT_DYNAMIC_CLIENT_ID;
     interaction.notify({
@@ -173,7 +179,7 @@ export async function loginWithBrowser(
         state,
         nonce,
         challenge: pkce.challenge,
-        redirectUri: callback.redirectUri,
+        redirectUri,
         clientId,
         hostId: options.hostId,
         ...(options.existing?.idToken !== undefined
@@ -183,13 +189,23 @@ export async function loginWithBrowser(
           ? { loginHint: options.existing.email }
           : {}),
       }),
-      instructions: remote
-        ? "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをコピーして、この画面に貼り付けてください。"
-        : "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。",
+      instructions:
+        clientRedirectUri !== undefined
+          ? "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。認証が完了すると自動で続行します。"
+          : remote
+            ? "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをコピーして、この画面に貼り付けてください。"
+            : "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。",
     });
-    const received = remote
-      ? await waitForCallbackOrPastedUrl(interaction, state, callback)
-      : await callback.waitForCallback(interaction.signal);
+    let received: CallbackResult;
+    if (clientRedirectUri !== undefined) {
+      received = await waitForPastedUrl(interaction, state);
+    } else if (callback === undefined) {
+      throw new Error("the ChatGPT login has no callback listener");
+    } else if (remote) {
+      received = await waitForCallbackOrPastedUrl(interaction, state, callback);
+    } else {
+      received = await callback.waitForCallback(interaction.signal);
+    }
     const issuedClientId = options.existing?.clientId ?? received.clientId;
     if (
       issuedClientId === undefined ||
@@ -212,7 +228,7 @@ export async function loginWithBrowser(
       clientId: issuedClientId,
       code: received.code,
       verifier: pkce.verifier,
-      redirectUri: callback.redirectUri,
+      redirectUri,
       signal: interaction.signal,
     });
     const idToken = tokens.idToken;
@@ -236,7 +252,7 @@ export async function loginWithBrowser(
       newRegistration: options.existing === undefined,
     };
   } finally {
-    await callback.close();
+    await callback?.close();
   }
 }
 
@@ -525,20 +541,11 @@ async function waitForCallbackOrPastedUrl(
     // The pasted URL may win; its rejection is not the caller's answer.
   });
 
-  const pasted = (async (): Promise<CallbackResult> => {
-    let message =
-      "ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをそのまま貼り付けてください。";
-    for (;;) {
-      const value = await interaction.prompt({
-        type: "manual_code",
-        message,
-        placeholder: "http://127.0.0.1:.../auth/callback?code=...",
-      });
-      const parsed = parseCallbackUrl(value, state);
-      if (parsed.kind === "result") return parsed.result;
-      message = `${parsed.message} ブラウザのアドレスバーからURL全体をコピーして貼り付けてください。`;
-    }
-  })();
+  const pasted = promptForCallbackUrl(
+    interaction,
+    state,
+    "ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをそのまま貼り付けてください。",
+  );
   pasted.catch(() => {
     // The loopback callback may win; see the local promise above.
   });
@@ -548,6 +555,40 @@ async function waitForCallbackOrPastedUrl(
   } finally {
     abortLocal();
     interaction.signal.removeEventListener("abort", abortLocal);
+  }
+}
+
+/** Finish a flow whose callback listener lives on the client machine. The
+ * client relays the browser's redirect through the prompt; there is no
+ * local listener to race against. */
+async function waitForPastedUrl(
+  interaction: AuthInteraction,
+  state: string,
+): Promise<CallbackResult> {
+  return await promptForCallbackUrl(
+    interaction,
+    state,
+    "ブラウザでの認証が完了すると自動で続行します。完了しない場合は、ブラウザに表示されたURLをそのまま貼り付けてください。",
+  );
+}
+
+/** Ask for the redirected URL until it parses and carries this flow's
+ * state. A wrong URL is a retry, not a failed login. */
+async function promptForCallbackUrl(
+  interaction: AuthInteraction,
+  state: string,
+  firstMessage: string,
+): Promise<CallbackResult> {
+  let message = firstMessage;
+  for (;;) {
+    const value = await interaction.prompt({
+      type: "manual_code",
+      message,
+      placeholder: "http://127.0.0.1:.../auth/callback?code=...",
+    });
+    const parsed = parseCallbackUrl(value, state);
+    if (parsed.kind === "result") return parsed.result;
+    message = `${parsed.message} ブラウザのアドレスバーからURL全体をコピーして貼り付けてください。`;
   }
 }
 

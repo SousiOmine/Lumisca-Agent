@@ -34,6 +34,11 @@ export const SHELL_ACTIONS = [
   "server/restart",
   // Links the page cannot open itself (MCP sign-in).
   "open-url",
+  // The ChatGPT sign-in callback, received on this computer and relayed to
+  // the displayed server.
+  "login-callback/start",
+  "login-callback/take",
+  "login-callback/stop",
   // Reachability check from the settings form.
   "test",
   // Auto-update.

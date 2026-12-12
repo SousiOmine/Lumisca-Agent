@@ -7,6 +7,7 @@ function create(
   script: (interaction: AuthInteraction) => Promise<void> | void,
   method: "browser" | "device_code" = "device_code",
   remotePage = false,
+  clientRedirectUri?: string,
 ) {
   const session = new LoginSession(
     "openai-codex",
@@ -16,6 +17,7 @@ function create(
     },
     () => {},
     remotePage,
+    clientRedirectUri,
   );
   const wait = (status: string, timeoutMs = 2000) => {
     const deadline = Date.now() + timeoutMs;
@@ -45,6 +47,20 @@ test("LoginSession carries whether the page is remote to the flow", async () => 
   );
   await wait("done");
   assertEquals(seen, true);
+});
+
+test("LoginSession carries a client callback URI to the flow", async () => {
+  let seen: string | undefined;
+  const { wait } = create(
+    (interaction) => {
+      seen = interaction.redirectUri;
+    },
+    "browser",
+    false,
+    "http://127.0.0.1:4321/auth/callback",
+  );
+  await wait("done");
+  assertEquals(seen, "http://127.0.0.1:4321/auth/callback");
 });
 
 test("LoginSession carries the chosen method to the flow", async () => {

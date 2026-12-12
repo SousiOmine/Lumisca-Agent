@@ -23,7 +23,7 @@ import { useAsyncEffect } from "../../hooks/useAsync.ts";
 import { useSavedNotice } from "../../hooks/useSave.ts";
 import { useT } from "../../i18n.ts";
 import { useProviderModels, useUserProviders } from "../../providers.ts";
-import { openExternal } from "../../shell.ts";
+import { inDesktopShell, openExternal, shellCall } from "../../shell.ts";
 import type {
   ProviderAuthType,
   ProviderLoginEvent,
@@ -38,6 +38,9 @@ import { SettingsSubHeader } from "./SettingsSubHeader.tsx";
 interface LoginFlow {
   sessionId: string;
   snapshot: ProviderLoginSnapshot | undefined;
+  /** The desktop shell's local callback listener, when this flow uses one.
+   * The browser returns to it and the page relays the URL to the server. */
+  relay?: { id: string; redirectUri: string };
 }
 
 const LOGIN_POLL_MS = 1200;
@@ -119,19 +122,47 @@ export function ProviderDetail({
    * provider auth state (the server freshly resolved it). */
   useEffect(() => {
     if (!loginFlow) return;
+    const flow = loginFlow;
     let cancelled = false;
     const poll = async () => {
       try {
         const snapshot = await api.providerLoginPoll(
           providerId,
-          loginFlow.sessionId,
+          flow.sessionId,
         );
         if (cancelled) return;
         setLoginFlow((cur) => (cur ? { ...cur, snapshot } : cur));
         const terminal =
           snapshot.status !== "starting" && snapshot.status !== "waiting";
         if (!terminal) {
-          pollTimer.current = setTimeout(poll, LOGIN_POLL_MS);
+          // The desktop shell receives the browser's callback on this
+          // machine. Hand the URL to the flow as the prompt's answer; the
+          // visible field stays as the fallback when the relay fails.
+          if (
+            flow.relay !== undefined &&
+            snapshot.prompt?.type === "manual_code"
+          ) {
+            try {
+              const { url } = await shellCall<{ url: string | null }>(
+                "login-callback/take",
+                { id: flow.relay.id },
+              );
+              if (!cancelled && url !== null) {
+                await api.providerLoginRespond(
+                  providerId,
+                  flow.sessionId,
+                  snapshot.prompt.id,
+                  url,
+                );
+                setPromptValue("");
+              }
+            } catch {
+              // The paste field below still completes the flow.
+            }
+          }
+          if (!cancelled) {
+            pollTimer.current = setTimeout(poll, LOGIN_POLL_MS);
+          }
         }
       } catch (e) {
         if (!cancelled) {
@@ -148,6 +179,16 @@ export function ProviderDetail({
     // The sessionId identifies the flow; new snapshots arrive through the
     // functional update below without restarting the polling loop.
   }, [loginFlow?.sessionId]);
+
+  /** The shell listener lives only as long as the flow. A cancel, an error
+   * and a completed login all clear loginFlow, which closes it here. */
+  useEffect(() => {
+    const relay = loginFlow?.relay;
+    if (relay === undefined) return;
+    return () => {
+      void shellCall("login-callback/stop", { id: relay.id }).catch(() => {});
+    };
+  }, [loginFlow?.relay?.id]);
 
   /** React to the flow reaching a terminal state. */
   useEffect(() => {
@@ -188,10 +229,31 @@ export function ProviderDetail({
     setLoginBusy(true);
     setError(undefined);
     setNotice(undefined);
+    let relay: { id: string; redirectUri: string } | undefined;
     try {
-      const { sessionId } = await api.providerLogin(providerId, method);
-      setLoginFlow({ sessionId, snapshot: undefined });
+      if (method === "browser" && inDesktopShell() && remoteLogin) {
+        try {
+          relay = await shellCall<{ id: string; redirectUri: string }>(
+            "login-callback/start",
+          );
+        } catch {
+          // The server's own listener and the paste field remain.
+        }
+      }
+      const { sessionId } = await api.providerLogin(
+        providerId,
+        method,
+        relay?.redirectUri,
+      );
+      setLoginFlow({
+        sessionId,
+        snapshot: undefined,
+        ...(relay !== undefined ? { relay } : {}),
+      });
     } catch (e) {
+      if (relay !== undefined) {
+        void shellCall("login-callback/stop", { id: relay.id }).catch(() => {});
+      }
       setError(errorMessage(e));
     } finally {
       setLoginBusy(false);

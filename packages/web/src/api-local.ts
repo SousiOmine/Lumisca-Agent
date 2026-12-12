@@ -410,10 +410,17 @@ export const api = {
   /** Start an OAuth login flow; returns a session id to poll with
    * providerLoginPoll. The method is required: the two are not
    * interchangeable and the server never picks one. */
-  providerLogin: (providerId: string, method: ProviderLoginMethod) =>
+  providerLogin: (
+    providerId: string,
+    method: ProviderLoginMethod,
+    redirectUri?: string,
+  ) =>
     request<{ sessionId: string }>(`/api/providers/${providerId}/login`, {
       method: "POST",
-      body: JSON.stringify({ method }),
+      body: JSON.stringify({
+        method,
+        ...(redirectUri !== undefined ? { redirectUri } : {}),
+      }),
     }),
   providerLoginPoll: (providerId: string, sessionId: string) =>
     request<ProviderLoginSnapshot>(

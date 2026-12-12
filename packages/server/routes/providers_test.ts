@@ -142,11 +142,12 @@ function startLogin(
   app: ReturnType<typeof makeApp>,
   method: "browser" | "device_code" = "device_code",
   headers: Record<string, string> = {},
+  extra: Record<string, unknown> = {},
 ) {
   return app.request("/providers/openai-codex/login", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify({ method }),
+    body: JSON.stringify({ method, ...extra }),
   });
 }
 
@@ -304,6 +305,66 @@ test("browser login is refused remotely when the provider has no remote flow", a
     origin: "http://myserver.tailnet.ts.net:8000",
   });
   assertEquals(mismatch.status, 400);
+});
+
+test("a desktop client can supply its loopback callback", async () => {
+  for (const origin of ["http://tauri.localhost", "tauri://localhost"]) {
+    const fake = new FakeProviderApi();
+    fake.loginScript = (interaction) => {
+      assertEquals(
+        interaction.redirectUri,
+        "http://127.0.0.1:4321/auth/callback",
+      );
+      interaction.notify({
+        type: "auth_url",
+        url: "https://auth.openai.com/oauth/authorize?x=1",
+      });
+    };
+    const app = makeApp(fake);
+    const start = await startLogin(
+      app,
+      "browser",
+      { host: "myserver.tailnet.ts.net:8000", origin },
+      { redirectUri: "http://127.0.0.1:4321/auth/callback" },
+    );
+    assertEquals(start.status, 200, origin);
+    const { sessionId } = await start.json();
+    const snap = await pollUntil(app, sessionId, "done");
+    assertEquals(snap.events[0]?.type, "auth_url");
+  }
+});
+
+test("a client callback is only accepted in the documented shape", async () => {
+  const app = makeApp(new FakeProviderApi());
+  const desktop = {
+    host: "myserver.tailnet.ts.net:8000",
+    origin: "http://tauri.localhost",
+  };
+  for (const redirectUri of [
+    "http://localhost:4321/auth/callback",
+    "https://127.0.0.1:4321/auth/callback",
+    "http://127.0.0.1:4321/callback",
+    "http://127.0.0.1:4321/auth/callback?next=1",
+    "http://127.0.0.1:0/auth/callback",
+  ]) {
+    const res = await startLogin(app, "browser", desktop, { redirectUri });
+    assertEquals(res.status, 400, redirectUri);
+  }
+  // Only the desktop page runs a local listener.
+  const web = await startLogin(
+    app,
+    "browser",
+    {
+      host: "myserver.tailnet.ts.net:8000",
+      origin: "http://myserver.tailnet.ts.net:8000",
+    },
+    { redirectUri: "http://127.0.0.1:4321/auth/callback" },
+  );
+  assertEquals(web.status, 400);
+  const device = await startLogin(app, "device_code", desktop, {
+    redirectUri: "http://127.0.0.1:4321/auth/callback",
+  });
+  assertEquals(device.status, 400);
 });
 
 test("browser login from a remote page runs when the provider supports it", async () => {

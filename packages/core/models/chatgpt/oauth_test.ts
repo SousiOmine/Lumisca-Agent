@@ -307,6 +307,75 @@ test("a remote page finishes by pasting the callback URL", async () => {
   );
 });
 
+test("a client callback URI is used instead of the flow's listener", async () => {
+  const { privateKey, publicJwk } = await keyMaterial();
+  let nonce = "";
+  let tokenForm: URLSearchParams | undefined;
+  const fetchImpl: FetchLike = (input, init) => {
+    const url = String(input);
+    if (url === OIDC_URL) return Promise.resolve(discovery());
+    if (url === JWKS_URL) return Promise.resolve(json({ keys: [publicJwk] }));
+    if (url === TOKEN_URL) {
+      tokenForm = init?.body as URLSearchParams;
+      return signIdToken(
+        privateKey,
+        "oaiapp_test",
+        nonce,
+        "user@example.com",
+      ).then((idToken) =>
+        json({
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          id_token: idToken,
+          expires_in: 3600,
+          scope: CHATGPT_SCOPES.join(" "),
+        }),
+      );
+    }
+    return Promise.reject(new Error("unexpected request: " + url));
+  };
+
+  const redirectUri = "http://127.0.0.1:4321/auth/callback";
+  let authUrl: URL | undefined;
+  let prompted: AuthPrompt | undefined;
+  const interaction: AuthInteraction = {
+    signal: new AbortController().signal,
+    method: "browser",
+    redirectUri,
+    notify: (notice) => {
+      if (notice.type !== "auth_url" || typeof notice.url !== "string") return;
+      authUrl = new URL(notice.url);
+      nonce = authUrl.searchParams.get("nonce") ?? "";
+    },
+    prompt: (prompt) => {
+      prompted = prompt;
+      if (authUrl === undefined)
+        return Promise.reject(new Error("no auth URL"));
+      const callback = new URL(redirectUri);
+      callback.searchParams.set("code", "code-1");
+      callback.searchParams.set(
+        "state",
+        authUrl.searchParams.get("state") ?? "",
+      );
+      callback.searchParams.set("client_id", "oaiapp_test");
+      callback.searchParams.set("scope", CHATGPT_SCOPES.join(" "));
+      return Promise.resolve(callback.toString());
+    },
+  };
+
+  const result = await loginWithBrowser(interaction, {
+    fetch: fetchImpl,
+    hostId: "urn:uuid:host-1",
+  });
+
+  assertEquals(authUrl?.searchParams.get("redirect_uri"), redirectUri);
+  assertEquals(tokenForm?.get("redirect_uri"), redirectUri);
+  assertEquals(prompted?.type, "manual_code");
+  assert(prompted?.message.includes("自動で続行") ?? false);
+  assertEquals(result.tokens.accessToken, "access-1");
+  assertEquals(result.scopes, CHATGPT_SCOPES);
+});
+
 test("a pasted URL from another flow is refused and asked again", async () => {
   const { privateKey, publicJwk } = await keyMaterial();
   let nonce = "";

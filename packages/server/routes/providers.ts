@@ -97,6 +97,57 @@ function pageIsLocal(c: Context): boolean {
   }
 }
 
+/** Whether the request came from the desktop shell's bundled page. Only that
+ * page runs a loopback listener on the client machine, so only it may name
+ * the callback the browser returns to. */
+function fromDesktopShell(c: Context): boolean {
+  const origin = c.req.header("origin");
+  if (origin === undefined) return false;
+  try {
+    const url = new URL(origin);
+    return (
+      (url.protocol === "tauri:" && url.hostname === "localhost") ||
+      (url.protocol === "http:" && url.hostname === "tauri.localhost")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The client's callback URI. Sign in with ChatGPT requires an HTTP loopback
+ * callback on 127.0.0.1 with the path /auth/callback; only the port may
+ * vary. Rejecting everything else keeps the code exchange bound to a URI the
+ * server chose the shape of. */
+function requireClientCallback(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    throw new AppError("redirectUri must be a string", 400);
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new AppError("redirectUri must be a URL", 400);
+  }
+  if (
+    url.protocol !== "http:" ||
+    url.hostname !== "127.0.0.1" ||
+    url.port === "" ||
+    url.port === "0" ||
+    url.pathname !== "/auth/callback" ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
+    throw new AppError(
+      "redirectUri must be http://127.0.0.1:<port>/auth/callback",
+      400,
+    );
+  }
+  return url.toString();
+}
+
 /** The provider routes and the one resource they own: the OAuth login
  * sessions, whose polls hold timers and can still write a credential after
  * the server said it stopped. Returned together so a caller cannot take the
@@ -255,7 +306,9 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
     if (oauth === undefined) {
       throw new AppError(`${id} does not support OAuth login`, 400);
     }
-    const body = await parseBody<{ method?: unknown }>(c);
+    const body = await parseBody<{ method?: unknown; redirectUri?: unknown }>(
+      c,
+    );
     const method = body?.method;
     if (method !== "browser" && method !== "device_code") {
       throw new AppError('method must be "browser" or "device_code"', 400);
@@ -265,6 +318,27 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
         `${id} does not support the ${method} login method`,
         400,
       );
+    }
+    const clientRedirectUri = requireClientCallback(body?.redirectUri);
+    if (clientRedirectUri !== undefined) {
+      if (method !== "browser") {
+        throw new AppError(
+          "redirectUri is only available for the browser login method",
+          400,
+        );
+      }
+      if (oauth.remote !== true) {
+        throw new AppError(
+          "this provider does not support a client callback",
+          400,
+        );
+      }
+      if (!fromDesktopShell(c)) {
+        throw new AppError(
+          "redirectUri is only available in the desktop app",
+          400,
+        );
+      }
     }
     const remotePage = method === "browser" && !pageIsLocal(c);
     if (remotePage && oauth.remote !== true) {
@@ -285,6 +359,7 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
       method,
       (interaction) => core.loginProvider(id, "oauth", interaction),
       remotePage,
+      clientRedirectUri,
     );
     return c.json({ sessionId: session.sessionId });
   });

@@ -293,6 +293,11 @@ export interface AuthInteraction {
    * A browser flow's loopback callback cannot reach it, so a flow that
    * supports this asks the user for the redirect URL instead. */
   remotePage?: boolean;
+  /** A loopback callback URI chosen by the client that drives the flow
+   * (the desktop shell's local listener). When present, the flow uses this
+   * URI instead of starting its own listener; the client relays the
+   * browser's redirect back through the manual prompt. */
+  redirectUri?: string;
   /** Abort the flow (user cancelled). */
   abort?(): void;
   signal: AbortSignal;
