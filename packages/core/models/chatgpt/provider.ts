@@ -41,6 +41,10 @@ import {
   revokeChatGptToken,
   splitScopes,
 } from "./oauth.ts";
+import {
+  chatGptCredentialFile,
+  parseChatGptCredentialFile,
+} from "./transfer.ts";
 
 /** Display name of the provider in settings and pickers. */
 export const CHATGPT_PROVIDER_NAME = "ChatGPT";
@@ -170,6 +174,39 @@ export function chatgptProvider(deps: ChatGptProviderDeps): Provider {
     return credential;
   }
 
+  /** Store a credential another installation exported. The target keeps
+   * its own host ID; the file's host ID is diagnostic only. An expired
+   * access token is renewed before the model list is read, so a file moved
+   * after a long trip still imports. */
+  async function importCredential(file: unknown): Promise<Credential> {
+    const imported = parseChatGptCredentialFile(file);
+    const hostId = getOrCreateHostId(deps.settings);
+    const refreshToken = imported.refreshToken;
+    let credential: ChatGptCredential = {
+      type: "oauth",
+      token: imported.accessToken,
+      refreshToken,
+      clientId: imported.clientId,
+      hostId,
+      subject: imported.subject,
+      scopes: imported.scopes,
+      ...(imported.idToken !== undefined ? { idToken: imported.idToken } : {}),
+      ...(imported.expiresAt !== undefined
+        ? { expiresAt: imported.expiresAt }
+        : {}),
+      ...(imported.email !== undefined ? { email: imported.email } : {}),
+    };
+    if (
+      credential.expiresAt !== undefined &&
+      credential.expiresAt <= Date.now() + CHATGPT_REFRESH_MARGIN_MS
+    ) {
+      credential = await refresh(credential, refreshToken);
+    }
+    models = await fetchChatGptModels(fetchImpl, { token: credential.token });
+    saveChatGptModels(deps.settings, models);
+    return credential;
+  }
+
   async function logout(
     credential: OAuthCredential | undefined,
   ): Promise<string | undefined> {
@@ -201,8 +238,10 @@ export function chatgptProvider(deps: ChatGptProviderDeps): Provider {
       oauth: {
         name: CHATGPT_PROVIDER_NAME,
         methods: ["browser"],
-        remote: true,
+        transfer: true,
         login,
+        exportCredential: (credential) => chatGptCredentialFile(credential),
+        importCredential,
         logout,
       },
     },

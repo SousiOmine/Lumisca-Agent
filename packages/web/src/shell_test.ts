@@ -120,6 +120,12 @@ test("saveFile names the displayed server's file and the suggested name", async 
       "https://host.example/api/sessions/s/attachment/a?token=t",
     );
     assertEquals(requested?.searchParams.get("name"), "report 1.txt");
+    await saveFile(
+      "https://host.example/api/providers/openai-codex/credential?token=t",
+      "credential.json",
+      { secret: true },
+    );
+    assertEquals(requested?.searchParams.get("secret"), "1");
   } finally {
     globalThis.fetch = originalFetch;
     if (originalBridge === undefined) delete globalThis.__LUMISCA_BRIDGE__;

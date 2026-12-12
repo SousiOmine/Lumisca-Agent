@@ -152,10 +152,15 @@ export interface OAuthAuth {
   /** Sign-in methods the flow can run, in the order the UI offers them.
    * A provider with more than one has to be told which one to run. */
   methods: readonly ProviderLoginMethod[];
-  /** Whether the browser flow can finish from a page on another machine by
-   * accepting the redirect URL instead of the loopback callback. */
-  remote?: boolean;
+  /** Whether the stored credential can be exported for another installation
+   * and imported there (the self-hosted VM path of Sign in with ChatGPT). */
+  transfer?: boolean;
   login(interaction: AuthInteraction): Promise<Credential>;
+  /** Build the protected file another installation imports. */
+  exportCredential?(credential: OAuthCredential): unknown;
+  /** Validate and convert a file another installation exported. The target
+   * installation keeps its own host ID. */
+  importCredential?(file: unknown): Promise<Credential>;
   /** End the provider-side session before the local credential is deleted.
    * Resolves to a warning when the remote revocation could not be
    * confirmed; the local credential is removed either way. */
@@ -288,16 +293,6 @@ export interface AuthInteraction {
    * server never picks one on the flow's behalf: a flow that supports more
    * than one method refuses to start without it. */
   method?: ProviderLoginMethod;
-  /** True when the page driving the flow is not on this machine (the
-   * desktop app showing a remote server, or a browser on another machine).
-   * A browser flow's loopback callback cannot reach it, so a flow that
-   * supports this asks the user for the redirect URL instead. */
-  remotePage?: boolean;
-  /** A loopback callback URI chosen by the client that drives the flow
-   * (the desktop shell's local listener). When present, the flow uses this
-   * URI instead of starting its own listener; the client relays the
-   * browser's redirect back through the manual prompt. */
-  redirectUri?: string;
   /** Abort the flow (user cancelled). */
   abort?(): void;
   signal: AbortSignal;

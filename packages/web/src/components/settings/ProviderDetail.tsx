@@ -3,6 +3,7 @@ import {
   IconCheck,
   IconCircleDashed,
   IconCopy,
+  IconDownload,
   IconEdit,
   IconExternalLink,
   IconLoader2,
@@ -10,6 +11,7 @@ import {
   IconLogout,
   IconSend,
   IconTrash,
+  IconUpload,
   IconX,
 } from "@tabler/icons-preact";
 // Since preact 11 the JSX namespace carries only the intrinsic elements;
@@ -17,13 +19,13 @@ import {
 import type { TargetedEvent, TargetedKeyboardEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api.ts";
-import { apiBase } from "../../api-client.ts";
+import { apiBase, withToken } from "../../api-client.ts";
 import { confirmAction } from "../../confirm.ts";
 import { useAsyncEffect } from "../../hooks/useAsync.ts";
 import { useSavedNotice } from "../../hooks/useSave.ts";
 import { useT } from "../../i18n.ts";
 import { useProviderModels, useUserProviders } from "../../providers.ts";
-import { inDesktopShell, openExternal, shellCall } from "../../shell.ts";
+import { openExternal, saveFile, saveFileSupported } from "../../shell.ts";
 import type {
   ProviderAuthType,
   ProviderLoginEvent,
@@ -38,9 +40,6 @@ import { SettingsSubHeader } from "./SettingsSubHeader.tsx";
 interface LoginFlow {
   sessionId: string;
   snapshot: ProviderLoginSnapshot | undefined;
-  /** The desktop shell's local callback listener, when this flow uses one.
-   * The browser returns to it and the page relays the URL to the server. */
-  relay?: { id: string; redirectUri: string };
 }
 
 const LOGIN_POLL_MS = 1200;
@@ -79,6 +78,9 @@ export function ProviderDetail({
   const [loginFlow, setLoginFlow] = useState<LoginFlow | undefined>();
   const [loginBusy, setLoginBusy] = useState(false);
   const [promptValue, setPromptValue] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const credentialFile = useRef<HTMLInputElement | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -103,7 +105,7 @@ export function ProviderDetail({
   const loginMethods = provider?.loginMethods ?? [];
   const browserLogin = loginMethods.includes("browser");
   const deviceLogin = loginMethods.includes("device_code");
-  const remoteLogin = provider?.remoteLogin === true;
+  const credentialTransfer = provider?.credentialTransfer === true;
   /** The page's own host is not the server's when the desktop shell shows a
    * remote server, so the API origin decides where the page really is. */
   const pageHost = (() => {
@@ -116,53 +118,25 @@ export function ProviderDetail({
     }
   })();
   const localPage = isLoopbackHost(pageHost);
-  const canBrowserLogin = browserLogin && (localPage || remoteLogin);
+  const canBrowserLogin = browserLogin && localPage;
 
   /** Poll the running flow until it settles; on completion reload the
    * provider auth state (the server freshly resolved it). */
   useEffect(() => {
     if (!loginFlow) return;
-    const flow = loginFlow;
     let cancelled = false;
     const poll = async () => {
       try {
         const snapshot = await api.providerLoginPoll(
           providerId,
-          flow.sessionId,
+          loginFlow.sessionId,
         );
         if (cancelled) return;
         setLoginFlow((cur) => (cur ? { ...cur, snapshot } : cur));
         const terminal =
           snapshot.status !== "starting" && snapshot.status !== "waiting";
         if (!terminal) {
-          // The desktop shell receives the browser's callback on this
-          // machine. Hand the URL to the flow as the prompt's answer; the
-          // visible field stays as the fallback when the relay fails.
-          if (
-            flow.relay !== undefined &&
-            snapshot.prompt?.type === "manual_code"
-          ) {
-            try {
-              const { url } = await shellCall<{ url: string | null }>(
-                "login-callback/take",
-                { id: flow.relay.id },
-              );
-              if (!cancelled && url !== null) {
-                await api.providerLoginRespond(
-                  providerId,
-                  flow.sessionId,
-                  snapshot.prompt.id,
-                  url,
-                );
-                setPromptValue("");
-              }
-            } catch {
-              // The paste field below still completes the flow.
-            }
-          }
-          if (!cancelled) {
-            pollTimer.current = setTimeout(poll, LOGIN_POLL_MS);
-          }
+          pollTimer.current = setTimeout(poll, LOGIN_POLL_MS);
         }
       } catch (e) {
         if (!cancelled) {
@@ -179,16 +153,6 @@ export function ProviderDetail({
     // The sessionId identifies the flow; new snapshots arrive through the
     // functional update below without restarting the polling loop.
   }, [loginFlow?.sessionId]);
-
-  /** The shell listener lives only as long as the flow. A cancel, an error
-   * and a completed login all clear loginFlow, which closes it here. */
-  useEffect(() => {
-    const relay = loginFlow?.relay;
-    if (relay === undefined) return;
-    return () => {
-      void shellCall("login-callback/stop", { id: relay.id }).catch(() => {});
-    };
-  }, [loginFlow?.relay?.id]);
 
   /** React to the flow reaching a terminal state. */
   useEffect(() => {
@@ -229,31 +193,10 @@ export function ProviderDetail({
     setLoginBusy(true);
     setError(undefined);
     setNotice(undefined);
-    let relay: { id: string; redirectUri: string } | undefined;
     try {
-      if (method === "browser" && inDesktopShell() && remoteLogin) {
-        try {
-          relay = await shellCall<{ id: string; redirectUri: string }>(
-            "login-callback/start",
-          );
-        } catch {
-          // The server's own listener and the paste field remain.
-        }
-      }
-      const { sessionId } = await api.providerLogin(
-        providerId,
-        method,
-        relay?.redirectUri,
-      );
-      setLoginFlow({
-        sessionId,
-        snapshot: undefined,
-        ...(relay !== undefined ? { relay } : {}),
-      });
+      const { sessionId } = await api.providerLogin(providerId, method);
+      setLoginFlow({ sessionId, snapshot: undefined });
     } catch (e) {
-      if (relay !== undefined) {
-        void shellCall("login-callback/stop", { id: relay.id }).catch(() => {});
-      }
       setError(errorMessage(e));
     } finally {
       setLoginBusy(false);
@@ -286,6 +229,67 @@ export function ProviderDetail({
       setPromptValue("");
     } catch (e) {
       setError(errorMessage(e));
+    }
+  };
+
+  /** Save the protected credential file. The desktop shell asks for a
+   * destination and writes the server's bytes; a browser downloads it. */
+  const exportCredential = async () => {
+    setExporting(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const name = "lumisca-chatgpt-credential.json";
+      if (saveFileSupported()) {
+        const result = await saveFile(
+          withToken(`/api/providers/${providerId}/credential`),
+          name,
+          { secret: true },
+        );
+        if (result.status === "saved") {
+          setNotice(t("settings.provider.exportDone"));
+        } else if (result.status !== "cancelled") {
+          setError(result.detail ?? t("settings.provider.exportFailed"));
+        }
+        return;
+      }
+      const file = await api.providerCredentialExport(providerId);
+      const blob = new Blob([JSON.stringify(file, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice(t("settings.provider.exportDone"));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const importCredential = async (file: File) => {
+    setImporting(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch {
+        throw new Error(t("settings.provider.importInvalid"));
+      }
+      await api.providerCredentialImport(providerId, parsed);
+      setNotice(t("settings.provider.importDone"));
+      await load();
+      reloadProviders();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -425,9 +429,9 @@ export function ProviderDetail({
     // written as a literal in each branch: preact's JSX types make the
     // input attributes a union discriminated by `type` (its ARIA role
     // rules), and a `"text" | "password"` value cannot pick one member.
-    // The flow's question names the field. A manual_code prompt shows that
-    // question because the paste instruction is the whole point; text and
-    // secret prompts keep the placeholder as their only caption.
+    // The flow's question names the field. A manual_code prompt shows its
+    // message because it carries an instruction; text and secret prompts
+    // keep the placeholder as their only caption.
     const field = {
       placeholder: prompt.placeholder,
       "aria-label": prompt.message,
@@ -563,9 +567,56 @@ export function ProviderDetail({
                 <p className="settings-note">
                   {localPage
                     ? t("settings.provider.loginHint")
-                    : remoteLogin && browserLogin
-                      ? t("settings.provider.loginRemotePasteHint")
-                      : t("settings.provider.loginRemoteHint")}
+                    : credentialTransfer
+                      ? t("settings.provider.loginRemoteHint")
+                      : t("settings.provider.loginServerMachineHint")}
+                </p>
+              </div>
+            )}
+
+            {isOAuth && credentialTransfer && (
+              <div className="stack-8">
+                {auth.configured && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={exportCredential}
+                    disabled={exporting || importing}
+                  >
+                    {exporting ? (
+                      <IconLoader2 size={14} className="spin" />
+                    ) : (
+                      <IconDownload size={14} />
+                    )}
+                    {t("settings.provider.exportCredential")}
+                  </button>
+                )}
+                <input
+                  ref={credentialFile}
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: "none" }}
+                  onChange={(event: TargetedEvent<HTMLInputElement, Event>) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (file !== undefined) void importCredential(file);
+                    event.currentTarget.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => credentialFile.current?.click()}
+                  disabled={exporting || importing}
+                >
+                  {importing ? (
+                    <IconLoader2 size={14} className="spin" />
+                  ) : (
+                    <IconUpload size={14} />
+                  )}
+                  {t("settings.provider.importCredential")}
+                </button>
+                <p className="settings-note">
+                  {t("settings.provider.credentialTransferHint")}
                 </p>
               </div>
             )}

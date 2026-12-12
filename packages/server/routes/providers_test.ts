@@ -18,7 +18,13 @@ import { jsonError } from "./util.ts";
  * real core does after `models.login`. */
 class FakeProviderApi implements ProviderApi {
   oauthProviders = new Set(["openai-codex"]);
-  oauthRemote = true;
+  oauthTransfer = true;
+  exportedCredential: unknown = {
+    version: 1,
+    provider: "openai-codex",
+    clientId: "oaiapp_test",
+  };
+  imported: unknown[] = [];
   loggedIn = new Set<string>();
   /** Providers whose auth resolves through an ambient env var (the SDK
    * resolves them, but they are not stored in Lumisca). */
@@ -41,7 +47,7 @@ class FakeProviderApi implements ProviderApi {
                 oauth: {
                   name: id,
                   methods: ["browser", "device_code"] as const,
-                  remote: this.oauthRemote,
+                  transfer: this.oauthTransfer,
                   login: () => Promise.reject(new Error("unused")),
                 },
               }
@@ -89,6 +95,16 @@ class FakeProviderApi implements ProviderApi {
   ): Promise<void> {
     if (!this.loginScript) throw new Error("no login script set");
     await this.loginScript(interaction);
+    this.loggedIn.add(providerId);
+  }
+  exportProviderCredential(): Promise<unknown> {
+    return Promise.resolve(this.exportedCredential);
+  }
+  async importProviderCredential(
+    providerId: string,
+    file: unknown,
+  ): Promise<void> {
+    this.imported.push(file);
     this.loggedIn.add(providerId);
   }
   logoutProvider(providerId: string): Promise<string | undefined> {
@@ -142,12 +158,11 @@ function startLogin(
   app: ReturnType<typeof makeApp>,
   method: "browser" | "device_code" = "device_code",
   headers: Record<string, string> = {},
-  extra: Record<string, unknown> = {},
 ) {
   return app.request("/providers/openai-codex/login", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify({ method, ...extra }),
+    body: JSON.stringify({ method }),
   });
 }
 
@@ -188,7 +203,7 @@ test("/providers exposes authType per provider", async () => {
       configured: false,
       authType: "oauth",
       loginMethods: ["browser", "device_code"],
-      remoteLogin: true,
+      credentialTransfer: true,
       userDefined: false,
     },
     {
@@ -291,10 +306,8 @@ test("login needs an explicit method", async () => {
   assertEquals(unknown.status, 400);
 });
 
-test("browser login is refused remotely when the provider has no remote flow", async () => {
-  const fake = new FakeProviderApi();
-  fake.oauthRemote = false;
-  const app = makeApp(fake);
+test("browser login is refused for a page that is not on this machine", async () => {
+  const app = makeApp(new FakeProviderApi());
   const remote = await startLogin(app, "browser", {
     host: "myserver.tailnet.ts.net:8000",
     origin: "http://myserver.tailnet.ts.net:8000",
@@ -307,97 +320,10 @@ test("browser login is refused remotely when the provider has no remote flow", a
   assertEquals(mismatch.status, 400);
 });
 
-test("a desktop client can supply its loopback callback", async () => {
-  for (const origin of ["http://tauri.localhost", "tauri://localhost"]) {
-    const fake = new FakeProviderApi();
-    fake.loginScript = (interaction) => {
-      assertEquals(
-        interaction.redirectUri,
-        "http://127.0.0.1:4321/auth/callback",
-      );
-      interaction.notify({
-        type: "auth_url",
-        url: "https://auth.openai.com/oauth/authorize?x=1",
-      });
-    };
-    const app = makeApp(fake);
-    const start = await startLogin(
-      app,
-      "browser",
-      { host: "myserver.tailnet.ts.net:8000", origin },
-      { redirectUri: "http://127.0.0.1:4321/auth/callback" },
-    );
-    assertEquals(start.status, 200, origin);
-    const { sessionId } = await start.json();
-    const snap = await pollUntil(app, sessionId, "done");
-    assertEquals(snap.events[0]?.type, "auth_url");
-  }
-});
-
-test("a client callback is only accepted in the documented shape", async () => {
-  const app = makeApp(new FakeProviderApi());
-  const desktop = {
-    host: "myserver.tailnet.ts.net:8000",
-    origin: "http://tauri.localhost",
-  };
-  for (const redirectUri of [
-    "http://localhost:4321/auth/callback",
-    "https://127.0.0.1:4321/auth/callback",
-    "http://127.0.0.1:4321/callback",
-    "http://127.0.0.1:4321/auth/callback?next=1",
-    "http://127.0.0.1:0/auth/callback",
-  ]) {
-    const res = await startLogin(app, "browser", desktop, { redirectUri });
-    assertEquals(res.status, 400, redirectUri);
-  }
-  // Only the desktop page runs a local listener.
-  const web = await startLogin(
-    app,
-    "browser",
-    {
-      host: "myserver.tailnet.ts.net:8000",
-      origin: "http://myserver.tailnet.ts.net:8000",
-    },
-    { redirectUri: "http://127.0.0.1:4321/auth/callback" },
-  );
-  assertEquals(web.status, 400);
-  const device = await startLogin(app, "device_code", desktop, {
-    redirectUri: "http://127.0.0.1:4321/auth/callback",
-  });
-  assertEquals(device.status, 400);
-});
-
-test("browser login from a remote page runs when the provider supports it", async () => {
-  const fake = new FakeProviderApi();
-  fake.loginScript = (interaction) => {
-    assertEquals(interaction.method, "browser");
-    assertEquals(interaction.remotePage, true);
-    interaction.notify({
-      type: "auth_url",
-      url: "https://auth.openai.com/oauth/authorize?x=1",
-    });
-  };
-  const app = makeApp(fake);
-  const start = await startLogin(app, "browser", {
-    host: "myserver.tailnet.ts.net:8000",
-    origin: "http://myserver.tailnet.ts.net:8000",
-  });
-  assertEquals(start.status, 200);
-  const { sessionId } = await start.json();
-  const snap = await pollUntil(app, sessionId, "done");
-  assertEquals(snap.events, [
-    {
-      type: "auth_url",
-      url: "https://auth.openai.com/oauth/authorize?x=1",
-    },
-  ]);
-});
-
 test("browser login runs when the page is on this machine", async () => {
   const fake = new FakeProviderApi();
   fake.loginScript = (interaction) => {
     assertEquals(interaction.method, "browser");
-    assertEquals(interaction.remotePage, false);
     interaction.notify({
       type: "auth_url",
       url: "https://auth.openai.com/oauth/authorize?x=1",
@@ -531,6 +457,69 @@ test("logout removes the credential and invalidates the auth cache", async () =>
     list.find((p: { id: string }) => p.id === "openai-codex").configured,
     false,
   );
+});
+
+test("a transferable provider exports its credential file", async () => {
+  const fake = new FakeProviderApi();
+  const app = makeApp(fake);
+  const res = await app.request("/providers/openai-codex/credential");
+  assertEquals(res.status, 200);
+  assertEquals(
+    res.headers.get("content-disposition"),
+    'attachment; filename="lumisca-chatgpt-credential.json"',
+  );
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  assertEquals(await res.json(), fake.exportedCredential);
+});
+
+test("an exported credential file imports and configures the provider", async () => {
+  const fake = new FakeProviderApi();
+  const app = makeApp(fake);
+  const file = {
+    version: 1,
+    provider: "openai-codex",
+    clientId: "oaiapp_test",
+  };
+  const res = await app.request("/providers/openai-codex/credential", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(file),
+  });
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true });
+  assertEquals(fake.imported, [file]);
+  const list = await (await app.request("/providers")).json();
+  assertEquals(list[0].configured, true);
+});
+
+test("a provider without credential transfer refuses both routes", async () => {
+  const fake = new FakeProviderApi();
+  fake.oauthTransfer = false;
+  const app = makeApp(fake);
+  const exported = await app.request("/providers/openai-codex/credential");
+  assertEquals(exported.status, 400);
+  const imported = await app.request("/providers/openai-codex/credential", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  assertEquals(imported.status, 400);
+});
+
+test("an import body must be JSON and small", async () => {
+  const app = makeApp(new FakeProviderApi());
+  const invalid = await app.request("/providers/openai-codex/credential", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "not json",
+  });
+  assertEquals(invalid.status, 400);
+  const tooLarge = await app.request("/providers/openai-codex/credential", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ value: "x".repeat(70 * 1024) }),
+  });
+  assertEquals(tooLarge.status, 413);
 });
 
 test("GET /providers/catalog reports the catalog status", async () => {

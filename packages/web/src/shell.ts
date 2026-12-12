@@ -233,12 +233,16 @@ export function saveFileSupported(): boolean {
 }
 
 /** Save one of the displayed server's files where the user picks. The URL
- * must be on that server; the shell refuses anything else. */
+ * must be on that server; the shell refuses anything else. `secret` writes
+ * the file owner-only on Unix (the credential export). */
 export async function saveFile(
   url: string,
   name: string,
+  options: { secret?: boolean } = {},
 ): Promise<SaveFileResult> {
-  return await shellCall<SaveFileResult>("save-file", { url, name });
+  const params: Record<string, string> = { url, name };
+  if (options.secret === true) params.secret = "1";
+  return await shellCall<SaveFileResult>("save-file", params);
 }
 
 /** Auto-update state of the app the page belongs to. Two producers share

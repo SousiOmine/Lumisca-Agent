@@ -114,9 +114,6 @@ pub(crate) struct AppState {
     /// The shell bridge's loopback listener. Its origin is injected into
     /// every page the main window loads, so the page can drive the shell.
     bridge: Mutex<Option<bridge_server::BridgeServer>>,
-    /// Loopback callback listeners for provider sign-in, one per flow the
-    /// page is driving (see bridge/login_callback.rs).
-    login_callbacks: Mutex<bridge::login_callback::Registry>,
     /// The folders this shell lends to the displayed conversation, and the
     /// child process that serves them (see share.rs).
     share: Mutex<share::ShareLender>,
@@ -177,7 +174,6 @@ pub fn run() {
                 startup_task: Mutex::new(None),
                 browser_lab: Mutex::new(lab),
                 bridge: Mutex::new(bridge),
-                login_callbacks: Mutex::new(crate::bridge::login_callback::Registry::default()),
                 share: Mutex::new(share::ShareLender::default()),
             });
             // The main window is defined in tauri.conf.json with

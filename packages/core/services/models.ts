@@ -208,6 +208,19 @@ export class ModelService {
     await this.models.login(providerId, type, interaction);
   }
 
+  /** The protected file another installation imports for this provider. */
+  async exportProviderCredential(providerId: string): Promise<unknown> {
+    return await this.models.exportCredential(providerId);
+  }
+
+  /** Store a credential file another installation exported. */
+  async importProviderCredential(
+    providerId: string,
+    file: unknown,
+  ): Promise<void> {
+    await this.models.importCredential(providerId, file);
+  }
+
   /** Remove the stored credential for a provider. Resolves to a warning
    * when the provider-side session could not be revoked. */
   async logoutProvider(providerId: string): Promise<string | undefined> {

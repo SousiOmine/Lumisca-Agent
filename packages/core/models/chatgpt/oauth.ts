@@ -150,9 +150,9 @@ export function getOrCreateHostId(settings: SettingsRepo): string {
 }
 
 /** Run the browser flow: a loopback listener on 127.0.0.1 receives the
- * callback, and the code is exchanged with the issued client ID. When the
- * page is remote the listener is unreachable, so the flow also accepts the
- * redirect URL the browser lands on; it carries the same code and state. */
+ * callback, and the code is exchanged with the issued client ID. The login
+ * runs where the browser is; a remote server imports the credential file a
+ * local installation exports (see transfer.ts). */
 export async function loginWithBrowser(
   interaction: AuthInteraction,
   options: ChatGptLoginOptions,
@@ -160,17 +160,10 @@ export async function loginWithBrowser(
   if (interaction.method !== undefined && interaction.method !== "browser") {
     throw new Error(`unsupported ChatGPT login method: ${interaction.method}`);
   }
-  const remote = interaction.remotePage === true;
-  const clientRedirectUri = interaction.redirectUri;
   const state = randomToken();
   const nonce = randomToken();
   const pkce = await createPkce();
-  const callback =
-    clientRedirectUri === undefined ? startCallbackServer(state) : undefined;
-  const redirectUri = clientRedirectUri ?? callback?.redirectUri;
-  if (redirectUri === undefined) {
-    throw new Error("the ChatGPT login has no callback URI");
-  }
+  const callback = startCallbackServer(state);
   try {
     const clientId = options.existing?.clientId ?? CHATGPT_DYNAMIC_CLIENT_ID;
     interaction.notify({
@@ -179,7 +172,7 @@ export async function loginWithBrowser(
         state,
         nonce,
         challenge: pkce.challenge,
-        redirectUri,
+        redirectUri: callback.redirectUri,
         clientId,
         hostId: options.hostId,
         ...(options.existing?.idToken !== undefined
@@ -190,22 +183,9 @@ export async function loginWithBrowser(
           : {}),
       }),
       instructions:
-        clientRedirectUri !== undefined
-          ? "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。認証が完了すると自動で続行します。"
-          : remote
-            ? "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをコピーして、この画面に貼り付けてください。"
-            : "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。",
+        "ブラウザでChatGPTにログインし、Lumiscaへのアクセスを許可してください。",
     });
-    let received: CallbackResult;
-    if (clientRedirectUri !== undefined) {
-      received = await waitForPastedUrl(interaction, state);
-    } else if (callback === undefined) {
-      throw new Error("the ChatGPT login has no callback listener");
-    } else if (remote) {
-      received = await waitForCallbackOrPastedUrl(interaction, state, callback);
-    } else {
-      received = await callback.waitForCallback(interaction.signal);
-    }
+    const received = await callback.waitForCallback(interaction.signal);
     const issuedClientId = options.existing?.clientId ?? received.clientId;
     if (
       issuedClientId === undefined ||
@@ -228,7 +208,7 @@ export async function loginWithBrowser(
       clientId: issuedClientId,
       code: received.code,
       verifier: pkce.verifier,
-      redirectUri,
+      redirectUri: callback.redirectUri,
       signal: interaction.signal,
     });
     const idToken = tokens.idToken;
@@ -252,7 +232,7 @@ export async function loginWithBrowser(
       newRegistration: options.existing === undefined,
     };
   } finally {
-    await callback?.close();
+    await callback.close();
   }
 }
 
@@ -517,129 +497,6 @@ function startCallbackServer(state: string): CallbackServer {
       if (closed) return;
       closed = true;
       server.stop(true);
-    },
-  };
-}
-
-/** Finish a remote browser flow. The loopback listener still runs for the
- * case where the browser happens to be on this machine, while the prompt
- * accepts the URL the browser lands on when it is not. The first answer
- * wins; the other is abandoned with the login session. */
-async function waitForCallbackOrPastedUrl(
-  interaction: AuthInteraction,
-  state: string,
-  callback: CallbackServer,
-): Promise<CallbackResult> {
-  const localAbort = new AbortController();
-  const abortLocal = () =>
-    localAbort.abort(interaction.signal.reason ?? new Error("login finished"));
-  if (interaction.signal.aborted) abortLocal();
-  else interaction.signal.addEventListener("abort", abortLocal, { once: true });
-
-  const local = callback.waitForCallback(localAbort.signal);
-  local.catch(() => {
-    // The pasted URL may win; its rejection is not the caller's answer.
-  });
-
-  const pasted = promptForCallbackUrl(
-    interaction,
-    state,
-    "ブラウザに「このサイトにアクセスできません」と表示されたら、アドレスバーのURLをそのまま貼り付けてください。",
-  );
-  pasted.catch(() => {
-    // The loopback callback may win; see the local promise above.
-  });
-
-  try {
-    return await Promise.race([local, pasted]);
-  } finally {
-    abortLocal();
-    interaction.signal.removeEventListener("abort", abortLocal);
-  }
-}
-
-/** Finish a flow whose callback listener lives on the client machine. The
- * client relays the browser's redirect through the prompt; there is no
- * local listener to race against. */
-async function waitForPastedUrl(
-  interaction: AuthInteraction,
-  state: string,
-): Promise<CallbackResult> {
-  return await promptForCallbackUrl(
-    interaction,
-    state,
-    "ブラウザでの認証が完了すると自動で続行します。完了しない場合は、ブラウザに表示されたURLをそのまま貼り付けてください。",
-  );
-}
-
-/** Ask for the redirected URL until it parses and carries this flow's
- * state. A wrong URL is a retry, not a failed login. */
-async function promptForCallbackUrl(
-  interaction: AuthInteraction,
-  state: string,
-  firstMessage: string,
-): Promise<CallbackResult> {
-  let message = firstMessage;
-  for (;;) {
-    const value = await interaction.prompt({
-      type: "manual_code",
-      message,
-      placeholder: "http://127.0.0.1:.../auth/callback?code=...",
-    });
-    const parsed = parseCallbackUrl(value, state);
-    if (parsed.kind === "result") return parsed.result;
-    message = `${parsed.message} ブラウザのアドレスバーからURL全体をコピーして貼り付けてください。`;
-  }
-}
-
-/** Read a redirect URL the user pasted from the browser's address bar. The
- * state is the flow's own, so a URL from another flow (or another user) is
- * refused instead of exchanged. */
-function parseCallbackUrl(
-  value: string,
-  state: string,
-):
-  | { kind: "result"; result: CallbackResult }
-  | { kind: "retry"; message: string } {
-  let url: URL;
-  try {
-    url = new URL(value.trim());
-  } catch {
-    return {
-      kind: "retry",
-      message: "URLの形式が正しくありません。",
-    };
-  }
-  if (url.searchParams.get("state") !== state) {
-    return {
-      kind: "retry",
-      message: "認証状態が一致しません。ログインを最初からやり直してください。",
-    };
-  }
-  const error = url.searchParams.get("error");
-  if (error !== null) {
-    const description = url.searchParams.get("error_description") ?? "";
-    throw new Error(
-      `ChatGPTの認可が拒否されました: ${error}${
-        description === "" ? "" : `: ${description}`
-      }`,
-    );
-  }
-  const code = url.searchParams.get("code");
-  if (code === null) {
-    return {
-      kind: "retry",
-      message: "認証コードがありません。",
-    };
-  }
-  const clientId = url.searchParams.get("client_id") ?? undefined;
-  const scope = url.searchParams.get("scope") ?? undefined;
-  return {
-    kind: "result",
-    result: {
-      code,
-      ...(clientId !== undefined ? { clientId } : {}),
-      ...(scope !== undefined ? { scope } : {}),
     },
   };
 }

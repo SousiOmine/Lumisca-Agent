@@ -56,6 +56,10 @@ export interface ProviderApi {
     interaction: AuthInteraction,
   ): Promise<void>;
   logoutProvider(providerId: string): Promise<string | undefined>;
+  /** The protected file another installation imports for this provider. */
+  exportProviderCredential(providerId: string): Promise<unknown>;
+  /** Store a credential file another installation exported. */
+  importProviderCredential(providerId: string, file: unknown): Promise<void>;
   /** Whether the provider was added by the user (OpenAI-compatible custom
    * provider) rather than built in or from env/models.json config. */
   isUserProvider(providerId: string): boolean;
@@ -79,10 +83,10 @@ export interface ProviderApi {
 }
 
 /** Whether the page that asked lives on this machine: both the request's
- * Host and the page's Origin are loopback. The browser sign-in normally
- * finishes at a callback on the server's own 127.0.0.1. A page elsewhere
- * cannot receive it, so the flow is told the page is remote and may accept
- * the redirect URL the browser lands on instead. */
+ * Host and the page's Origin are loopback. The browser sign-in finishes at a
+ * callback on the server's own 127.0.0.1, so a page opened elsewhere cannot
+ * receive it. That page imports the credential a local installation
+ * exported instead. */
 function pageIsLocal(c: Context): boolean {
   if (!isLoopbackHost(hostnameOf(c.req.header("host")))) return false;
   const origin = c.req.header("origin");
@@ -95,57 +99,6 @@ function pageIsLocal(c: Context): boolean {
   } catch {
     return false;
   }
-}
-
-/** Whether the request came from the desktop shell's bundled page. Only that
- * page runs a loopback listener on the client machine, so only it may name
- * the callback the browser returns to. */
-function fromDesktopShell(c: Context): boolean {
-  const origin = c.req.header("origin");
-  if (origin === undefined) return false;
-  try {
-    const url = new URL(origin);
-    return (
-      (url.protocol === "tauri:" && url.hostname === "localhost") ||
-      (url.protocol === "http:" && url.hostname === "tauri.localhost")
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** The client's callback URI. Sign in with ChatGPT requires an HTTP loopback
- * callback on 127.0.0.1 with the path /auth/callback; only the port may
- * vary. Rejecting everything else keeps the code exchange bound to a URI the
- * server chose the shape of. */
-function requireClientCallback(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "string") {
-    throw new AppError("redirectUri must be a string", 400);
-  }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new AppError("redirectUri must be a URL", 400);
-  }
-  if (
-    url.protocol !== "http:" ||
-    url.hostname !== "127.0.0.1" ||
-    url.port === "" ||
-    url.port === "0" ||
-    url.pathname !== "/auth/callback" ||
-    url.search !== "" ||
-    url.hash !== "" ||
-    url.username !== "" ||
-    url.password !== ""
-  ) {
-    throw new AppError(
-      "redirectUri must be http://127.0.0.1:<port>/auth/callback",
-      400,
-    );
-  }
-  return url.toString();
 }
 
 /** The provider routes and the one resource they own: the OAuth login
@@ -215,7 +168,9 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
           ...(p.auth.oauth !== undefined
             ? {
                 loginMethods: p.auth.oauth.methods,
-                ...(p.auth.oauth.remote === true ? { remoteLogin: true } : {}),
+                ...(p.auth.oauth.transfer === true
+                  ? { credentialTransfer: true }
+                  : {}),
               }
             : {}),
           userDefined: core.isUserProvider(p.id),
@@ -291,9 +246,9 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
   // providers). The flow runs server-side; the client polls the session
   // until it settles and answers any prompt the flow forwards. The sign-in
   // method is the client's: no default is chosen here, because the two
-  // methods are not interchangeable. A provider that supports a remote page
-  // finishes the browser flow by accepting the redirect URL the browser
-  // lands on; the flow is told whether the page is on this machine.
+  // methods are not interchangeable. The browser flow needs a page on this
+  // machine; a remote installation exports the credential another one
+  // imports.
   const loginSessions = new LoginSessions();
 
   app.post("/providers/:id/login", async (c) => {
@@ -306,9 +261,7 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
     if (oauth === undefined) {
       throw new AppError(`${id} does not support OAuth login`, 400);
     }
-    const body = await parseBody<{ method?: unknown; redirectUri?: unknown }>(
-      c,
-    );
+    const body = await parseBody<{ method?: unknown }>(c);
     const method = body?.method;
     if (method !== "browser" && method !== "device_code") {
       throw new AppError('method must be "browser" or "device_code"', 400);
@@ -319,34 +272,10 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
         400,
       );
     }
-    const clientRedirectUri = requireClientCallback(body?.redirectUri);
-    if (clientRedirectUri !== undefined) {
-      if (method !== "browser") {
-        throw new AppError(
-          "redirectUri is only available for the browser login method",
-          400,
-        );
-      }
-      if (oauth.remote !== true) {
-        throw new AppError(
-          "this provider does not support a client callback",
-          400,
-        );
-      }
-      if (!fromDesktopShell(c)) {
-        throw new AppError(
-          "redirectUri is only available in the desktop app",
-          400,
-        );
-      }
-    }
-    const remotePage = method === "browser" && !pageIsLocal(c);
-    if (remotePage && oauth.remote !== true) {
+    if (method === "browser" && !pageIsLocal(c)) {
       throw new AppError(
         "browser login needs the page to be opened on the server machine; " +
-          (oauth.methods.includes("device_code")
-            ? "use device_code"
-            : "this provider does not support signing in from another machine"),
+          "log in on a local Lumisca and import the exported credential here",
         400,
       );
     }
@@ -354,12 +283,8 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
     // concurrent polls (which OpenAI rate-limits with 429 errors).
     const active = loginSessions.getActive(id);
     if (active) return c.json({ sessionId: active.sessionId });
-    const session = loginSessions.create(
-      id,
-      method,
-      (interaction) => core.loginProvider(id, "oauth", interaction),
-      remotePage,
-      clientRedirectUri,
+    const session = loginSessions.create(id, method, (interaction) =>
+      core.loginProvider(id, "oauth", interaction),
     );
     return c.json({ sessionId: session.sessionId });
   });
@@ -411,6 +336,50 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
     const warning = await core.logoutProvider(id);
     invalidateAuth(id);
     return c.json(warning === undefined ? { ok: true } : { ok: true, warning });
+  });
+
+  // Credential transfer for a remote installation: the self-hosted VM path
+  // of Sign in with ChatGPT. The file carries the tokens; it is only
+  // offered by a provider whose OAuth flow implements the transfer hooks.
+  app.get("/providers/:id/credential", async (c) => {
+    const id = c.req.param("id");
+    const provider = core.listProviders().find((p) => p.id === id);
+    if (provider === undefined) {
+      throw notFound("Provider", id);
+    }
+    if (provider.auth.oauth?.transfer !== true) {
+      throw new AppError(`${id} does not support credential transfer`, 400);
+    }
+    const file = await core.exportProviderCredential(id);
+    return c.json(file, 200, {
+      "cache-control": "no-store",
+      "content-disposition":
+        'attachment; filename="lumisca-chatgpt-credential.json"',
+    });
+  });
+
+  app.post("/providers/:id/credential", async (c) => {
+    const id = c.req.param("id");
+    const provider = core.listProviders().find((p) => p.id === id);
+    if (provider === undefined) {
+      throw notFound("Provider", id);
+    }
+    if (provider.auth.oauth?.transfer !== true) {
+      throw new AppError(`${id} does not support credential transfer`, 400);
+    }
+    const text = await c.req.text();
+    if (text.length > 64 * 1024) {
+      throw new AppError("credential file is too large", 413);
+    }
+    let file: unknown;
+    try {
+      file = JSON.parse(text);
+    } catch {
+      throw new AppError("Invalid JSON body", 400);
+    }
+    await core.importProviderCredential(id, file);
+    invalidateAuth(id);
+    return c.json({ ok: true });
   });
 
   // --- user-defined OpenAI-compatible providers ----------------------------

@@ -57,8 +57,9 @@ fn failed(detail: String) -> BridgeReply {
     )
 }
 
-/// Save one file. Parameters: `url` (the server route, token included) and
-/// `name` (the name the dialog suggests).
+/// Save one file. Parameters: `url` (the server route, token included),
+/// `name` (the name the dialog suggests) and `secret` ("1" writes
+/// owner-only on Unix).
 pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
     let Some(url) = params.get("url") else {
         return bridge_error(StatusCode::BAD_REQUEST, "url is required");
@@ -66,6 +67,7 @@ pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
     let Some(name) = params.get("name") else {
         return bridge_error(StatusCode::BAD_REQUEST, "name is required");
     };
+    let secret = params.get("secret").as_deref() == Some("1");
     let Some(base) = display::current_base(app) else {
         return bridge_error(StatusCode::CONFLICT, "no server displayed");
     };
@@ -124,7 +126,7 @@ pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
         return outcome("cancelled");
     };
 
-    match write_to(&mut response, &destination) {
+    match write_to(&mut response, &destination, secret) {
         Ok(()) => saved(&destination),
         Err(error) => failed(error.to_string()),
     }
@@ -132,10 +134,21 @@ pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
 
 /// Write the response body to `destination` through a sibling `.part` file.
 /// A failed transfer leaves no half file at the name the reader picked.
-fn write_to(response: &mut reqwest::blocking::Response, destination: &Path) -> io::Result<()> {
+fn write_to(
+    response: &mut reqwest::blocking::Response,
+    destination: &Path,
+    secret: bool,
+) -> io::Result<()> {
     let part = part_path(destination);
     let result = (|| {
         let mut file = std::fs::File::create(&part)?;
+        if secret {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+            }
+        }
         io::copy(response, &mut file)?;
         file.flush()?;
         drop(file);

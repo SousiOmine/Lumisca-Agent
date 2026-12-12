@@ -222,6 +222,16 @@ export class ModelManager {
     return this.credentials.logout(providerId);
   }
 
+  /** The protected file another installation imports for a provider. */
+  exportCredential(providerId: string): Promise<unknown> {
+    return this.credentials.exportCredential(providerId);
+  }
+
+  /** Store a credential file another installation exported. */
+  importCredential(providerId: string, file: unknown): Promise<void> {
+    return this.credentials.importCredential(providerId, file);
+  }
+
   /** Replace a provider's stored API key. The credential store is the model
    * layer's (a key belongs to a provider, not to the settings table), so a
    * caller that may write keys uses this instead of reaching into

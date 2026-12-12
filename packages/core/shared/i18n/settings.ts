@@ -362,12 +362,40 @@ export const settings = {
     en: "Sign in with your subscription account.",
   },
   "settings.provider.loginRemoteHint": {
+    ja: "リモート接続では、ChatGPTにログインしたLumiscaで認証情報をエクスポートし、この画面でインポートしてください。",
+    en: "When connected remotely, export the credential from a Lumisca signed in to ChatGPT and import it here.",
+  },
+  "settings.provider.loginServerMachineHint": {
     ja: "ブラウザでのログインは、このサーバーと同じマシンで開いたページでのみ使えます。",
     en: "Browser sign-in works only on a page opened on the server machine.",
   },
-  "settings.provider.loginRemotePasteHint": {
-    ja: "リモート接続では、ブラウザで認証した後に表示されるURLをこの画面に貼り付けてログインします。",
-    en: "When connected remotely, paste the URL shown in your browser after signing in.",
+  "settings.provider.exportCredential": {
+    ja: "認証情報をエクスポート",
+    en: "Export credential",
+  },
+  "settings.provider.importCredential": {
+    ja: "認証情報をインポート",
+    en: "Import credential",
+  },
+  "settings.provider.exportDone": {
+    ja: "認証情報をエクスポートしました",
+    en: "Credential exported",
+  },
+  "settings.provider.exportFailed": {
+    ja: "認証情報をエクスポートできませんでした",
+    en: "Could not export the credential",
+  },
+  "settings.provider.importDone": {
+    ja: "認証情報をインポートしました",
+    en: "Credential imported",
+  },
+  "settings.provider.importInvalid": {
+    ja: "認証情報ファイルがJSONとして読めません。",
+    en: "The credential file is not readable as JSON.",
+  },
+  "settings.provider.credentialTransferHint": {
+    ja: "別のLumiscaでエクスポートしたファイルを選べます。ファイルには秘密情報が含まれるため、安全な場所に保存してください。",
+    en: "Choose a file exported by another Lumisca. The file contains secrets; keep it in a safe place.",
   },
   "settings.provider.authWaiting": {
     ja: "認証を待機中…",

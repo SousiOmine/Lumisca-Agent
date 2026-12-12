@@ -45,6 +45,16 @@ export class ProviderCredentials {
     return this.models.logout(providerId);
   }
 
+  /** The protected file another installation imports for this provider. */
+  exportCredential(providerId: string): Promise<unknown> {
+    return this.models.exportCredential(providerId);
+  }
+
+  /** Store a credential file another installation exported. */
+  async importCredential(providerId: string, file: unknown): Promise<void> {
+    await this.models.importCredential(providerId, file);
+  }
+
   /** Replace a provider's stored API key. The credential store is the model
    * layer's (a key belongs to a provider, not to the settings table), so a
    * caller that may write keys uses this instead of reaching into

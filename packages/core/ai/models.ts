@@ -125,6 +125,54 @@ export class LumiscaModels {
     return credential;
   }
 
+  /** Build the protected file another installation imports. */
+  async exportCredential(providerId: string): Promise<unknown> {
+    const provider = this.providers.get(providerId);
+    if (provider === undefined) {
+      throw new Error(`Provider not found: ${providerId}`);
+    }
+    const hook = provider.auth.oauth?.exportCredential;
+    if (hook === undefined) {
+      throw new Error(
+        `Provider ${providerId} does not support credential transfer`,
+      );
+    }
+    const credential = await this.credentials?.read(providerId);
+    if (credential?.type !== "oauth") {
+      throw new Error(
+        `Provider ${providerId} has no OAuth credential to export`,
+      );
+    }
+    return await hook(credential);
+  }
+
+  /** Validate and store a credential file another installation exported.
+   * The provider reads its models before this resolves, so a file that
+   * cannot authenticate leaves the current credential in place. */
+  async importCredential(
+    providerId: string,
+    file: unknown,
+  ): Promise<Credential> {
+    const provider = this.providers.get(providerId);
+    if (provider === undefined) {
+      throw new Error(`Provider not found: ${providerId}`);
+    }
+    const hook = provider.auth.oauth?.importCredential;
+    if (hook === undefined) {
+      throw new Error(
+        `Provider ${providerId} does not support credential transfer`,
+      );
+    }
+    const credential = await hook(file);
+    if (this.credentials !== undefined) {
+      const stored = this.credentials.modify(providerId, () =>
+        Promise.resolve(credential),
+      );
+      await stored;
+    }
+    return credential;
+  }
+
   /** Remove the stored credential of a provider. The provider's own
    * OAuth logout runs first, so a renewable session is revoked before the
    * local record disappears; a failed revocation is returned as a warning

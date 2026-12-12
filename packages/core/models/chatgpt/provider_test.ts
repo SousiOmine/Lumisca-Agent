@@ -351,6 +351,67 @@ test("logout reports an unconfirmed revocation", async () => {
   assert(warning?.includes("失効を確認できません"));
 });
 
+test("a stored credential exports as a transferable file", () => {
+  const credential = loggedInCredential();
+  const credentials = memoryStore(credential);
+  const provider = chatgptProvider({
+    credentials: credentials.store,
+    settings: createInMemorySettingsRepo(),
+    fetch: noNetwork(),
+  });
+
+  const file = provider.auth.oauth?.exportCredential?.(credential) as Record<
+    string,
+    unknown
+  >;
+  assertEquals(file.version, 1);
+  assertEquals(file.provider, "openai-codex");
+  assertEquals(file.clientId, "oaiapp_test");
+  assertEquals(file.accessToken, "access-1");
+  assertEquals(file.refreshToken, "refresh-1");
+  assertEquals(file.subject, "subject-1");
+  assertEquals(file.hostId, "urn:uuid:host-1");
+});
+
+test("an imported file takes the target host ID and reads its models", async () => {
+  const credentials = memoryStore();
+  const provider = chatgptProvider({
+    credentials: credentials.store,
+    settings: createInMemorySettingsRepo(),
+    fetch: (input) => {
+      if (String(input) === `${CHATGPT_API_BASE}/models`) {
+        return Promise.resolve(
+          json({ models: [{ id: "gpt-5.4", visibility: "list" }] }),
+        );
+      }
+      return Promise.reject(new Error("unexpected request: " + String(input)));
+    },
+  });
+
+  const imported = await provider.auth.oauth!.importCredential!({
+    version: 1,
+    provider: "openai-codex",
+    clientId: "oaiapp_test",
+    accessToken: "access-2",
+    refreshToken: "refresh-2",
+    expiresAt: Date.now() + 3600_000,
+    scopes: CHATGPT_SCOPES,
+    subject: "subject-1",
+    email: "user@example.com",
+    hostId: "urn:uuid:laptop",
+  });
+
+  assert(imported.type === "oauth");
+  assert(imported.hostId?.startsWith("urn:uuid:"));
+  assert(imported.hostId !== "urn:uuid:laptop");
+  assertEquals(imported.clientId, "oaiapp_test");
+  assertEquals(imported.token, "access-2");
+  assertEquals(
+    provider.getModels().map((model) => model.id),
+    ["gpt-5.4"],
+  );
+});
+
 test("getModels serves the catalog stored at login", () => {
   const settings = createInMemorySettingsRepo();
   saveChatGptModels(settings, [

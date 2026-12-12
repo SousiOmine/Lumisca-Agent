@@ -410,17 +410,10 @@ export const api = {
   /** Start an OAuth login flow; returns a session id to poll with
    * providerLoginPoll. The method is required: the two are not
    * interchangeable and the server never picks one. */
-  providerLogin: (
-    providerId: string,
-    method: ProviderLoginMethod,
-    redirectUri?: string,
-  ) =>
+  providerLogin: (providerId: string, method: ProviderLoginMethod) =>
     request<{ sessionId: string }>(`/api/providers/${providerId}/login`, {
       method: "POST",
-      body: JSON.stringify({
-        method,
-        ...(redirectUri !== undefined ? { redirectUri } : {}),
-      }),
+      body: JSON.stringify({ method }),
     }),
   providerLoginPoll: (providerId: string, sessionId: string) =>
     request<ProviderLoginSnapshot>(
@@ -447,6 +440,14 @@ export const api = {
       `/api/providers/${providerId}/logout`,
       { method: "POST" },
     ),
+  /** The protected credential file another installation imports. */
+  providerCredentialExport: (providerId: string) =>
+    request<unknown>(`/api/providers/${providerId}/credential`),
+  providerCredentialImport: (providerId: string, file: unknown) =>
+    request<{ ok: boolean }>(`/api/providers/${providerId}/credential`, {
+      method: "POST",
+      body: JSON.stringify(file),
+    }),
 
   /** User-defined OpenAI-compatible providers (settings UI). The API key is
    * never returned — `hasApiKey` reports whether one is set. */

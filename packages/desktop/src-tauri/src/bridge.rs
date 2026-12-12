@@ -30,7 +30,6 @@ mod diagnostics;
 mod display;
 mod gate;
 mod links;
-pub(crate) mod login_callback;
 mod main_window;
 mod save_file;
 mod sharing;
@@ -119,9 +118,6 @@ pub(crate) fn handle_shell_action(
         "server/status" => diagnostics::status(app),
         "server/restart" => diagnostics::restart(app),
         "open-url" => links::open_url(&params),
-        "login-callback/start" => login_callback::start(app),
-        "login-callback/take" => login_callback::take(app, &params),
-        "login-callback/stop" => login_callback::stop(app, &params),
         "test" => connections::test(&params),
         "update/status" => updates::status(app),
         "update/set-auto" => updates::set_auto(app, &params),
