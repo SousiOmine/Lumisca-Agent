@@ -111,6 +111,9 @@ fn serve(
  * keeps waiting. Storing before the reply lets the page read the value as
  * soon as the browser has its answer. */
 fn handle(mut stream: TcpStream, port: u16, captured: &Arc<Mutex<Option<String>>>) -> bool {
+    if stream.set_nonblocking(false).is_err() {
+        return false;
+    }
     if stream.set_read_timeout(Some(REQUEST_TIMEOUT)).is_err() {
         return false;
     }
