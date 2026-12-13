@@ -1,6 +1,7 @@
 import { IconChevronRight } from "@tabler/icons-preact";
 import { useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
+import { AgentAcpAgents } from "./AgentAcpAgents.tsx";
 import { AgentMcpServers } from "./AgentMcpServers.tsx";
 import { AgentRoutines } from "./AgentRoutines.tsx";
 
@@ -15,14 +16,15 @@ export interface AgentSettingsPanelProps {
 }
 
 /**
- * The agent's settings inside the information panel: its schedules and its
- * MCP servers.
+ * The agent's settings inside the information panel: its schedules, MCP
+ * servers and ACP agents.
  *
- * Both items belong to the open agent, so they share one heading rather than
+ * The items belong to the open agent, so they share one heading rather than
  * each growing a section of its own. Each body is mounted when its item
- * opens: the routines are read from the server and the MCP panel reads two
- * config lists, and a closed item must fetch neither every time the panel is
- * shown. A re-open re-reads, which is what both lists want anyway.
+ * opens: the routines are read from the server, the MCP panel reads two
+ * config lists and the ACP panel reads a registry, and a closed item must
+ * fetch none of them every time the panel is shown. A re-open re-reads,
+ * which is what all three lists want anyway.
  */
 export function AgentSettingsPanel({
   agentId,
@@ -32,9 +34,11 @@ export function AgentSettingsPanel({
   const t = useT();
   const [routinesOpen, setRoutinesOpen] = useState(defaultOpen);
   const [mcpOpen, setMcpOpen] = useState(false);
+  const [acpOpen, setAcpOpen] = useState(false);
   if (agentId === null) return null;
   const routinesLabel = t("chat.stella.agents.routines");
   const mcpLabel = t("chat.stella.agentMcp.title");
+  const acpLabel = t("chat.stella.agentAcp.title");
   return (
     <section
       className="stella-agent-settings"
@@ -89,6 +93,28 @@ export function AgentSettingsPanel({
           aria-label={mcpLabel}
         >
           <AgentMcpServers agentId={agentId} />
+        </div>
+      )}
+      <button
+        type="button"
+        className="stella-settings-toggle"
+        aria-expanded={acpOpen}
+        aria-controls={acpOpen ? "stella-agent-acp" : undefined}
+        onClick={() => setAcpOpen((previous) => !previous)}
+      >
+        <span className="stella-settings-chevron" aria-hidden="true">
+          <IconChevronRight size={14} />
+        </span>
+        <span>{acpLabel}</span>
+      </button>
+      {acpOpen && (
+        <div
+          className="stella-settings-body"
+          id="stella-agent-acp"
+          role="region"
+          aria-label={acpLabel}
+        >
+          <AgentAcpAgents agentId={agentId} />
         </div>
       )}
     </section>

@@ -688,6 +688,38 @@ export const chat = {
     ja: "同名の{count}件は、専用の設定が優先されます。",
     en: "{count} shared server(s) of the same name are overridden here.",
   },
+  /** The agent's registered ACP agents in the information panel. As with
+   * MCP above, the panel only reads the list; the agent's own tools change
+   * it from the conversation. */
+  "chat.stella.agentAcp.title": { ja: "ACPエージェント", en: "ACP agents" },
+  "chat.stella.agentAcp.empty": {
+    ja: "ACPエージェントはまだ登録されていません。会話でエージェントに登録を頼むと使えます。",
+    en: "No ACP agents yet. Ask the agent in the conversation to register one.",
+  },
+  "chat.stella.agentAcp.hint": {
+    ja: "このエージェントのマシンの中で動作します。",
+    en: "Runs inside this agent's machine.",
+  },
+  "chat.stella.agentAcp.verified": {
+    ja: "接続確認済み",
+    en: "Verified",
+  },
+  "chat.stella.agentAcp.unverified": { ja: "未確認", en: "Not verified" },
+  "chat.stella.agentAcp.needsAuth": {
+    ja: "サインインが必要",
+    en: "Needs sign-in",
+  },
+  "chat.stella.agentAcp.failed": { ja: "失敗", en: "Failed" },
+  "chat.stella.agentAcp.permissionAllow": {
+    ja: "自動で許可",
+    en: "Allow",
+  },
+  "chat.stella.agentAcp.permissionAsk": {
+    ja: "確認して許可",
+    en: "Ask",
+  },
+  "chat.stella.agentAcp.permissionDeny": { ja: "拒否", en: "Deny" },
+  "chat.stella.agentAcp.resumable": { ja: "再開対応", en: "Resumable" },
   "chat.stella.share.open": {
     ja: "フォルダーで共同作業",
     en: "Share a folder",

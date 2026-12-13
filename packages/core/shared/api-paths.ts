@@ -110,6 +110,9 @@ export const paths = {
   /** One agent's own MCP servers: they run inside its machine. Read-only
    * here: the agent's own tools are what change the list. */
   stellaAgentMcp: `${agent}/mcp`,
+  /** One agent's registered ACP agents. Read-only here: the agent's own
+   * acp_register / acp_remove are what change the list. */
+  stellaAgentAcp: `${agent}/acp`,
   /** The routine list is read by agent id, and its handler reads
    * `agentId`, not the `id` the agent routes name. */
   stellaAgentRoutines: "/stella/agents/{agentId}/routines",

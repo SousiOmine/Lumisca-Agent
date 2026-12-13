@@ -16,6 +16,7 @@ import {
 } from "./api-client.ts";
 import { conversationCalls, sessionFamily } from "./api-conversation.ts";
 import type {
+  AcpAgentView,
   AgentMcpView,
   BackgroundCommandInfo,
   CatalogStatus,
@@ -504,6 +505,12 @@ export const api = {
   getAgentMcpView: (agentId: string) =>
     request<AgentMcpView>(
       "/api/stella/agents/" + encodeURIComponent(agentId) + "/mcp",
+    ),
+  /** One stella agent's registered ACP agents. Read-only: the agent's own
+   * acp_register / acp_remove change the list. */
+  getAgentAcpAgents: (agentId: string) =>
+    request<AcpAgentView[]>(
+      "/api/stella/agents/" + encodeURIComponent(agentId) + "/acp",
     ),
   /** Start an OAuth sign-in for one HTTP server (the same single-server
    * config testMcpServer takes). Resolves once the flow waits for the

@@ -9,6 +9,7 @@ import { FederationClient } from "./federation.ts";
 import { initialDataFor, languageForRequest, registerPages } from "./pages.ts";
 import { createPushNotifier } from "./push.ts";
 import { DEV_RELOAD_SCRIPT } from "./render.ts";
+import { acpRoutes } from "./routes/acp.ts";
 import { attachmentRoutes } from "./routes/attachments.ts";
 import { federationRoutes } from "./routes/federation.ts";
 import { fsRoutes } from "./routes/fs.ts";
@@ -292,6 +293,7 @@ export function createApp(
     "/api",
     mcpRoutes(core.services.mcp, (c) => languageForRequest(core, c)),
   );
+  app.route("/api", acpRoutes(core.services.acp));
   // Web search: its own surface because the setting holds API keys (the
   // generic /settings surface filters it out).
   app.route("/api", webSearchRoutes(core.services.webSearch));

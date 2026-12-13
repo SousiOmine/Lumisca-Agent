@@ -34,6 +34,7 @@ import {
 } from "./routine/scheduler.ts";
 import { CommandSafety } from "./safety/command-safety.ts";
 import { SavedPromptsService } from "./saved-prompts.ts";
+import { AcpService } from "./services/acp.ts";
 import { ComputerUseService } from "./services/computer.ts";
 import { ModelService } from "./services/models.ts";
 import { SessionInterruptions } from "./services/session-interruptions.ts";
@@ -83,6 +84,8 @@ export interface CoreServices {
   readonly models: ModelService;
   readonly webSearch: WebSearchService;
   readonly mcp: McpService;
+  /** One stella agent's ACP registrations, read-only. */
+  readonly acp: AcpService;
   readonly workspaces: WorkspaceService;
   readonly personalization: PersonalizationService;
   readonly savedPrompts: SavedPromptsService;
@@ -226,6 +229,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     startOnboarding: (sessionId, instruction) =>
       sessions.startOnboarding(sessionId, instruction),
   });
+  const acp = new AcpService(deps.settings);
   // The closures are not called during construction: an agent is created
   // only when a user (or the tool) asks, long after.
   machines = new StellaMachineService({
@@ -256,6 +260,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     models: deps.modelService,
     webSearch: deps.webSearch,
     mcp: deps.mcp,
+    acp,
     workspaces: deps.workspaces,
     personalization: deps.personalization,
     savedPrompts: deps.savedPrompts,

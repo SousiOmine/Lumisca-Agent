@@ -1411,19 +1411,21 @@
   padding: 2px 12px 0;
 }
 
-/* --- stella: the agent's MCP servers in the information panel ------------ */
+/* --- stella: the agent's MCP servers and ACP agents in the information panel --- */
 
-/* Two lists, the agent's own first. Each row is a name and what the
- * conversation knows about it: no control, because the agent is the only
- * editor and this column only reports. */
-.stella-mcp {
+/* The MCP servers and ACP agents the open agent uses. Each row is a name
+ * and what the conversation knows about it: no control, because the agent is
+ * the only editor and this column only reports. */
+.stella-mcp,
+.stella-acp {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 2px 2px 8px;
 }
 
-.stella-mcp-group {
+.stella-mcp-group,
+.stella-acp-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1437,7 +1439,8 @@
   color: var(--text-dim);
 }
 
-.stella-mcp-list {
+.stella-mcp-list,
+.stella-acp-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1446,7 +1449,8 @@
   gap: 2px;
 }
 
-.stella-mcp-row {
+.stella-mcp-row,
+.stella-acp-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1456,38 +1460,55 @@
   background: var(--surface-2);
 }
 
-.stella-mcp-name {
+.stella-mcp-name,
+.stella-acp-name {
   font-size: var(--type-12-5);
   color: var(--text);
   overflow-wrap: anywhere;
 }
 
-.stella-mcp-status {
+.stella-mcp-status,
+.stella-acp-status {
   font-size: var(--type-11);
   color: var(--text-dim);
 }
 
-.stella-mcp-status-error {
+.stella-mcp-status-error,
+.stella-acp-status-error {
   color: var(--error);
 }
 
-.stella-mcp-note {
+.stella-mcp-note,
+.stella-acp-note {
   margin: 0;
   font-size: var(--type-11);
   color: var(--text-dim);
   white-space: pre-wrap;
 }
 
-.stella-mcp-note-error {
+.stella-mcp-note-error,
+.stella-acp-note-error {
   color: var(--error);
 }
 
 /* The refresh row keeps the toggle's hit area but not its chevron: it is an
  * action, not another fold. */
-.stella-mcp-refresh {
+.stella-mcp-refresh,
+.stella-acp-refresh {
   padding: 4px 8px;
   font-size: var(--type-11);
   color: var(--text-dim);
+}
+
+/* ACP-only: the command line is the detail that tells same-named workers
+ * apart. It is muted like the other status text, monospaced like every
+ * command the app shows, and clipped rather than allowed to widen the row. */
+.stella-acp-command {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stella-share-list {

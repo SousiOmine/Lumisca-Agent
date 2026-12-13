@@ -12,6 +12,7 @@
  * imports fails, and so does a consumer import of a name that is not here.
  */
 
+export type { AcpAgentView } from "./acp/agents.ts";
 export { SessionAgent } from "./agent/session-agent.ts";
 export { stellaEntriesOf, stellaEventsOf } from "./agent/stella-stream.ts";
 export type {

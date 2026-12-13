@@ -16,6 +16,13 @@ function render(open: boolean, agentId: string | null = "a1"): string {
   );
 }
 
+/** The opening tag of the toggle whose visible label is `label`. */
+function toggleFor(page: string, label: string): string {
+  const labelAt = page.indexOf(`>${label}<`);
+  const start = page.lastIndexOf("<button", labelAt);
+  return page.slice(start, page.indexOf(">", start) + 1);
+}
+
 test("the settings group starts closed and reads no routines", () => {
   // The panel is opened for the screen and the loans too; its settings
   // section must not ask the server for an agent's routines until the reader
@@ -49,4 +56,23 @@ test("the MCP item starts closed and reads neither list", () => {
   const page = render(false);
   assertStringIncludes(page, ">MCPサーバー<");
   assertEquals(page.includes("stella-agent-mcp"), false);
+});
+
+test("the ACP item starts closed and reads no registrations", () => {
+  // Like the MCP item beside it, the body is mounted by its disclosure: a
+  // closed item must not fetch the registry every time the panel is shown.
+  const page = render(false);
+  assertStringIncludes(page, ">ACPエージェント<");
+  assertEquals(page.includes("stella-agent-acp"), false);
+});
+
+test("opening routines does not open the ACP item", () => {
+  // defaultOpen opens routines only (the state the tests render without a
+  // DOM); the ACP body waits for its own toggle.
+  const page = render(true);
+  assertStringIncludes(
+    toggleFor(page, "ACPエージェント"),
+    'aria-expanded="false"',
+  );
+  assertEquals(page.includes("stella-agent-acp"), false);
 });

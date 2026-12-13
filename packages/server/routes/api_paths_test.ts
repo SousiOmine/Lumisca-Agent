@@ -3,6 +3,7 @@ import * as fsp from "node:fs/promises";
 import { conversationVerbs, paths, routePath } from "@lumisca/core/shared";
 import { assert, assertEquals } from "@std/assert";
 import { Hono } from "hono";
+import { acpRoutes } from "../routes/acp.ts";
 import { attachmentRoutes } from "../routes/attachments.ts";
 import { promptUploadRoutes } from "../routes/prompt-uploads.ts";
 import { routineRoutes } from "../routes/routines.ts";
@@ -46,6 +47,7 @@ function apiApp(): Hono {
   const app = new Hono();
   app.route("/api", sessionRoutes(inert() as never));
   app.route("/api", stellaRoutes(inert() as never));
+  app.route("/api", acpRoutes(inert() as never));
   app.route("/api", routineRoutes(inert() as never, inert() as never));
   // The asset and upload routes only need their handlers' signatures.
   app.route("/api", promptUploadRoutes(inert() as never));
@@ -101,6 +103,7 @@ const EXPECTED: Array<[method: string, template: string]> = [
   ["GET", paths.stellaAgentIcon],
   ["GET", paths.stellaAgentIdentity],
   ["PUT", paths.stellaAgentIdentity],
+  ["GET", paths.stellaAgentAcp],
   ["GET", paths.stellaAgentRoutines],
   ["PATCH", paths.routine],
   ["DELETE", paths.routine],
