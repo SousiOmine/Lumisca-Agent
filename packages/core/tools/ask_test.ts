@@ -89,9 +89,10 @@ test("rejectAll can keep an ACP permission ask alive across a run end", async ()
   const acp = hub.ask("acp:acp-1:1", questions);
   const run = hub.ask("call-1", questions);
   hub.rejectAll((id) => id.startsWith("acp:"));
-  assertEquals(hub.pendingQuestions().map((q) => q.toolCallId), [
-    "acp:acp-1:1",
-  ]);
+  assertEquals(
+    hub.pendingQuestions().map((q) => q.toolCallId),
+    ["acp:acp-1:1"],
+  );
   await assertRejects(() => run);
   hub.answer("acp:acp-1:1", [{ id: "q1", values: ["Allow"] }]);
   await acp;
