@@ -153,6 +153,7 @@ export function StellaModeScreen({
           stella.prompt(text, promptImages, promptFiles)
         }
         onAbort={() => stella.abort()}
+        onAnswer={(toolCallId, answers) => stella.answer(toolCallId, answers)}
         onEnableAgent={(id) => stella.setAgentEnabled(id, true)}
         onRewind={(timestamp) => stella.rewind(timestamp)}
         onLoadOlder={stella.loadOlder}

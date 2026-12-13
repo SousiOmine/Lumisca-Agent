@@ -74,6 +74,7 @@ function render(
       onLoadOlderUntil: () => Promise.resolve(false),
       loadingOlder: false,
       onFinishHandover: () => Promise.resolve(),
+      onAnswer: () => Promise.resolve(),
       onProvideEnv: () => Promise.resolve(),
       onDeclineEnv: () => Promise.resolve(),
       onLendShare: () => Promise.resolve(),
@@ -369,4 +370,26 @@ test("StellaView: a disabled conversation has no composer", () => {
   // No screen either: its desktop was given back when the agent was switched
   // off, and the toggle would start the one that release exists for.
   assertEquals(html.includes("stella-pane"), false);
+});
+
+test("StellaView: a pending question is drawn in the conversation", () => {
+  const html = render({
+    conversation: {
+      questions: [
+        {
+          toolCallId: "acp:acp-1:1",
+          questions: [
+            {
+              id: "permission",
+              header: "devin",
+              question: "コマンドを実行: ls",
+              options: [{ label: "許可" }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  assertStringIncludes(html, "question-card");
+  assertStringIncludes(html, "コマンドを実行: ls");
 });

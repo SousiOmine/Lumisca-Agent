@@ -10,10 +10,12 @@ import {
   type StellaConversationState,
   transcriptEntries,
 } from "../../stella-state.ts";
+import type { AskAnswer } from "../../types.ts";
 import { AppCard } from "../chat/AppCard.tsx";
 import { RunningIndicator } from "../chat/RunningIndicator.tsx";
 import { ScrollToBottomButton } from "../chat/ScrollToBottomButton.tsx";
 import { Fold } from "../Panel.tsx";
+import { QuestionPanel } from "../QuestionPanel.tsx";
 import { EnvRequestCard } from "./EnvRequestCard.tsx";
 import { ShareRequestCard } from "./ShareRequestCard.tsx";
 import { StellaMessage } from "./StellaMessage.tsx";
@@ -38,6 +40,7 @@ export function StellaTranscript({
   uploadBase,
   onRewind,
   onSend,
+  onAnswer,
   onProvideEnv,
   onDeclineEnv,
   onPickShare,
@@ -65,6 +68,10 @@ export function StellaTranscript({
   /** Send a card's answer as the user's next message. Omitted for the same
    * reason: the card is history, and its choices are drawn inert. */
   onSend?: (text: string) => void;
+  /** The user answered a pending ask (an ACP permission request): the answer
+   * goes to the blocked run, and the card disappears when the server says
+   * so. */
+  onAnswer: (toolCallId: string, answers: AskAnswer[]) => Promise<void>;
   /** The user entered the value `vm_env` asked for. The card that asks is
    * drawn here rather than over the window: the request is a turn of the
    * conversation (see EnvRequestCard). */
@@ -196,6 +203,22 @@ export function StellaTranscript({
               onSend={onSend}
             />
           )}
+          {/* An ask the run is blocked on, at the live edge where the
+           * answer belongs. It sits in the message column like a message:
+           * the agent is the one asking. ACP permission requests arrive
+           * here (the ask tool is not part of a stella session's set). */}
+          <Fold open={conversation.questions.length > 0}>
+            {conversation.questions.length > 0 && (
+              <div className="stella-msg">
+                <div className="stella-msg-main">
+                  <QuestionPanel
+                    pending={conversation.questions}
+                    onAnswer={onAnswer}
+                  />
+                </div>
+              </div>
+            )}
+          </Fold>
           {/* The question the run is blocked on, at the live edge where the
            * answer belongs. It sits in the message column like a message:
            * the agent is the one asking. */}
@@ -252,6 +275,7 @@ export function StellaTranscript({
            * so — two opposite signals in one column would read as a stuck
            * run. */}
           {conversation.running &&
+            conversation.questions.length === 0 &&
             conversation.envRequest === null &&
             conversation.shareRequest?.kind !== "lend" && (
               <RunningIndicator activity={conversation.activity} />

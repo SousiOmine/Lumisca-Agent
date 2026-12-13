@@ -15,6 +15,7 @@ import { useT } from "../i18n.ts";
 import { inDesktopShell } from "../shell.ts";
 import type { StellaConversationState } from "../stella-state.ts";
 import type {
+  AskAnswer,
   PendingFile,
   PendingImage,
   PromptUploader,
@@ -95,6 +96,8 @@ interface StellaViewProps {
   onLoadOlderUntil: (key: string) => Promise<boolean>;
   /** Whether an older read is still in flight. */
   loadingOlder: boolean;
+  /** The user answered a pending ask (an ACP permission request). */
+  onAnswer: (toolCallId: string, answers: AskAnswer[]) => Promise<void>;
   /** The user finished at the screen (the `vm_ask_user` hand-over). */
   onFinishHandover: (note: string, toolCallId: string) => Promise<void>;
   /** The user entered the value `vm_env` asked for. */
@@ -186,6 +189,7 @@ export function StellaView({
   onLoadOlder,
   onLoadOlderUntil,
   loadingOlder,
+  onAnswer,
   onFinishHandover,
   onProvideEnv,
   onDeclineEnv,
@@ -460,6 +464,7 @@ export function StellaView({
                     void onPrompt(text, [], []).catch(() => {});
                   }
             }
+            onAnswer={onAnswer}
             onProvideEnv={onProvideEnv}
             onDeclineEnv={onDeclineEnv}
             onPickShare={() => setShareDialogOpen(true)}

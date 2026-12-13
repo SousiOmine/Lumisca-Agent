@@ -22,6 +22,7 @@ function render(state: Partial<StellaConversationState>): string {
       uploadBase: "/api/stella/conversations/a1/upload",
       onRewind: () => {},
       onSend: () => {},
+      onAnswer: () => Promise.resolve(),
       onProvideEnv: () => Promise.resolve(),
       onDeclineEnv: () => Promise.resolve(),
       onPickShare: () => Promise.resolve(),
@@ -420,4 +421,33 @@ test("StellaTranscript: an answer's code scrolls inside the message", () => {
     ],
   });
   assertStringIncludes(html, 'class="stella-msg-body msg-body markdown"');
+});
+
+test("StellaTranscript: a pending question is drawn where the run waits", () => {
+  // An ACP agent's permission request is the only ask a stella session can
+  // produce. The card must be in the transcript: the notification alone does
+  // not let the user answer, and the run stays blocked until they do.
+  const html = render({
+    running: true,
+    questions: [
+      {
+        toolCallId: "acp:acp-1:1",
+        questions: [
+          {
+            id: "permission",
+            header: "devin",
+            question: "コマンドを実行: ls -la",
+            options: [{ label: "許可" }, { label: "拒否" }],
+          },
+        ],
+      },
+    ],
+  });
+
+  assertStringIncludes(html, "question-card");
+  assertStringIncludes(html, "devin");
+  assertStringIncludes(html, "コマンドを実行: ls -la");
+  assertStringIncludes(html, "許可");
+  // A blocked run is not composing: the card replaces the typing dots.
+  assertEquals(html.includes("stella-running"), false, html);
 });
