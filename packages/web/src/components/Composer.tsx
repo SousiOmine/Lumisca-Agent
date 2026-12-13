@@ -349,6 +349,7 @@ export function Composer({
         />
         <textarea
           ref={textareaRef}
+          rows={1}
           className={`input-box${large ? " large" : ""}`}
           placeholder={placeholder}
           aria-label={t("chat.composer.label")}

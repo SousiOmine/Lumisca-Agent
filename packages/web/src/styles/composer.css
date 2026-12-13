@@ -582,7 +582,11 @@
   font-family: var(--mono);
   font-size: var(--type-14);
   line-height: 1.6;
-  min-height: 48px;
+  /* One line at rest: the field starts as tall as the line the caret is on
+   * and grows from there (hooks/useAutoGrow.ts). The floor repeats the
+   * padding expression above, so it follows both type sizes the way the
+   * first line's centring does. */
+  min-height: calc(1lh + (var(--input-attach-size) - 1lh) / 2 + 2px);
   /* Twelve lines of this field's own type, then it scrolls: the height comes
    * from the content (hooks/useAutoGrow.ts), and this is what stops it.
    * `1lh` is one line of the element's own type, so the ceiling follows the

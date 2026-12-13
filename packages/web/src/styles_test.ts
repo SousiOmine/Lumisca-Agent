@@ -885,6 +885,27 @@ test("the composer field grows to twelve lines and then scrolls", async () => {
     false,
     "a fixed height stops the field from following its text",
   );
+  // At rest it is one line, not a fixed two-line box: the 48px floor kept
+  // the composer open at two lines before the first key. `rows={1}` is what
+  // makes an empty field measure one line in the first place.
+  assertEquals(
+    /min-height:\s*calc\(\s*1lh\s*\+/.test(body),
+    true,
+    "the field must start at one line",
+  );
+  assertEquals(
+    /min-height:\s*48px/.test(body),
+    false,
+    "a fixed floor keeps the field taller than its line",
+  );
+  const component = await fsp.readFile(
+    new URL("./components/Composer.tsx", import.meta.url),
+    "utf8",
+  );
+  assert(
+    component.includes("rows={1}"),
+    "the field must ask for one row, or scrollHeight measures two",
+  );
   // Twelve whole lines of the field's own type (`1lh` follows both font
   // sizes), plus the padding inside the border-box.
   assertEquals(
