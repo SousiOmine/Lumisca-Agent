@@ -291,6 +291,8 @@ export type {
   ThemeSetting,
 } from "./settings-keys.ts";
 export {
+  ACP_AGENTS_PREFIX,
+  ACP_CONVERSATIONS_PREFIX,
   AGENT_IDENTITY_EDIT_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,
@@ -368,6 +370,13 @@ export {
   IMAGE_TOKEN_ESTIMATE,
 } from "./token-estimate.ts";
 export {
+  TOOL_ACP_CANCEL,
+  TOOL_ACP_LIST,
+  TOOL_ACP_REGISTER,
+  TOOL_ACP_REMOVE,
+  TOOL_ACP_SEND,
+  TOOL_ACP_STATUS,
+  TOOL_ACP_TASK,
   TOOL_AGENT_CREATE,
   TOOL_ASK,
   TOOL_ASYNC_BASH,

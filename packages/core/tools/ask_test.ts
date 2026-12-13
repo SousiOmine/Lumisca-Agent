@@ -77,6 +77,45 @@ test("pendingQuestions lists the asks that are still waiting", async () => {
   await assertRejects(() => rejected);
 });
 
+test("rejectAll can keep an ACP permission ask alive across a run end", async () => {
+  const { hub } = makeHub();
+  const questions = [
+    {
+      id: "q1",
+      question: "Allow?",
+      options: [{ label: "Allow" }, { label: "Deny" }],
+    },
+  ];
+  const acp = hub.ask("acp:acp-1:1", questions);
+  const run = hub.ask("call-1", questions);
+  hub.rejectAll((id) => id.startsWith("acp:"));
+  assertEquals(hub.pendingQuestions().map((q) => q.toolCallId), [
+    "acp:acp-1:1",
+  ]);
+  await assertRejects(() => run);
+  hub.answer("acp:acp-1:1", [{ id: "q1", values: ["Allow"] }]);
+  await acp;
+});
+
+test("cancel withdraws one pending ask without touching the others", async () => {
+  const { hub, events } = makeHub();
+  const questions = [
+    {
+      id: "q1",
+      question: "Which language?",
+      options: [{ label: "Rust" }, { label: "Node" }],
+    },
+  ];
+  const pending = hub.ask("call-1", questions);
+  const other = hub.ask("call-2", questions);
+  hub.cancel("call-1");
+  assertEquals(hub.pendingQuestions(), [{ toolCallId: "call-2", questions }]);
+  await assertRejects(() => pending);
+  assertEquals(events.at(-1)?.type, "question_end");
+  hub.answer("call-2", [{ id: "q1", values: ["Node"] }]);
+  await other;
+});
+
 test("ask with multiple questions resolves with all answers", async () => {
   const { hub } = makeHub();
   const tool = createAskTool(hub);

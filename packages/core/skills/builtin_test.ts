@@ -602,3 +602,58 @@ test("builtinSkills advertises the skill guide only where skills can be written"
     false,
   );
 });
+
+test("builtinSkills advertises acp-agents only where the tools are", async () => {
+  // The acp_* tools are seeded into the main registry of a stella session
+  // whose machine can run them; the guide is the only thing that says so.
+  const skills = builtinSkills({
+    browser: false,
+    computer: false,
+    stella: true,
+    subagents: false,
+    acp: true,
+  });
+  const skill = skills.find((s) => s.name === "acp-agents");
+  assert(skill !== undefined, "a session with the ACP hub must find the guide");
+  assert(skill!.description.includes("tool_search"), skill!.description);
+  assertEquals(skill!.source, "builtin");
+  assertEquals(skill!.path, undefined);
+
+  const body = await loadSkillContent(skill!);
+  // The flow the feature is built around: find the tools → register →
+  // run a task → continue the session.
+  for (const tool of [
+    "acp_register",
+    "acp_list",
+    "acp_remove",
+    "acp_task",
+    "acp_status",
+    "acp_send",
+    "acp_cancel",
+    "tool_search",
+    "tool_call",
+  ]) {
+    assert(body.includes(tool), `the guide does not mention ${tool}`);
+  }
+  // What a tool description cannot carry: no approval on registration,
+  // the asynchronous notification, the one-prompt-at-a-time queue, and
+  // the permission policy's 10-minute deny.
+  assert(body.includes("No approval"), body);
+  assert(body.includes("[Task ...]"), body);
+  assert(body.includes("queued"), body);
+  assert(body.includes("10 minutes"), body);
+
+  // A session without the hub — and every sub-agent — must not be pointed
+  // at tools they cannot reach.
+  assertEquals(
+    builtinSkills({ browser: false, computer: false, subagents: false }).some(
+      (s) => s.name === "acp-agents",
+    ),
+    false,
+  );
+  const subagent = subagentSkills([skill!], {});
+  assertEquals(
+    subagent.some((s) => s.name === "acp-agents"),
+    false,
+  );
+});

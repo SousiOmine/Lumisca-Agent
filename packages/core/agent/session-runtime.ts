@@ -1,3 +1,4 @@
+import type { AcpHub } from "../acp/manager.ts";
 import type { McpAttachment } from "../mcp/attachment.ts";
 import type { BackgroundProcessManager } from "../tools/background.ts";
 import type { SessionToolRegistries } from "../tools/registries.ts";
@@ -29,6 +30,10 @@ export class SessionRuntime {
   mcp?: McpAttachment;
   /** The main and sub-agent tool registries, rebuilt with the attachment. */
   registries?: SessionToolRegistries;
+  /** The ACP hub: the delegation to external coding agents inside the
+   * machine. Its runs and host processes belong to the session and
+   * survive a rebuild. */
+  acp?: AcpHub;
   /** The last failure of the session, cleared when a new run starts. Lets
    * non-WebSocket clients learn about failures of fire-and-forget prompts. */
   lastError?: string;
@@ -57,5 +62,6 @@ export class SessionRuntime {
     this.tasks?.close();
     await this.background?.killAll();
     await this.mcp?.manager.close();
+    await this.acp?.close();
   }
 }

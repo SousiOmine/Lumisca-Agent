@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AcpAgentStore } from "./acp/agents.ts";
 import { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore, Model } from "./ai/catalog.ts";
 import { withProviderRetryDefaults } from "./ai/retry-policy.ts";
@@ -599,6 +600,9 @@ export function createCoreGraph(
               agentId,
               mcpMachineRunner(graph.stella, agentId),
             ),
+      // One stella agent's ACP registry: the records live in its settings
+      // (encrypted, guarded) and the store marks the acp_* tools available.
+      acpAgents: (agentId) => new AcpAgentStore(graph.settings, agentId),
       requireWorkspace: (id) => host.requireWorkspace(id),
       emit: (event) => host.emit(event),
       browser: () => host.browserBackend(),

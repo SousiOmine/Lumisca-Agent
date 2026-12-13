@@ -143,6 +143,19 @@ export const TOOL_MCP_ADD = "mcp_add";
 export const TOOL_MCP_REMOVE = "mcp_remove";
 export const TOOL_MCP_LIST = "mcp_list";
 
+/** Delegate work to an ACP (Agent Client Protocol) coding agent running
+ * inside this agent's machine (`acp_*`). Discoverable rather than
+ * preloaded — a conversation that delegates nothing pays nothing — and
+ * main-only: registrations and tasks outlive a sub-agent's run. The
+ * built-in `acp-agents` skill tells the agent the tools exist. */
+export const TOOL_ACP_REGISTER = "acp_register";
+export const TOOL_ACP_LIST = "acp_list";
+export const TOOL_ACP_REMOVE = "acp_remove";
+export const TOOL_ACP_TASK = "acp_task";
+export const TOOL_ACP_STATUS = "acp_status";
+export const TOOL_ACP_SEND = "acp_send";
+export const TOOL_ACP_CANCEL = "acp_cancel";
+
 /** Search this conversation's saved history, including the turns a
  * compaction checkpoint replaced (so they are no longer in the model's
  * context). Preloaded: a session that was condensed needs to know it can

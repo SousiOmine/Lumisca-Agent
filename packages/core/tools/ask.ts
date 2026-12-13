@@ -125,10 +125,24 @@ export class AskHub {
     this.emit({ type: "question_end", sessionId: this.sessionId, toolCallId });
   }
 
+  /** Withdraw one pending ask: the card disappears and the waiting tool
+   * fails. Used when the producer's own timeout wins (an ACP permission
+   * request), so the question does not outlive the thing it approves. */
+  cancel(toolCallId: string): void {
+    const pending = this.pending.get(toolCallId);
+    if (pending === undefined) return;
+    this.pending.delete(toolCallId);
+    pending.reject(
+      new CoreError(`Question cancelled: ${toolCallId}`, "unavailable"),
+    );
+    this.emit({ type: "question_end", sessionId: this.sessionId, toolCallId });
+  }
+
   /** Reject every pending ask. Called when the run ends or the session
    * closes, so a torn-down run cannot leave an ask hanging. */
-  rejectAll(): void {
+  rejectAll(keep?: (toolCallId: string) => boolean): void {
     for (const [toolCallId, pending] of this.pending) {
+      if (keep?.(toolCallId) === true) continue;
       this.pending.delete(toolCallId);
       pending.reject(
         new CoreError(`Question cancelled: ${toolCallId}`, "unavailable"),

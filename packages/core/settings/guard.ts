@@ -1,6 +1,8 @@
 import { CoreError } from "../errors.ts";
 import { MCP_OAUTH_KEY_PREFIX } from "../mcp/oauth.ts";
 import {
+  ACP_AGENTS_PREFIX,
+  ACP_CONVERSATIONS_PREFIX,
   AGENT_IDENTITY_EDIT_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,
@@ -66,6 +68,14 @@ export function protectedKeyReason(key: string): string | undefined {
   if (key === PUSH_SUBSCRIPTIONS_KEY) {
     // A subscription endpoint is a capability to notify a device.
     return "push subscriptions cannot be accessed through this endpoint";
+  }
+  if (
+    key.startsWith(ACP_AGENTS_PREFIX) ||
+    key.startsWith(ACP_CONVERSATIONS_PREFIX)
+  ) {
+    // ACP registrations carry env secrets; the conversation map has no
+    // client surface at all.
+    return "ACP configuration cannot be accessed through this endpoint";
   }
   return undefined;
 }

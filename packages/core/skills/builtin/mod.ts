@@ -1,4 +1,5 @@
 import type { SkillDef } from "../discover.ts";
+import { acpAgentsSkill } from "./acp-agents.ts";
 import { agentCreateSkill } from "./agent-create.ts";
 import { appUiSkill } from "./app-ui.ts";
 import { codingAgentsSkill } from "./coding-agents.ts";
@@ -57,6 +58,12 @@ export interface BuiltinContext {
    * outlives a sub-agent's run — so a sub-agent must not be told to look
    * for them. Absent → not advertised. */
   mcpAdmin?: boolean;
+  /** Whether this session's main agent may register and delegate to ACP
+   * coding agents running inside its machine (`acp_*` tools, seeded into
+   * the registry when the hub is attached). Like the MCP admin tools they
+   * are main-only, so a sub-agent's context must not advertise the
+   * skill. */
+  acp?: boolean;
   /** Where this session may write skills. Present only when it has the file
    * tools to do it (a chat session does not): the skill-authoring guide is
    * otherwise a pointer at tools the session cannot run. `sharedDir` is the
@@ -95,6 +102,9 @@ export function builtinSkills(context: BuiltinContext): SkillDef[] {
     // exist at all.
     ...(context.stella === true ? [folderShareSkill()] : []),
     ...(context.mcpAdmin === true ? [mcpServersSkill()] : []),
+    // The acp_* tools are discoverable and main-only for the same reason:
+    // the guide is what tells the main agent they exist.
+    ...(context.acp === true ? [acpAgentsSkill()] : []),
     // Skills are written with the file tools, so the guide follows them: no
     // file tools (a chat session) → nothing to teach about writing files.
     ...(context.skillAuthoring !== undefined

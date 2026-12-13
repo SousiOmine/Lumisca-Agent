@@ -296,6 +296,18 @@ export const CONNECTIONS_KEY = "connections";
 /** Settings-table key holding the array of user provider configs (JSON). */
 export const USER_PROVIDERS_KEY = "user_providers";
 
+/** Prefix of the settings key holding one stella agent's ACP agent
+ * registry (JSON of AcpAgentRecord[], see acp/agents.ts). The records
+ * carry env values — possibly API keys — so the values are encrypted at
+ * rest and the generic settings surface is guarded against the prefix. */
+export const ACP_AGENTS_PREFIX = "acp_agents:agent:";
+
+/** Prefix of the settings key holding one Lumisca session's ACP
+ * conversation map (JSON of AcpConversationRecord[], see
+ * acp/conversations.ts): which external ACP session each conversation is
+ * bound to. */
+export const ACP_CONVERSATIONS_PREFIX = "acp_conversations:";
+
 /** Prefix of the per-model enablement key (`model_enabled:<provider>:<model>`);
  * the value is "1" for enabled, absent for the default. */
 export const MODEL_ENABLED_PREFIX = "model_enabled:";

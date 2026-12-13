@@ -64,7 +64,9 @@ export class InterruptionHub {
   /** The run ended (normally or aborted): nothing can answer the pending
    * questions, and a wait for a person has nothing left to wait for. */
   endRun(): void {
-    this.ask.rejectAll();
+    // An ACP permission card belongs to an ACP turn that outlives this
+    // run: ending the run must not answer it with a silent deny.
+    this.ask.rejectAll((toolCallId) => toolCallId.startsWith("acp:"));
     this.handover?.cancelAll();
     this.envRequest?.cancelAll();
     this.shareRequest?.cancelAll();

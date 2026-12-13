@@ -4,6 +4,8 @@ import { CoreError } from "../errors.ts";
 import { MCP_OAUTH_KEY_PREFIX } from "../mcp/oauth.ts";
 import { APP_MCP_SETTINGS_KEY, CONNECTIONS_KEY } from "../shared/mod.ts";
 import {
+  ACP_AGENTS_PREFIX,
+  ACP_CONVERSATIONS_PREFIX,
   AGENT_IDENTITY_EDIT_KEY,
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
@@ -32,6 +34,9 @@ test("the settings guard hides every credential category", () => {
     `${MCP_OAUTH_KEY_PREFIX}https://agent.example/mcp`,
     APP_MCP_SETTINGS_KEY,
     CONNECTIONS_KEY,
+    // ACP registrations (env secrets) and the session conversation map.
+    `${ACP_AGENTS_PREFIX}agent-1`,
+    `${ACP_CONVERSATIONS_PREFIX}session-1`,
     // Web Push: the signing key, and the endpoints that can be notified.
     PUSH_VAPID_KEY,
     PUSH_SUBSCRIPTIONS_KEY,

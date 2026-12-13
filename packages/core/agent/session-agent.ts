@@ -1,3 +1,4 @@
+import type { AcpHub } from "../acp/manager.ts";
 import { Agent } from "../ai/agent.ts";
 import type { RequestShape } from "../ai/agent-types.ts";
 import type { Model } from "../ai/catalog.ts";
@@ -104,6 +105,10 @@ export interface SessionAgentOptions {
    * agent registers itself as the delivery target for sub-agent completion
    * notifications and messages (see setParentDelivery). */
   taskHub?: TaskHub;
+  /** The ACP hub of a stella session: its "[Task ...]" completion
+   * notifications are injected through the same path as a sub-agent's
+   * (see setNotify). */
+  acpHub?: AcpHub;
   /** Persist a new session title (also notifies clients). */
   renameSession: (name: string) => void;
   /** Backoff sleep used before a rate-limit (429) restart, injectable for
@@ -237,6 +242,9 @@ export class SessionAgent {
    * agent is its delivery target for sub-agent notifications while the
    * session is open (deregistered on close). */
   private readonly taskHub: TaskHub | null;
+  /** The ACP hub this agent's task notifications flow to (deregistered on
+   * close, like the task hub's delivery). */
+  private readonly acpHub: AcpHub | null;
   /** Background-command manager (null when the async_bash tools are not
    * built for this session). */
   private readonly backgroundManager: BackgroundProcessManager | null;
@@ -314,6 +322,8 @@ export class SessionAgent {
       isActive: () => !this.closed,
       deliver: (payload) => this.runs.injectNotification(payload),
     });
+    this.acpHub = options.acpHub ?? null;
+    this.acpHub?.setNotify((payload) => this.runs.injectNotification(payload));
 
     this.toolNamesOfSession = options.tools.map((tool) => tool.name);
     this.agent = new Agent({
@@ -642,6 +652,7 @@ export class SessionAgent {
     this.agent.abort();
     this.backgroundUnsubscribe?.();
     this.taskHub?.setParentDelivery(null);
+    this.acpHub?.setNotify(null);
   }
 
   /** Live MCP server status of this session (null when no MCP config or

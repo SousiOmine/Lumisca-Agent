@@ -117,6 +117,7 @@ test("the secret key list covers credentials and capability holders", () => {
   assertEquals(isSecretSettingsKey("api_key:anthropic"), true);
   assertEquals(isSecretSettingsKey("mcp_oauth:https://example.test"), true);
   assertEquals(isSecretSettingsKey("mcp_servers"), true);
+  assertEquals(isSecretSettingsKey("acp_agents:agent:agent-1"), true);
   assertEquals(isSecretSettingsKey("web_search"), true);
   assertEquals(isSecretSettingsKey("connections"), true);
   assertEquals(isSecretSettingsKey("user_providers"), true);

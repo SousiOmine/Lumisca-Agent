@@ -179,6 +179,7 @@ export class AgentFactory {
           }
         : {}),
       taskHub: hubs.tasks,
+      ...(hubs.acp !== undefined ? { acpHub: hubs.acp } : {}),
       toolRegistry: registries,
       codeExecution: where.codeExecution,
       contextProviders,

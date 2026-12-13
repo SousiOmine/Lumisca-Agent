@@ -1,3 +1,4 @@
+import type { AcpAgentStore } from "../acp/agents.ts";
 import type { Model } from "../ai/catalog.ts";
 import type { StreamFn } from "../ai/transport.ts";
 import type { BrowserBackend } from "../browser/types.ts";
@@ -136,6 +137,12 @@ export interface AgentRuntime {
    * built by hand without one (tests): the session then simply has no
    * administration tools. */
   mcpAdmin?: (agentId?: string) => McpAdmin;
+  /** The ACP agent registry of one stella agent (see acp/agents.ts and
+   * acp/manager.ts). The argument is the session's persona; the store
+   * both marks the feature available and carries the settings repo the
+   * hub's conversation map shares. Omitted → the acp_* tools are not
+   * seeded (a pool built by hand without one). */
+  acpAgents?: (agentId: string) => AcpAgentStore;
   /** Where MCP OAuth grants live: a session's connections use (and refresh)
    * the tokens the settings sign-in stored. Absent in tests that build the
    * pool by hand and never sign in. */

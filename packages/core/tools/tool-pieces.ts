@@ -65,6 +65,10 @@ export function sessionSkills(
      * config (see the mcp-servers skill and mcp/manage-tools.ts). Omitted
      * for sub-agents, whose tool search cannot reach those tools. */
     mcpAdmin?: boolean;
+    /** Whether the session's main agent may register and delegate to ACP
+     * agents inside its machine (see the acp-agents skill and
+     * acp/manager.ts). Main-only tools: omitted for sub-agents. */
+    acp?: boolean;
     /** Whether the session may write skills with its file tools (see the
      * skill-authoring guide). Omitted for a session without them. */
     skillAuthoring?: boolean;
@@ -84,6 +88,7 @@ export function sessionSkills(
       computer: options.computerAvailable === true,
       subagents: options.subagents === true,
       mcpAdmin: options.mcpAdmin === true,
+      acp: options.acp === true,
       ...(options.skillAuthoring === true
         ? { skillAuthoring: { sharedDir: appDirs[0] } }
         : {}),

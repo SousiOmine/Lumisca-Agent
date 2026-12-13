@@ -8,10 +8,12 @@
  * it holds the questions of one live run, so a rebuild starts it clean.
  */
 
+import { AcpHub } from "../acp/manager.ts";
 import type { ClientEvent } from "../domain/event.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import type { McpAttachment } from "../mcp/attachment.ts";
 import type { SkillDef } from "../skills/discover.ts";
+import { ACP_TOOL_NAMES } from "../tools/acp.ts";
 import { AskHub } from "../tools/ask.ts";
 import { BackgroundProcessManager } from "../tools/background.ts";
 import type { SessionToolRegistries } from "../tools/registries.ts";
@@ -30,6 +32,9 @@ export interface SessionHubs {
   ask: AskHub;
   todo: TodoHub | undefined;
   tasks: TaskHub | undefined;
+  /** The ACP hub of a stella session (its tasks and agents persist).
+   * Undefined everywhere else: the acp_* tools are not seeded then. */
+  acp: AcpHub | undefined;
 }
 
 /**
@@ -171,5 +176,46 @@ export function buildSessionHubs(
   } else {
     tasks = undefined;
   }
-  return { background, ask, todo, tasks };
+  // ACP delegation: the hub outlives an agent rebuild like the other hubs
+  // (its runs and agent processes are the session's, not the run's). It is
+  // created once for a stella session whose pool supplies the registry
+  // and the machine runner, and re-seeded into the main registry on every
+  // build — a rebuild replaces the registries. The new AskHub is handed
+  // over so an "ask" permission card lands on the live run.
+  let acp = resources.acp;
+  const acpAgents =
+    session.personaId !== undefined
+      ? deps.acpAgents?.(session.personaId)
+      : undefined;
+  const acpRunner =
+    session.personaId !== undefined
+      ? deps.machineRunner?.(session.personaId)
+      : undefined;
+  if (
+    where.stella !== undefined &&
+    session.personaId !== undefined &&
+    acpAgents !== undefined &&
+    acpRunner !== undefined
+  ) {
+    if (acp === undefined) {
+      acp = new AcpHub({
+        sessionId: session.id,
+        agentId: session.personaId,
+        defaultCwd: where.stella.cwd,
+        machine: acpRunner,
+        exec: where.stella.exec,
+        settings: acpAgents.settings,
+        locale: deps.getLanguage(),
+        ask,
+      });
+      resources.acp = acp;
+    }
+    acp.setAsk(ask);
+    acp.setLocale(deps.getLanguage());
+    registries.main.removeTools(ACP_TOOL_NAMES);
+    registries.addMainOnly(acp.tools());
+  } else {
+    registries.main.removeTools(ACP_TOOL_NAMES);
+  }
+  return { background, ask, todo, tasks, acp };
 }

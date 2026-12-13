@@ -141,6 +141,9 @@ export class AgentSkills {
         // session's main agent changes it like any other (the tools live in
         // its main registry).
         mcpAdmin: true,
+        // A stella main agent may delegate to ACP coding agents installed
+        // in the machine (the tools live in its main registry).
+        acp: true,
         // The machine has file tools, so the agent can write skills: its own
         // in its working folder, shared ones in the home's shared folder.
         skillAuthoring: { sharedDir: VM_SKILLS_DIR },
