@@ -693,7 +693,7 @@ export const chat = {
    * it from the conversation. */
   "chat.stella.agentAcp.title": { ja: "ACPエージェント", en: "ACP agents" },
   "chat.stella.agentAcp.empty": {
-    ja: "ACPエージェントはまだ登録されていません。会話でエージェントに登録を頼むと使えます。",
+    ja: "ACPエージェントはまだ登録されていません。会話でエージェントに頼むと登録できます。",
     en: "No ACP agents yet. Ask the agent in the conversation to register one.",
   },
   "chat.stella.agentAcp.hint": {
