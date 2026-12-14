@@ -216,10 +216,14 @@ const waitSchema = object({
     ),
   ),
   timeout_ms: optional(
-    integer("How long to wait for the condition (default 5000, max 30000)", {
-      min: 100,
-      max: MAX_WAIT_MS,
-    }),
+    integer(
+      "How long to wait for the condition (default 5000, max 30000). " +
+        "0 checks once without waiting.",
+      {
+        min: 0,
+        max: MAX_WAIT_MS,
+      },
+    ),
   ),
 });
 

@@ -1047,7 +1047,7 @@ def cmd_wait(request):
         return {"ok": True, "waited_ms": milliseconds}
 
     app_name = require(request, "app")
-    timeout_ms = min(max(int(request.get("timeout_ms", 5000)), 100), 30_000)
+    timeout_ms = min(max(int(request.get("timeout_ms", 5000)), 0), 30_000)
     wanted_count = min(max(int(request.get("count", 1)), 1), 1_000)
     gone = bool(request.get("gone", False))
     if gone and request.get("count") is not None:

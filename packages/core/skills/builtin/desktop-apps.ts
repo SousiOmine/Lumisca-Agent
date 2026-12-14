@@ -233,7 +233,8 @@ Before spending turns on it:
   the action.
 - **vm_wait answers \`timed_out\`** — that is a result, not a tool failure.
   It carries the last match count; re-read with vm_tree or vm_find, or widen
-  the predicate, instead of repeating the same wait.
+  the predicate, instead of repeating the same wait. Set \`timeout_ms: 0\` to
+  check once without waiting.
 
 ## Rules
 

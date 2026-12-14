@@ -613,6 +613,25 @@ test("vm_wait answers a timeout instead of failing the call", async () => {
   assert(text.text.includes("Roles present"), text.text);
 });
 
+test("vm_wait with timeout_ms 0 checks once without waiting", async () => {
+  const { tools, calls } = toolsFor({
+    ok: false,
+    timed_out: true,
+    count: 0,
+    waited_ms: 0,
+  });
+  const wait = named(tools, "vm_wait");
+  const result = await wait.execute(
+    "1",
+    { app: "chromium", name: "Save", timeout_ms: 0 },
+    undefined,
+  );
+  assertEquals(requestOf(calls[0]!).timeout_ms, 0);
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes("Timed out"), text.text);
+});
+
 test("vm_wait refuses gone together with count", async () => {
   const { tools, calls } = toolsFor({ ok: true });
   const wait = named(tools, "vm_wait");
