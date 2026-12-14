@@ -186,7 +186,7 @@ def text_of(node):
     try:
         value = node.queryText().getText(0, -1)
         if value:
-            return value.replace("\ufffc", "").strip()
+            return value.replace("\ufffc", "")
     except Exception:
         pass
     if node.getRoleName() in TEXT_ROLES:
