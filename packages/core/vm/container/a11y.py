@@ -90,6 +90,10 @@ LAYOUT_ROLES = {
     "application",
 }
 
+# Top-level children that are a window a person would name. A menu or a
+# tooltip is not one: it belongs to the window that opened it.
+WINDOW_ROLES = {"frame", "dialog", "alert", "window"}
+
 # Roles whose text content is worth reporting separately from the name.
 TEXT_ROLES = {
     "label",
@@ -173,11 +177,16 @@ def actions_of(node):
 
 
 def text_of(node):
-    """The text content of a node: a field's value, or a label's words."""
+    """The text content of a node: a field's value, or a label's words.
+
+    Object replacement characters stand in for embedded children (an icon, a
+    button inside a toolbar); they are not words an agent can read, so they
+    are dropped. A panel that says nothing else then reads as empty.
+    """
     try:
         value = node.queryText().getText(0, -1)
         if value:
-            return value
+            return value.replace("\ufffc", "").strip()
     except Exception:
         pass
     if node.getRoleName() in TEXT_ROLES:
@@ -284,6 +293,136 @@ def application_of(desktop, wanted):
     return None, [name for name, _ in named]
 
 
+def rectangle_contains(outer, inner):
+    return (
+        outer is not None
+        and inner is not None
+        and outer["x"] <= inner["x"]
+        and outer["y"] <= inner["y"]
+        and outer["x"] + outer["width"] >= inner["x"] + inner["width"]
+        and outer["y"] + outer["height"] >= inner["y"] + inner["height"]
+    )
+
+
+def window_list(app):
+    """The application's top-level windows, in the toolkit's order.
+
+    A window id is positional: w1 is the first frame or dialog under the
+    application. The order is stable while those windows exist, which is
+    enough for one find, tree or wait to name one. The title is the name a
+    person reads, and it is what a caller should use when it has one.
+    """
+    windows = []
+    try:
+        count = app.childCount
+    except Exception:
+        return windows
+    for index in range(count):
+        try:
+            child = app.getChildAtIndex(index)
+        except Exception:
+            continue
+        if child is None:
+            continue
+        role = child.getRoleName()
+        if role not in WINDOW_ROLES:
+            continue
+        states = state_flags(child)
+        try:
+            active = child.getState().contains(pyatspi.STATE_ACTIVE)
+        except Exception:
+            active = False
+        windows.append({
+            "index": index,
+            "id": f"w{len(windows) + 1}",
+            "node": child,
+            "role": role,
+            "name": child.name or "",
+            "bounds": bounds_of(child),
+            "states": states,
+            "active": active,
+        })
+    # Chromium publishes small internal frames (a toolbar, an overlay) as
+    # top-level siblings of the real window. A frame that lies entirely inside
+    # another frame is not a window a person would name; a dialog is kept even
+    # when it sits inside the main window, because that is exactly the window
+    # a modal step happens in.
+    kept = []
+    for window in windows:
+        if window["role"] == "frame" and any(
+            other is not window
+            and other["role"] == "frame"
+            and other["bounds"] != window["bounds"]
+            and rectangle_contains(other["bounds"], window["bounds"])
+            for other in windows
+        ):
+            continue
+        kept.append(window)
+    for position, window in enumerate(kept):
+        window["id"] = f"w{position + 1}"
+    return kept
+
+
+def describe_windows(windows):
+    """The one-line list a failed window lookup leaves behind."""
+    if not windows:
+        return "the application has no top-level windows"
+    return ", ".join(
+        f'{window["id"]} "{window["name"] or window["role"]}"'
+        for window in windows
+    )
+
+
+def resolve_window(app, wanted):
+    """The window a caller named by id or title, or None when it named none.
+
+    An id is exact, an exact title wins over a substring, and several
+    substring matches are an error that names them: picking one would be a
+    guess about which window the agent meant.
+    """
+    if wanted is None or str(wanted).strip() == "":
+        return None
+    text = str(wanted).strip()
+    windows = window_list(app)
+    by_id = [window for window in windows if window["id"].lower() == text.lower()]
+    if len(by_id) == 1:
+        return by_id[0]
+    exact = [
+        window for window in windows
+        if (window["name"] or "").lower() == text.lower()
+    ]
+    if len(exact) == 1:
+        return exact[0]
+    partial = [
+        window for window in windows
+        if text.lower() in (window["name"] or "").lower()
+    ]
+    if len(partial) == 1:
+        return partial[0]
+    if len(partial) > 1:
+        raise ValueError(
+            f"more than one window matches {text!r}: "
+            + ", ".join(
+                f'{window["id"]} "{window["name"]}"' for window in partial
+            )
+            + ". Name one of them by id or exact title."
+        )
+    raise ValueError(
+        f"no window matches {text!r} (windows: {describe_windows(windows)})."
+    )
+
+
+def window_map(windows):
+    return {window["index"]: window for window in windows}
+
+
+def window_at(windows_by_index, path):
+    """The window a node path belongs to, or None for an app-level node."""
+    if not path:
+        return None
+    return windows_by_index.get(path[0])
+
+
 def describe(node):
     role = node.getRoleName()
     return {
@@ -317,6 +456,24 @@ def is_actionable(record):
     return any(name != "showContextMenu" for name in record["actions"])
 
 
+def is_control(record):
+    """Whether a record is a control, rather than a container that happens to
+    answer `doDefault`.
+
+    A Chromium panel advertises `doDefault` on every level of its layout; a
+    tree that mints a ref for each of them is a tree of wrappers with the one
+    button buried inside. Layout roles are excluded even when they answer an
+    action; an interactive role or a named non-layout element is kept.
+    """
+    if record["role"] in WINDOW_ROLES:
+        return False
+    if record["role"] in INTERACTIVE_ROLES:
+        return True
+    if record["role"] in LAYOUT_ROLES:
+        return False
+    return any(name != "showContextMenu" for name in record["actions"])
+
+
 # --- snapshots -------------------------------------------------------------
 
 
@@ -325,27 +482,41 @@ def snapshot_id():
     return f"s{int(time.time() * 1000) % 100000:05d}{os.getpid() % 100:02d}"
 
 
-def save_snapshot(app_name, nodes):
+def save_snapshot(app_name, nodes, *, kind="find", window=None,
+                  scope=None, detailed=False):
     """Write one walk to disk and return its id.
 
     Every tool call is its own process, so the tree a `find` returned cannot
     be kept in memory for the `do` that follows. The store is bounded: the
     oldest files are removed as new ones arrive, so a long conversation cannot
     fill the machine's disk with trees.
+
+    A tree snapshot also keeps each row's text and states, because a later
+    `since` diff compares those fields. A find snapshot keeps only what a ref
+    needs to be resolved, which is smaller and is the common case.
     """
     identifier = snapshot_id()
     os.makedirs(SNAPSHOT_DIR, exist_ok=True)
+    elements = []
+    for node, path in nodes:
+        element = {
+            "path": list(path),
+            "role": node.getRoleName(),
+            "name": node.name or "",
+        }
+        if detailed:
+            element["text"] = text_of(node)
+            element["states"] = state_flags(node)
+            element["bounds"] = bounds_of(node)
+            element["depth"] = max(len(path) - 1, 0)
+        elements.append(element)
     payload = {
         "id": identifier,
         "app": app_name,
-        "elements": [
-            {
-                "path": list(path),
-                "role": node.getRoleName(),
-                "name": node.name or "",
-            }
-            for node, path in nodes
-        ],
+        "kind": kind,
+        "window": window,
+        "scope": scope,
+        "elements": elements,
     }
     target = os.path.join(SNAPSHOT_DIR, identifier + ".json")
     tmp = target + ".tmp"
@@ -439,6 +610,36 @@ def resolve(request):
 # --- commands --------------------------------------------------------------
 
 
+def cmd_windows(request):
+    """List the application's top-level windows, with the names and ids a
+    find, tree or wait can use to scope themselves to one."""
+    app, known = application_of(
+        pyatspi.Registry.getDesktop(0), require(request, "app")
+    )
+    if app is None:
+        return {
+            "error": f"no running application matches {request['app']!r}"
+            + (f" (running: {', '.join(known)})" if known else ""),
+            "running": known,
+        }
+    windows = window_list(app)
+    return {
+        "app": request["app"],
+        "count": len(windows),
+        "windows": [
+            {
+                "id": window["id"],
+                "name": window["name"],
+                "role": window["role"],
+                "bounds": window["bounds"],
+                "states": window["states"],
+                "active": window["active"],
+            }
+            for window in windows
+        ],
+    }
+
+
 def cmd_find(request):
     """Locate elements by role, name or text, and mint refs for them."""
     app, known = application_of(
@@ -450,6 +651,13 @@ def cmd_find(request):
             + (f" (running: {', '.join(known)})" if known else ""),
             "running": known,
         }
+    windows = window_list(app)
+    by_index = window_map(windows)
+    wanted_window = (
+        resolve_window(app, request.get("window"))
+        if request.get("window")
+        else None
+    )
     nodes, complete = walk(app)
     identifier = save_snapshot(request["app"], nodes)
 
@@ -465,7 +673,12 @@ def cmd_find(request):
     only_actionable = bool(request.get("actionable", True))
 
     found = []
-    for index, (node, _path) in enumerate(nodes):
+    for index, (node, path) in enumerate(nodes):
+        window = window_at(by_index, path)
+        if wanted_window is not None and (
+            window is None or window["id"] != wanted_window["id"]
+        ):
+            continue
         record = describe(node)
         if record["role"] == "application":
             continue
@@ -480,6 +693,10 @@ def cmd_find(request):
         if record["role"] in LAYOUT_ROLES and role != record["role"]:
             continue
         record["ref"] = f"@{identifier}:e{index}"
+        record["window"] = window["id"] if window is not None else None
+        record["window_name"] = (
+            window["name"] if window is not None else None
+        )
         found.append(record)
         if len(found) >= limit:
             break
@@ -491,6 +708,11 @@ def cmd_find(request):
         "count": len(found),
         "matches": found,
     }
+    if wanted_window is not None:
+        answer["window"] = {
+            "id": wanted_window["id"],
+            "name": wanted_window["name"],
+        }
     # A control of zero size is one the toolkit keeps but does not draw (a
     # hidden toolbar button, a collapsed panel): reporting it first is how an
     # agent acts on something nobody can see. They are kept (a caller asking
@@ -507,6 +729,196 @@ def cmd_find(request):
             node.getRoleName() for node, _path in nodes
             if node.getRoleName() != "application"
         })
+    return answer
+
+
+def tree_included(record):
+    """Whether a tree row tells the agent something it can use.
+
+    Anonymous layout wrappers are dropped: naming every panel between a
+    window and its first button buries the button. A named container stays,
+    because the name is what a person calls that region.
+    """
+    return (
+        record["role"] in WINDOW_ROLES
+        or is_control(record)
+        or record["name"] != ""
+        or record["text"].strip() != ""
+    )
+
+
+def snapshot_key(value):
+    """The snapshot id inside a `since` value: an id or a ref."""
+    text = str(value).strip()
+    if text.startswith("@"):
+        text = text[1:]
+    return text.split(":", 1)[0]
+
+
+def cmd_tree(request):
+    """Read a bounded tree, or only what changed since an earlier read.
+
+    A tree row carries the same ref a find would mint, so a caller can read
+    the structure first and act on any control it saw. The snapshot is the
+    rows that were returned, not every node walked: a ref is an index into
+    that list, and a later `do` follows the path it stores.
+    """
+    app, known = application_of(
+        pyatspi.Registry.getDesktop(0), require(request, "app")
+    )
+    if app is None:
+        return {
+            "error": f"no running application matches {request['app']!r}"
+            + (f" (running: {', '.join(known)})" if known else ""),
+            "running": known,
+        }
+    windows = window_list(app)
+    by_index = window_map(windows)
+    wanted_window = (
+        resolve_window(app, request.get("window"))
+        if request.get("window")
+        else None
+    )
+    max_depth = min(max(int(request.get("max_depth", 12)), 1), MAX_DEPTH)
+    limit = min(max(int(request.get("limit", 200)), 1), 500)
+    scope = {"max_depth": max_depth, "limit": limit}
+    nodes, complete = walk(app)
+    rows = []
+    kept = []
+    truncated = False
+    for node, path in nodes:
+        if not path:
+            continue
+        window = window_at(by_index, path)
+        if wanted_window is not None and (
+            window is None or window["id"] != wanted_window["id"]
+        ):
+            continue
+        depth = len(path) - 1
+        if wanted_window is not None:
+            depth -= 1
+        if depth < 0:
+            depth = 0
+        if depth > max_depth:
+            continue
+        record = describe(node)
+        if record["role"] == "application":
+            continue
+        if not tree_included(record):
+            continue
+        if len(rows) >= limit:
+            truncated = True
+            break
+        rows.append({
+            "index": len(rows),
+            "depth": depth,
+            "path": list(path),
+            "role": record["role"],
+            "name": record["name"],
+            "text": record["text"],
+            "states": record["states"],
+            "actions": record["actions"],
+            "bounds": record["bounds"],
+            "window": window["id"] if window is not None else None,
+            "window_name": window["name"] if window is not None else None,
+            "actionable": is_control(record),
+        })
+        kept.append((node, path))
+
+    identifier = save_snapshot(
+        request["app"],
+        kept,
+        kind="tree",
+        window=wanted_window["id"] if wanted_window is not None else None,
+        scope=scope,
+        detailed=True,
+    )
+    for row in rows:
+        row["ref"] = (
+            f"@{identifier}:e{row['index']}" if row["actionable"] else None
+        )
+
+    since = request.get("since")
+    added = []
+    changed = []
+    removed = []
+    since_status = None
+    if since:
+        old = load_snapshot(snapshot_key(since))
+        current = {tuple(row["path"]): row for row in rows}
+        if old is None:
+            since_status = "snapshot_gone"
+        elif old.get("kind") != "tree":
+            since_status = "not_a_tree"
+        elif old.get("app") != request["app"]:
+            since_status = "other_app"
+        elif (old.get("window") or None) != (
+            wanted_window["id"] if wanted_window is not None else None
+        ):
+            since_status = "other_window"
+        elif old.get("scope") != scope:
+            since_status = "other_scope"
+        else:
+            since_status = "ok"
+            old_map = {
+                tuple(element["path"]): element
+                for element in old.get("elements", [])
+            }
+            for row in rows:
+                previous = old_map.get(tuple(row["path"]))
+                if previous is None:
+                    row["change"] = "added"
+                    added.append(row)
+                elif (
+                    previous.get("role") != row["role"]
+                    or previous.get("name") != row["name"]
+                    or previous.get("text") != row["text"]
+                    or previous.get("states") != row["states"]
+                ):
+                    row["change"] = "changed"
+                    changed.append(row)
+            for path, element in old_map.items():
+                if path in current:
+                    continue
+                removed.append({
+                    "depth": element.get("depth", 0),
+                    "role": element.get("role", ""),
+                    "name": element.get("name", ""),
+                    "text": element.get("text", ""),
+                    "states": element.get("states", []),
+                })
+
+    answer = {
+        "app": request["app"],
+        "snapshot": identifier,
+        "complete": complete,
+        "truncated": truncated,
+        "max_depth": max_depth,
+        "limit": limit,
+        "count": len(rows),
+        "rows": (
+            rows
+            if since_status != "ok"
+            else sorted(added + changed, key=lambda row: row["index"])
+        ),
+        "added": len(added),
+        "changed": len(changed),
+        "removed": len(removed),
+        "removed_rows": removed,
+        "since": since,
+        "since_status": since_status,
+        "no_change": (
+            since_status == "ok"
+            and not added
+            and not changed
+            and not removed
+        ),
+    }
+    if wanted_window is not None:
+        answer["window"] = {
+            "id": wanted_window["id"],
+            "name": wanted_window["name"],
+        }
     return answer
 
 
@@ -599,8 +1011,36 @@ def cmd_do(request):
     }
 
 
+def wait_matches(record, request):
+    """Whether one element satisfies every condition a wait named."""
+    if not matches(
+        record,
+        request.get("role"),
+        request.get("name"),
+        request.get("text"),
+    ):
+        return False
+    value = request.get("value_contains")
+    if value is not None:
+        haystack = (record["name"] + "\n" + record["text"]).lower()
+        if str(value).lower() not in haystack:
+            return False
+    for flag in ("enabled", "checked", "selected"):
+        wanted = request.get(flag)
+        if wanted is None:
+            continue
+        if bool(wanted) != (flag in record["states"]):
+            return False
+    return True
+
+
 def cmd_wait(request):
-    """Wait for a tree condition, or for a plain delay."""
+    """Wait for a tree condition, or for a plain delay.
+
+    A condition that never holds is an answer, not a broken call: the result
+    says `timed_out` with what the last read saw, so the agent can decide
+    whether to keep waiting, change the predicate or act on what is there.
+    """
     if request.get("ms") is not None:
         milliseconds = min(max(int(request["ms"]), 0), 30_000)
         time.sleep(milliseconds / 1000.0)
@@ -608,36 +1048,60 @@ def cmd_wait(request):
 
     app_name = require(request, "app")
     timeout_ms = min(max(int(request.get("timeout_ms", 5000)), 100), 30_000)
+    wanted_count = min(max(int(request.get("count", 1)), 1), 1_000)
+    gone = bool(request.get("gone", False))
+    if gone and request.get("count") is not None:
+        raise ValueError("gone and count cannot be combined")
     started = time.time()
     deadline = started + timeout_ms / 1000.0
-    role = request.get("role")
-    name = request.get("name")
-    text = request.get("text")
-    gone = bool(request.get("gone", False))
-    last_count = None
+    last_count = 0
+    last_roles = []
 
     while True:
         app, _known = application_of(pyatspi.Registry.getDesktop(0), app_name)
-        present = False
+        count = 0
         if app is not None:
-            nodes, _complete = walk(app)
-            last_count = len(nodes)
-            present = any(
-                matches(describe(node), role, name, text)
-                for node, _path in nodes
+            windows = window_list(app)
+            by_index = window_map(windows)
+            wanted_window = (
+                resolve_window(app, request.get("window"))
+                if request.get("window")
+                else None
             )
-        if present != gone:
+            nodes, _complete = walk(app)
+            last_roles = sorted({
+                node.getRoleName() for node, _path in nodes
+                if node.getRoleName() != "application"
+            })
+            for node, path in nodes:
+                if node.getRoleName() == "application":
+                    continue
+                window = window_at(by_index, path)
+                if wanted_window is not None and (
+                    window is None or window["id"] != wanted_window["id"]
+                ):
+                    continue
+                if wait_matches(describe(node), request):
+                    count += 1
+        last_count = count
+        present = count == 0 if gone else count >= wanted_count
+        if present:
             return {
                 "ok": True,
-                "present": present,
+                "present": not gone,
+                "count": count,
                 "waited_ms": int((time.time() - started) * 1000),
             }
         if time.time() >= deadline:
-            return {
-                "error": f"the condition did not hold within {timeout_ms} ms"
-                + (f" (last walk saw {last_count} elements)"
-                   if last_count is not None else "")
+            answer = {
+                "ok": False,
+                "timed_out": True,
+                "count": count,
+                "waited_ms": int((time.time() - started) * 1000),
             }
+            if last_roles:
+                answer["roles_present"] = last_roles
+            return answer
         time.sleep(0.2)
 
 
@@ -1095,7 +1559,9 @@ def require(request, key):
 
 
 COMMANDS = {
+    "windows": cmd_windows,
     "find": cmd_find,
+    "tree": cmd_tree,
     "get": cmd_get,
     "do": cmd_do,
     "wait": cmd_wait,

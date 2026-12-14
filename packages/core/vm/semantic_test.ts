@@ -45,6 +45,13 @@ function toolsFor(
   };
 }
 
+/** One tool by name: the family's order is not the contract. */
+function named(tools: Tool[], name: string): Tool {
+  const found = tools.find((tool) => tool.name === name);
+  assert(found !== undefined, `missing ${name}`);
+  return found;
+}
+
 /** The request the helper received, as an object. */
 function requestOf(call: string): Record<string, unknown> {
   const quoted = call.slice(call.indexOf("a11y.py") + "a11y.py".length).trim();
@@ -64,11 +71,11 @@ async function refusal(tool: Tool, args: unknown): Promise<CoreError> {
 
 // --- the three tools exist --------------------------------------------------
 
-test("vm semantic: the three tools carry the names the prompt keys on", () => {
+test("vm semantic: the five tools carry the names the prompt keys on", () => {
   const { tools } = toolsFor({});
   assertEquals(
     tools.map((tool) => tool.name),
-    ["vm_find", "vm_do", "vm_wait"],
+    ["vm_windows", "vm_find", "vm_tree", "vm_do", "vm_wait"],
   );
 });
 
@@ -90,7 +97,7 @@ test("vm_find asks the helper for the filters it was given", async () => {
       },
     ],
   });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const result = await find.execute(
     "1",
     { app: "chromium", role: "push button", name: "Save" },
@@ -117,7 +124,7 @@ test("vm_find asks the helper for the filters it was given", async () => {
 
 test("vm_find reads a window without filters when asked to", async () => {
   const { tools, calls } = toolsFor({ snapshot: "s1", matches: [] });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   // `actionable: "no"` is how a caller asks for static text as well.
   await refusal(find, { app: "chromium", actionable: "no" });
   const request = requestOf(calls[0]!);
@@ -132,7 +139,7 @@ test("vm_find reports the roles a window does have when nothing matches", async 
     matches: [],
     roles_present: ["push button", "entry", "label"],
   });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const error = await refusal(find, {
     app: "chromium",
     role: "textbox",
@@ -160,7 +167,7 @@ test("vm_find marks a truncated walk instead of implying it saw everything", asy
       },
     ],
   });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const result = await find.execute("1", { app: "chromium" }, undefined);
   const text = result.content[0];
   assert(text?.type === "text");
@@ -182,7 +189,7 @@ test("vm_find spells out a disabled control", async () => {
       },
     ],
   });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const result = await find.execute("1", { app: "chromium" }, undefined);
   const text = result.content[0];
   assert(text?.type === "text");
@@ -199,7 +206,7 @@ test("vm_do sends the action and reports what was read back", async () => {
     delivery: "delivered_verified",
     after: { name: "Saved", text: "", states: ["enabled"] },
   });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   const result = await action.execute(
     "1",
     { ref: "@s1:e4", action: "click" },
@@ -224,7 +231,7 @@ test("vm_do warns before an unverified action is repeated", async () => {
     delivery: "delivered_unverified",
     after: {},
   });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   const result = await action.execute(
     "1",
     { ref: "@s1:e4", action: "click" },
@@ -241,7 +248,7 @@ test("vm_do passes set_value, select and key through", async () => {
     ok: true,
     delivery: "delivered_verified",
   });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   await action.execute(
     "1",
     { ref: "@s1:e1", action: "set_value", value: "a@example.com" },
@@ -265,7 +272,7 @@ test("vm_do passes set_value, select and key through", async () => {
 
 test("vm_do refuses a missing argument before calling the machine", async () => {
   const { tools, calls } = toolsFor({ ok: true });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   const value = await refusal(action, { ref: "@s1:e1", action: "set_value" });
   assert(value.message.includes("text to write"), value.message);
   const select = await refusal(action, { ref: "@s1:e1", action: "select" });
@@ -286,7 +293,7 @@ test("vm_do says when a check found the box already set", async () => {
     unchanged: true,
     states: ["checked"],
   });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   const result = await action.execute(
     "1",
     { ref: "@s1:e6", action: "check" },
@@ -301,7 +308,7 @@ test("vm_do says when a check found the box already set", async () => {
 
 test("vm_wait passes a plain delay through", async () => {
   const { tools, calls } = toolsFor({ ok: true, waited_ms: 500 });
-  const wait = tools[2]!;
+  const wait = named(tools, "vm_wait");
   const result = await wait.execute("1", { ms: 500 }, undefined);
   const request = requestOf(calls[0]!);
   assertEquals(request.ms, 500);
@@ -316,7 +323,7 @@ test("vm_wait turns the filters into a condition", async () => {
     present: true,
     waited_ms: 120,
   });
-  const wait = tools[2]!;
+  const wait = named(tools, "vm_wait");
   const result = await wait.execute(
     "1",
     { app: "chromium", text: "Thank you", timeout_ms: 3000 },
@@ -339,7 +346,7 @@ test("vm_wait supports waiting for something to disappear", async () => {
     present: false,
     waited_ms: 40,
   });
-  const wait = tools[2]!;
+  const wait = named(tools, "vm_wait");
   await wait.execute(
     "1",
     { app: "chromium", role: "push button", name: "Cancel", gone: "yes" },
@@ -350,12 +357,9 @@ test("vm_wait supports waiting for something to disappear", async () => {
 
 test("vm_wait refuses an app with no condition and a condition with no app", async () => {
   const { tools, calls } = toolsFor({ ok: true });
-  const wait = tools[2]!;
+  const wait = named(tools, "vm_wait");
   const noCondition = await refusal(wait, { app: "chromium" });
-  assert(
-    noCondition.message.includes("role, name or text"),
-    noCondition.message,
-  );
+  assert(noCondition.message.includes("role, name, text"), noCondition.message);
   const noApp = await refusal(wait, { name: "Save" });
   assert(noApp.message.includes("ms"), noApp.message);
   assertEquals(calls.length, 0);
@@ -369,7 +373,7 @@ test("a helper error reaches the agent as the sentence it wrote", async () => {
   const { tools } = toolsFor({
     error: "the element @s1:e4 is gone: the window changed. Run find again.",
   });
-  const action = tools[1]!;
+  const action = named(tools, "vm_do");
   const error = await refusal(action, { ref: "@s1:e4", action: "click" });
   assertEquals(error.kind, "invalid");
   assert(error.message.includes("the element @s1:e4 is gone"), error.message);
@@ -382,7 +386,7 @@ test("a helper that never ran is reported as the machine's problem", async () =>
     exitCode: 1,
     stderr: "python3: can't open file '/usr/local/lib/lumisca/a11y.py'",
   });
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const error = await refusal(find, { app: "chromium" });
   assertEquals(error.kind, "unavailable");
   assert(error.message.includes("helper could not run"), error.message);
@@ -391,8 +395,233 @@ test("a helper that never ran is reported as the machine's problem", async () =>
 
 test("a helper that answers non-JSON is reported, not parsed loosely", async () => {
   const { tools } = toolsFor("Traceback (most recent call last): ...");
-  const find = tools[0]!;
+  const find = named(tools, "vm_find");
   const error = await refusal(find, { app: "chromium" });
   assertEquals(error.kind, "unavailable");
   assert(error.message.includes("not"), error.message);
+});
+
+// --- windows and tree -------------------------------------------------------
+
+test("vm_windows lists the windows and the ids the other tools take", async () => {
+  const { tools, calls } = toolsFor({
+    app: "chromium",
+    count: 2,
+    windows: [
+      {
+        id: "w1",
+        name: "Inbox",
+        role: "frame",
+        bounds: { x: 0, y: 0, width: 1280, height: 770 },
+        states: ["enabled"],
+        active: true,
+      },
+      {
+        id: "w2",
+        name: "Save As",
+        role: "dialog",
+        bounds: { x: 340, y: 220, width: 600, height: 400 },
+        states: ["enabled"],
+        active: false,
+      },
+    ],
+  });
+  const windows = named(tools, "vm_windows");
+  const result = await windows.execute("1", { app: "chromium" }, undefined);
+  assertEquals(requestOf(calls[0]!).command, "windows");
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes('w1 frame "Inbox"'), text.text);
+  assert(text.text.includes("[active]"), text.text);
+  assert(text.text.includes('w2 dialog "Save As"'), text.text);
+  assert(text.text.includes("Pass an id"), text.text);
+});
+
+test("vm_find scopes to one window and says where a match came from", async () => {
+  const { tools, calls } = toolsFor({
+    snapshot: "s1",
+    window: { id: "w2", name: "Save As" },
+    complete: true,
+    matches: [
+      {
+        ref: "@s1:e3",
+        role: "push button",
+        name: "Save",
+        text: "",
+        states: ["enabled"],
+        actions: ["press"],
+        bounds: { x: 1, y: 2, width: 3, height: 4 },
+        window: "w2",
+        window_name: "Save As",
+      },
+    ],
+  });
+  const find = named(tools, "vm_find");
+  const result = await find.execute(
+    "1",
+    { app: "chromium", window: "w2", name: "Save" },
+    undefined,
+  );
+  assertEquals(requestOf(calls[0]!).window, "w2");
+  const text = result.content[0];
+  assert(text?.type === "text");
+  // The header names the scope, and the match names its window.
+  assert(text.text.includes('window w2 "Save As"'), text.text);
+  assert(text.text.includes('in w2 "Save As"'), text.text);
+});
+
+test("vm_tree marks added and changed rows, and keeps removed ones", async () => {
+  const { tools, calls } = toolsFor({
+    app: "chromium",
+    snapshot: "s2",
+    window: { id: "w1", name: "Inbox" },
+    complete: true,
+    truncated: false,
+    count: 2,
+    added: 1,
+    changed: 1,
+    removed: 1,
+    since: "@s1",
+    since_status: "ok",
+    no_change: false,
+    rows: [
+      {
+        index: 0,
+        depth: 0,
+        role: "frame",
+        name: "Inbox",
+        text: "",
+        states: ["enabled"],
+        ref: null,
+        change: "added",
+      },
+      {
+        index: 1,
+        depth: 1,
+        role: "push button",
+        name: "Save",
+        text: "",
+        states: ["enabled"],
+        ref: "@s2:e1",
+        change: "changed",
+      },
+    ],
+    removed_rows: [
+      { depth: 1, role: "label", name: "Unsaved", text: "", states: [] },
+    ],
+  });
+  const tree = named(tools, "vm_tree");
+  const result = await tree.execute(
+    "1",
+    { app: "chromium", window: "w1", since: "@s1" },
+    undefined,
+  );
+  const request = requestOf(calls[0]!);
+  assertEquals(request.command, "tree");
+  assertEquals(request.window, "w1");
+  assertEquals(request.since, "@s1");
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes("Changes since @s1"), text.text);
+  assert(text.text.includes("+ [0] frame"), text.text);
+  assert(text.text.includes("~   [1] push button"), text.text);
+  assert(text.text.includes("@s2:e1"), text.text);
+  assert(text.text.includes('- label "Unsaved"'), text.text);
+});
+
+test("vm_tree says when nothing changed instead of repeating the tree", async () => {
+  const { tools } = toolsFor({
+    app: "chromium",
+    snapshot: "s2",
+    complete: true,
+    truncated: false,
+    count: 0,
+    added: 0,
+    changed: 0,
+    removed: 0,
+    since: "@s1",
+    since_status: "ok",
+    no_change: true,
+    rows: [],
+    removed_rows: [],
+  });
+  const tree = named(tools, "vm_tree");
+  const result = await tree.execute(
+    "1",
+    { app: "chromium", since: "@s1" },
+    undefined,
+  );
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes("No change since @s1"), text.text);
+});
+
+// --- richer waits -----------------------------------------------------------
+
+test("vm_wait passes value and state conditions through", async () => {
+  const { tools, calls } = toolsFor({
+    ok: true,
+    present: true,
+    count: 2,
+    waited_ms: 120,
+  });
+  const wait = named(tools, "vm_wait");
+  const result = await wait.execute(
+    "1",
+    {
+      app: "chromium",
+      window: "w1",
+      value_contains: "Thank",
+      enabled: "yes",
+      checked: "yes",
+      selected: "no",
+      count: 2,
+      timeout_ms: 3000,
+    },
+    undefined,
+  );
+  const request = requestOf(calls[0]!);
+  assertEquals(request.window, "w1");
+  assertEquals(request.value_contains, "Thank");
+  assertEquals(request.enabled, true);
+  assertEquals(request.checked, true);
+  assertEquals(request.selected, false);
+  assertEquals(request.count, 2);
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes("2 matches"), text.text);
+});
+
+test("vm_wait answers a timeout instead of failing the call", async () => {
+  const { tools } = toolsFor({
+    ok: false,
+    timed_out: true,
+    count: 3,
+    waited_ms: 5000,
+    roles_present: ["push button", "entry"],
+  });
+  const wait = named(tools, "vm_wait");
+  const result = await wait.execute(
+    "1",
+    { app: "chromium", name: "Never", timeout_ms: 5000 },
+    undefined,
+  );
+  const text = result.content[0];
+  assert(text?.type === "text");
+  assert(text.text.includes("Timed out"), text.text);
+  assert(text.text.includes("3 matches"), text.text);
+  assert(text.text.includes("Roles present"), text.text);
+});
+
+test("vm_wait refuses gone together with count", async () => {
+  const { tools, calls } = toolsFor({ ok: true });
+  const wait = named(tools, "vm_wait");
+  const error = await refusal(wait, {
+    app: "chromium",
+    name: "Save",
+    gone: "yes",
+    count: 2,
+  });
+  assert(error.message.includes("gone and count"), error.message);
+  assertEquals(calls.length, 0);
 });

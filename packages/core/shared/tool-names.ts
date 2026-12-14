@@ -66,10 +66,13 @@ export const TOOL_VISUAL = "visual";
 export const TOOL_VM_SCREENSHOT = "vm_screenshot";
 export const TOOL_VM_ACT = "vm_act";
 /** The machine's widgets, by role and name, through the accessibility tree
- * (`vm_find` / `vm_do` / `vm_wait`). Preloaded for the same reason as the
- * screen tools: an agent that does not know it can address a button by name
- * will read coordinates off a picture for everything. */
+ * (`vm_windows` / `vm_find` / `vm_tree` / `vm_do` / `vm_wait`). Preloaded
+ * for the same reason as the screen tools: an agent that does not know it
+ * can address a button by name will read coordinates off a picture for
+ * everything. */
+export const TOOL_VM_WINDOWS = "vm_windows";
 export const TOOL_VM_FIND = "vm_find";
+export const TOOL_VM_TREE = "vm_tree";
 export const TOOL_VM_DO = "vm_do";
 export const TOOL_VM_WAIT = "vm_wait";
 /** Start a GUI program in the machine (`vm_launch`), and list the ones

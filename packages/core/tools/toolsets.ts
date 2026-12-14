@@ -182,7 +182,8 @@ export function createCodingTools(
  * - the screen tools (`vm_screenshot` / `vm_act`) are preloaded, because a
  *   GUI is the one thing a shell cannot reach and an agent must know it can
  *   look;
- * - the semantic tools (`vm_find` / `vm_do` / `vm_wait`) are preloaded next
+ * - the semantic tools (`vm_windows` / `vm_find` / `vm_tree` / `vm_do` /
+ *   `vm_wait`) are preloaded next
  *   to them: addressing a control by role and name is the default way to
  *   drive a GUI, and an agent that only knows about coordinates reads pixels
  *   for everything. Both families ship because they answer different
@@ -239,7 +240,8 @@ export function createStellaTools(options: {
    * the getter is the only source (a session that does not cache). */
   reloadSkills?: () => Promise<SkillDef[]>;
   /** The machine's screen tools (`vm_screenshot` / `vm_act` / `vm_ask_user`)
-   * and semantic tools (`vm_find` / `vm_do` / `vm_wait`), preloaded. */
+   * and semantic tools (`vm_windows` / `vm_find` / `vm_tree` / `vm_do` /
+   * `vm_wait`), preloaded. */
   screen: Tool[];
   /** `send_chat`: the ONE way this conversation's agent says anything — the
    * words, a card, and files, in one call. Without it the agent cannot

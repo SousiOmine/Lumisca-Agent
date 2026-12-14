@@ -197,7 +197,9 @@ test("builtinSkills advertises desktop-apps only in a stella session", async () 
   // to name the tools the agent will call and say which one wins.
   const guide = await loadSkillContent(skill!);
   for (const tool of [
+    "vm_windows",
     "vm_find",
+    "vm_tree",
     "vm_do",
     "vm_wait",
     "vm_screenshot",

@@ -6,10 +6,10 @@ import type { SkillDef } from "../discover.ts";
 
 /**
  * The built-in "desktop-apps" skill: the bundled guide to driving the
- * machine's GUI by what its widgets ARE (`vm_find` / `vm_do` / `vm_wait`)
- * rather than by where they happen to be drawn.
+ * machine's GUI by what its widgets ARE (`vm_windows` / `vm_find` / `vm_tree`
+ * / `vm_do` / `vm_wait`) rather than by where they happen to be drawn.
  *
- * The three tools are preloaded, so this skill is not what makes them usable
+ * The tools are preloaded, so this skill is not what makes them usable
  * — it is what makes them the default. Without it an agent that has just
  * taken a screenshot will read coordinates off it for everything, because a
  * picture is the most obvious thing to reach for; the whole point of the
@@ -30,9 +30,13 @@ const SKILL_MD = `# Working with desktop applications in the machine
 
 The machine has a screen, and the fastest way to use a GUI is usually NOT to
 look at it. Every application publishes its widgets through the operating
-system's accessibility layer, and three preloaded tools read and act on that:
+system's accessibility layer, and five preloaded tools read and act on that:
 
+- **vm_windows** — list an application's windows, with the id and title the
+  other tools take as \`window\`
 - **vm_find** — locate an element by role, name or text; returns a ref
+- **vm_tree** — read a bounded tree, or only what changed since an earlier
+  read
 - **vm_do** — act on a ref (click, set_value, check, uncheck, select, focus,
   key, scroll)
 - **vm_wait** — wait for a tree condition (or a plain delay)
@@ -45,12 +49,14 @@ read back, so "the click did nothing" is visible instead of assumed.
 
 | Goal | Use |
 | --- | --- |
+| Find out which window a control is in | vm_windows |
 | Press a button, fill a field, tick a box | vm_find, then vm_do |
+| Explore an unknown window, or re-read it after an action | vm_tree; add since to get only changes |
 | Read a table, a list, or what a form says | vm_find with actionable "no" |
 | See the layout, or something with no widgets | vm_screenshot |
 | Read a small label or a dense control | vm_screenshot with region |
 | Drag across an image, drive a canvas, press somewhere by eye | vm_act |
-| Wait for a page or a dialog | vm_wait with a condition |
+| Wait for a page, a dialog, a value or a state | vm_wait with a condition |
 
 Prefer the semantic path. Take a screenshot when the question is about
 appearance or when there is no element to name; do not mix the two on the
@@ -74,6 +80,18 @@ A region screenshot is 1:1 with the screen. Read its origin and any scale
 from the result before passing a coordinate to \`vm_act\`; the crop's origin
 is part of the conversion.
 
+## Windows
+
+\`vm_windows {app: "chromium"}\` lists what the application has open, for
+example \`w1 "Inbox" frame at (0, 0) 1280x770 [active]\` and
+\`w2 "Save As" dialog at (340, 220) 600x400\`. Pass an id or part of a title
+as \`window\` to vm_find, vm_tree or vm_wait to read just that one. A modal
+dialog and the window behind it can both have a button named "OK"; the
+window is what tells them apart.
+
+vm_find names the window each match came from. Read that before acting on a
+name that appears twice.
+
 ## The loop
 
 1. **vm_find** with what you know: \`{app: "chromium", role: "push button",
@@ -83,8 +101,10 @@ is part of the conversion.
    \`delivered_unverified\` means the application accepted the action but
    nothing readable changed — look with vm_find before repeating it, because a
    second click may act twice.
-4. **vm_find** again when you are done with that part of the window: a ref is
-   valid only against the snapshot it came from.
+4. **vm_find** or **vm_tree** again when you are done with that part of the
+   window: a ref is valid only against the snapshot it came from. If you
+already read the window with vm_tree, pass its snapshot as \`since\` and read
+only what changed.
 
 ## Roles and names
 
@@ -133,12 +153,27 @@ the keys go to whatever window is in front.
 ## Reading a window without a screenshot
 
 \`\`\`
-vm_find {app: "chromium", actionable: "no", limit: 60}
+vm_tree {app: "chromium", window: "w1", max_depth: 12, limit: 200}
 \`\`\`
 
-That lists static text and containers as well, which answers questions like
-"what does this page say" for a fraction of the cost of an image. For a table,
-search by \`role: "table cell"\`.
+vm_tree returns the structure as indented rows, with a ref on every control.
+Use it when you do not know a control's name yet; use vm_find when you do.
+
+After an action, ask for only what changed:
+
+\`\`\`
+vm_tree {app: "chromium", window: "w1", since: "@s12345"}
+\`\`\`
+
+That answers \`+ ~ -\` rows: added, changed and removed. A window that barely
+moved costs a few lines instead of the whole tree. The snapshot lives in the
+machine for a while; if it is gone, the tool says so and returns the full
+tree.
+
+For text and containers rather than controls, \`vm_find\` with
+\`actionable: "no"\` lists static text as well, which answers "what does this
+page say" for a fraction of the cost of an image. For a table, search by
+\`role: "table cell"\`.
 
 ## The panel at the bottom
 
@@ -217,10 +252,11 @@ export function desktopAppsSkill(): SkillDef {
       "Use this skill whenever a graphical application on the machine must " +
       "be operated by its widgets — pressing a button, filling a field, " +
       "choosing a menu item, or waiting for a dialog. It finds a control by " +
-      "role and name (vm_find), acts on it (vm_do) and waits for the result " +
+      "role and name (vm_find), reads the tree or a change since the last " +
+      "read (vm_tree), acts on it (vm_do) and waits for the result " +
       "(vm_wait), which is cheaper and more precise than reading coordinates " +
-      "off a screenshot; it also says when the pixel path " +
-      "(vm_screenshot / vm_act) is the right one.",
+      "off a screenshot; it also names the window tools (vm_windows) and says " +
+      "when the pixel path (vm_screenshot / vm_act) is the right one.",
     source: "builtin",
     read: (relativePath) => {
       if (relativePath !== undefined) {

@@ -1,5 +1,6 @@
 /**
- * The stella machine's semantic tools: `vm_find`, `vm_do` and `vm_wait`.
+ * The stella machine's semantic tools: `vm_windows`, `vm_find`, `vm_tree`,
+ * `vm_do` and `vm_wait`.
  *
  * The screen tools (`vm_screenshot` / `vm_act`) work in pixels: the model
  * reads a position off an image and hands it back. That is the only way to
@@ -8,7 +9,7 @@
  * whatever occupies that pixel, which may not be the control the picture was
  * read from, and the result says only "clicked at (x, y)".
  *
- * These three tools address the machine's widgets by what they ARE. An
+ * These tools address the machine's widgets by what they ARE. An
  * element found by role and name is the element acted on, or the action
  * fails; a result carries the state that was read back, so "the click did
  * nothing" is visible rather than assumed. None of it moves the pointer: the
@@ -22,10 +23,15 @@
  * the keyboard fallback for a web field), because the tree is only reachable
  * from inside.
  *
- * REFS ARE SNAPSHOTS. `vm_find` answers refs like `@s12345:e7`; `vm_do` acts
- * on one and the helper refuses a ref whose element no longer matches the
- * role and name it was found under. That is the contract the agent is told:
- * find, act, and find again when the window has changed underneath.
+ * REFS ARE SNAPSHOTS. `vm_find` and `vm_tree` answer refs like `@s12345:e7`;
+ * `vm_do` acts on one and the helper refuses a ref whose element no longer
+ * matches the role and name it was found under. That is the contract the
+ * agent is told: read, act, and read again when the window changed.
+ *
+ * A TREE CAN BE DIFFED. `vm_tree` writes the rows it returned, and a later
+ * read with `since` compares against them and answers only the added, changed
+ * and removed rows. Re-reading a window that barely moved costs a few lines
+ * instead of the whole tree.
  */
 import { CoreError } from "../errors.ts";
 import {
@@ -37,7 +43,13 @@ import {
   type ToolResult,
 } from "../ports/tool.ts";
 import { requireOneOf } from "../ports/validate.ts";
-import { TOOL_VM_DO, TOOL_VM_FIND, TOOL_VM_WAIT } from "../shared/mod.ts";
+import {
+  TOOL_VM_DO,
+  TOOL_VM_FIND,
+  TOOL_VM_TREE,
+  TOOL_VM_WAIT,
+  TOOL_VM_WINDOWS,
+} from "../shared/mod.ts";
 import type { VmExec } from "./container.ts";
 import { VM_A11Y_HELPER } from "./contract.ts";
 
@@ -55,6 +67,12 @@ const findSchema = object({
     "The application to read, by the name it has on the accessibility bus: " +
       'usually the program name ("chromium", "zenity", "nautilus"). The ' +
       "result lists the running names when nothing matches.",
+  ),
+  window: optional(
+    string(
+      "Only this window: an id from vm_windows (w1) or part of its title. " +
+        "Omit to search every window of the application.",
+    ),
   ),
   role: optional(
     string(
@@ -85,6 +103,43 @@ const findSchema = object({
     string(
       'Whether to list only elements that can be acted on (default "yes"). ' +
         '"no" also reports static text and containers, e.g. to read a page.',
+    ),
+  ),
+});
+
+const windowsSchema = object({
+  app: string(
+    "The application whose windows to list, by the name it has on the " +
+      'accessibility bus ("chromium", "zenity", "nautilus").',
+  ),
+});
+
+const treeSchema = object({
+  app: string(
+    "The application to read, by the name it has on the accessibility bus.",
+  ),
+  window: optional(
+    string(
+      "Only this window: an id from vm_windows (w1) or part of its title. " +
+        "Omit to read every window of the application.",
+    ),
+  ),
+  max_depth: optional(
+    integer("How deep to descend from the window or application", {
+      min: 1,
+      max: 40,
+    }),
+  ),
+  limit: optional(
+    integer("How many rows to return (default 200, max 500)", {
+      min: 1,
+      max: 500,
+    }),
+  ),
+  since: optional(
+    string(
+      "A snapshot id or ref from an earlier vm_tree. Returns only rows that " +
+        "were added, changed or removed since that read.",
     ),
   ),
 });
@@ -127,6 +182,33 @@ const waitSchema = object({
   role: optional(string("Condition: the element kind to wait for.")),
   name: optional(string("Condition: text the element's name contains.")),
   text: optional(string("Condition: text in the element's name or content.")),
+  window: optional(
+    string(
+      "Condition: only look inside this window, by id or title. Omit to " +
+        "look in every window of the application.",
+    ),
+  ),
+  value_contains: optional(
+    string(
+      "Condition: the element's name or text contains this value. Use it to " +
+        "wait for a field to hold what was typed.",
+    ),
+  ),
+  enabled: optional(
+    string('Condition: the element is enabled ("yes") or disabled ("no").'),
+  ),
+  checked: optional(
+    string('Condition: the element is checked ("yes") or not ("no").'),
+  ),
+  selected: optional(
+    string('Condition: the element is selected ("yes") or not ("no").'),
+  ),
+  count: optional(
+    integer(
+      "Condition: wait until at least this many elements match (default 1)",
+      { min: 1, max: 1000 },
+    ),
+  ),
   gone: optional(
     string(
       'Condition: wait for the element to DISAPPEAR instead (default "no"). ' +
@@ -149,7 +231,9 @@ export interface SemanticToolsOptions {
 /** Build the semantic tool family. */
 export function createVmSemanticTools(options: SemanticToolsOptions): Tool[] {
   return [
+    createWindowsTool(options),
     createFindTool(options),
+    createTreeTool(options),
     createDoTool(options),
     createWaitTool(options),
   ];
@@ -222,6 +306,75 @@ function describeRoles(answer: Record<string, unknown>): string {
   return `\nRoles present in that window: ${roles.join(", ")}.`;
 }
 
+function createWindowsTool({
+  exec,
+}: SemanticToolsOptions): Tool<typeof windowsSchema> {
+  return {
+    name: TOOL_VM_WINDOWS,
+    label: "VM Windows",
+    description:
+      "List the windows of an application in the machine: an id, the title, " +
+      "the kind, the screen rectangle and whether it is active. Use an id " +
+      "or part of a title with vm_find, vm_tree or vm_wait to stay inside " +
+      "one window. Without this, a match from a modal dialog and one from " +
+      "the main window look alike.",
+    parameters: windowsSchema,
+    execute: async (_id, params, signal): Promise<ToolResult> => {
+      const answer = await callHelper(
+        exec,
+        { command: "windows", app: params.app },
+        signal,
+      );
+      const windows = Array.isArray(answer.windows) ? answer.windows : [];
+      const lines: string[] = [
+        windows.length === 0
+          ? `No top-level windows are open in "${params.app}".`
+          : `${windows.length} window(s) in "${params.app}":`,
+      ];
+      for (const window of windows) {
+        lines.push(formatWindow(window as Record<string, unknown>));
+      }
+      if (windows.length > 0) {
+        lines.push(
+          "Pass an id or part of a title as `window` to vm_find, vm_tree or " +
+            "vm_wait to read just that window.",
+        );
+      }
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: { app: params.app, windows },
+      };
+    },
+  };
+}
+
+/** One window line: id, kind and title first, then the facts a caller needs
+ * to tell two windows apart. */
+function formatWindow(window: Record<string, unknown>): string {
+  const id = typeof window.id === "string" ? window.id : "?";
+  const role = typeof window.role === "string" ? window.role : "window";
+  const name =
+    typeof window.name === "string" && window.name !== ""
+      ? `"${window.name}"`
+      : "(untitled)";
+  const parts = [`- ${id} ${role} ${name}`];
+  const bounds = window.bounds as Record<string, unknown> | null | undefined;
+  if (
+    bounds !== null &&
+    bounds !== undefined &&
+    typeof bounds.x === "number" &&
+    typeof bounds.y === "number" &&
+    typeof bounds.width === "number" &&
+    typeof bounds.height === "number"
+  ) {
+    parts.push(
+      `at (${bounds.x}, ${bounds.y}) ${bounds.width}x${bounds.height}`,
+    );
+  }
+  if (window.active === true) parts.push("[active]");
+  return parts.join(" ");
+}
+
 function createFindTool({
   exec,
 }: SemanticToolsOptions): Tool<typeof findSchema> {
@@ -234,7 +387,8 @@ function createFindTool({
       "the result names each control (role, name, value, states) instead of " +
       "showing a picture, so it is cheaper and more precise than " +
       "vm_screenshot. Refused on elements that are the same in name and " +
-      "role: the page or window has changed, so find again.\n" +
+      "role: the page or window has changed, so find again. Pass window " +
+      "to search one window; every match names the window it came from.\n" +
       'Example: app "chromium", role "push button", name "Sign in". ' +
       "A miss lists the roles that window does have.",
     parameters: findSchema,
@@ -247,6 +401,7 @@ function createFindTool({
       if (params.role !== undefined) request.role = params.role;
       if (params.name !== undefined) request.name = params.name;
       if (params.text !== undefined) request.text = params.text;
+      if (params.window !== undefined) request.window = params.window;
       if (params.limit !== undefined) request.limit = params.limit;
       const answer = await callHelper(exec, request, signal);
 
@@ -263,8 +418,13 @@ function createFindTool({
       }
 
       const lines: string[] = [];
+      const window = answer.window as Record<string, unknown> | undefined;
+      const where =
+        window === undefined
+          ? ""
+          : ` window ${String(window.id)} "${String(window.name ?? "")}"`;
       lines.push(
-        `${matches.length} match(es) in "${params.app}"` +
+        `${matches.length} match(es) in "${params.app}"${where}` +
           (answer.complete === false
             ? " (the window was larger than the walk budget: some elements " +
               "were not read)"
@@ -320,10 +480,210 @@ function formatMatch(match: Record<string, unknown>): string {
       `at (${bounds.x}, ${bounds.y}) ${bounds.width}x${bounds.height}`,
     );
   }
+  if (typeof match.window === "string" && match.window !== "") {
+    const name =
+      typeof match.window_name === "string" && match.window_name !== ""
+        ? ` "${match.window_name}"`
+        : "";
+    parts.push(`in ${match.window}${name}`);
+  }
   const actions = Array.isArray(match.actions) ? match.actions : [];
   const usable = actions.filter((action) => action !== "showContextMenu");
   if (usable.length > 0) parts.push(`actions: ${usable.join(", ")}`);
   return parts.join(" ");
+}
+
+function createTreeTool({
+  exec,
+}: SemanticToolsOptions): Tool<typeof treeSchema> {
+  return {
+    name: TOOL_VM_TREE,
+    label: "VM Tree",
+    description:
+      "Read the accessibility tree of an application or one window as " +
+      "compact rows, with a ref on every control. Use it to see the " +
+      "structure when you do not know a control's name, or to re-read a " +
+      "window after an action. Pass since with an earlier snapshot to get " +
+      "only the added, changed and removed rows. Text only: take a " +
+      "vm_screenshot when the question is about pixels.",
+    parameters: treeSchema,
+    execute: async (_id, params, signal): Promise<ToolResult> => {
+      const request: Record<string, unknown> = {
+        command: "tree",
+        app: params.app,
+      };
+      if (params.window !== undefined) request.window = params.window;
+      if (params.max_depth !== undefined) request.max_depth = params.max_depth;
+      if (params.limit !== undefined) request.limit = params.limit;
+      if (params.since !== undefined) request.since = params.since;
+      const answer = await callHelper(exec, request, signal);
+
+      const rows = Array.isArray(answer.rows) ? answer.rows : [];
+      const removed = Array.isArray(answer.removed_rows)
+        ? answer.removed_rows
+        : [];
+      const window = answer.window as Record<string, unknown> | undefined;
+      const where =
+        window === undefined
+          ? ""
+          : ` window ${String(window.id)} "${String(window.name ?? "")}"`;
+      const since =
+        typeof answer.since === "string" && answer.since !== ""
+          ? answer.since
+          : undefined;
+      const sinceStatus =
+        typeof answer.since_status === "string"
+          ? answer.since_status
+          : undefined;
+      const lines: string[] = [];
+      if (since !== undefined && sinceStatus === "ok") {
+        if (answer.no_change === true) {
+          lines.push(`No change since ${since} in "${params.app}"${where}.`);
+        } else {
+          lines.push(
+            `Changes since ${since} in "${params.app}"${where}: ` +
+              `${numberOf(answer.added)} added, ` +
+              `${numberOf(answer.changed)} changed, ` +
+              `${numberOf(answer.removed)} removed.`,
+          );
+        }
+      } else {
+        const facts: string[] = [];
+        const count =
+          typeof answer.count === "number" ? answer.count : rows.length;
+        facts.push(`${count} row(s)`);
+        if (answer.truncated === true) {
+          facts.push(
+            "truncated at the row limit; raise limit or narrow with window",
+          );
+        }
+        if (answer.complete === false) {
+          facts.push(
+            "the walk hit its time budget, so some elements were not read",
+          );
+        }
+        lines.push(
+          `Tree of "${params.app}"${where}, snapshot ${String(answer.snapshot)}: ` +
+            facts.join("; ") +
+            ".",
+        );
+        if (since !== undefined) {
+          lines.push(
+            `Could not diff against ${since}: ${diffReason(sinceStatus)}. ` +
+              "Full tree:",
+          );
+        }
+      }
+      for (const row of rows) {
+        lines.push(
+          formatTreeRow(row as Record<string, unknown>, window === undefined),
+        );
+      }
+      for (const row of removed) {
+        lines.push(formatRemovedRow(row as Record<string, unknown>));
+      }
+      if (rows.length === 0 && removed.length === 0) {
+        lines.push("(no rows)");
+      }
+      return {
+        content: [{ type: "text", text: lines.join("\n") }],
+        details: {
+          app: params.app,
+          window,
+          snapshot: answer.snapshot,
+          count: answer.count,
+          added: answer.added,
+          changed: answer.changed,
+          removed: answer.removed,
+          since,
+          sinceStatus,
+          complete: answer.complete,
+          truncated: answer.truncated,
+        },
+      };
+    },
+  };
+}
+
+function numberOf(value: unknown): number {
+  return typeof value === "number" ? value : 0;
+}
+
+/** Why a since read fell back to the full tree, in words the agent can use. */
+function diffReason(status: string | undefined): string {
+  switch (status) {
+    case "snapshot_gone":
+      return "the earlier snapshot is gone";
+    case "not_a_tree":
+      return "the earlier snapshot was a vm_find result, not a vm_tree";
+    case "other_app":
+      return "it belongs to another application";
+    case "other_window":
+      return "it belongs to another window";
+    case "other_scope":
+      return "it was read with a different depth or limit";
+    default:
+      return "it could not be matched";
+  }
+}
+
+/** One tree row, indented by depth, with the same facts a find line carries. */
+function formatTreeRow(
+  row: Record<string, unknown>,
+  showWindow: boolean,
+): string {
+  const depth = Math.max(0, numberOf(row.depth));
+  const index = numberOf(row.index);
+  const role = typeof row.role === "string" ? row.role : "";
+  const name = typeof row.name === "string" ? row.name : "";
+  const marker =
+    row.change === "added" ? "+ " : row.change === "changed" ? "~ " : "";
+  const parts = [`${marker}${"  ".repeat(depth)}[${index}] ${role}`];
+  if (name !== "") parts.push(`"${name}"`);
+  const text = typeof row.text === "string" ? row.text : "";
+  if (text !== "" && text !== name) {
+    const label =
+      role === "entry" || role === "password text" ? "value" : "text";
+    parts.push(`${label}="${text}"`);
+  }
+  if (showWindow && typeof row.window === "string" && row.window !== "") {
+    parts.push(`in ${row.window}`);
+  }
+  const flags = stateFlags(row.states);
+  if (flags.length > 0) parts.push(`[${flags.join(", ")}]`);
+  if (typeof row.ref === "string" && row.ref !== "") parts.push(row.ref);
+  return parts.join(" ");
+}
+
+/** A removed row has no current ref: it is evidence of what changed, not a
+ * target. Its old index is kept so the diff reads as a diff. */
+function formatRemovedRow(row: Record<string, unknown>): string {
+  const depth = Math.max(0, numberOf(row.depth));
+  const role = typeof row.role === "string" ? row.role : "";
+  const name = typeof row.name === "string" ? row.name : "";
+  const parts = [`${"  ".repeat(depth)}- ${role}`];
+  if (name !== "") parts.push(`"${name}"`);
+  const text = typeof row.text === "string" ? row.text : "";
+  if (text !== "" && text !== name) parts.push(`text="${text}"`);
+  return parts.join(" ");
+}
+
+function stateFlags(value: unknown): string[] {
+  const states = Array.isArray(value)
+    ? value.filter((s) => typeof s === "string")
+    : [];
+  const flags: string[] = [];
+  if (!states.includes("enabled")) flags.push("disabled");
+  for (const state of [
+    "checked",
+    "selected",
+    "focused",
+    "expanded",
+    "editable",
+  ]) {
+    if (states.includes(state)) flags.push(state);
+  }
+  return flags;
 }
 
 function createDoTool({ exec }: SemanticToolsOptions): Tool<typeof doSchema> {
@@ -455,31 +815,37 @@ function createWaitTool({
     description:
       "Wait before looking again. Either a plain delay (ms) or a condition " +
       "on the accessibility tree: an element with this role/name/text " +
-      'appearing (or disappearing, with gone "yes"). Use a condition ' +
-      "instead of a guessed delay after anything asynchronous — a page " +
-      "loading, a dialog opening, a build finishing — so the next vm_find " +
-      "reads a settled screen.",
+      'appearing (or disappearing, with gone "yes"). A condition can also ' +
+      "require value_contains, enabled, checked or selected, and count waits " +
+      "for at least that many matches. A timeout is an answer with " +
+      "timed_out true, not a failed call. Use it after anything " +
+      "asynchronous — a page loading, a dialog opening, a build finishing — " +
+      "so the next vm_find reads a settled screen.",
     parameters: waitSchema,
     execute: async (_id, params, signal): Promise<ToolResult> => {
-      const condition =
-        params.app !== undefined &&
-        (params.role !== undefined ||
-          params.name !== undefined ||
-          params.text !== undefined);
+      const hasPredicate =
+        params.role !== undefined ||
+        params.name !== undefined ||
+        params.text !== undefined ||
+        params.value_contains !== undefined ||
+        params.enabled !== undefined ||
+        params.checked !== undefined ||
+        params.selected !== undefined;
+      const condition = params.app !== undefined && hasPredicate;
       const request: Record<string, unknown> = { command: "wait" };
       if (params.ms !== undefined && !condition) {
         request.ms = params.ms;
       } else {
         if (params.app === undefined) {
           throw new CoreError(
-            "wait needs either ms (a plain delay) or app with role/name/text " +
-              "(a condition)",
+            "wait needs either ms (a plain delay) or app with a condition",
             "invalid",
           );
         }
-        if (!condition) {
+        if (!hasPredicate) {
           throw new CoreError(
-            "a wait condition needs at least one of role, name or text",
+            "a wait condition needs at least one of role, name, text, " +
+              "value_contains, enabled, checked or selected",
             "invalid",
           );
         }
@@ -487,16 +853,53 @@ function createWaitTool({
         if (params.role !== undefined) request.role = params.role;
         if (params.name !== undefined) request.name = params.name;
         if (params.text !== undefined) request.text = params.text;
-        if (params.gone === "yes") request.gone = true;
+        if (params.window !== undefined) request.window = params.window;
+        if (params.value_contains !== undefined) {
+          request.value_contains = params.value_contains;
+        }
+        const enabled = yesNo("enabled", params.enabled);
+        if (enabled !== undefined) request.enabled = enabled;
+        const checked = yesNo("checked", params.checked);
+        if (checked !== undefined) request.checked = checked;
+        const selected = yesNo("selected", params.selected);
+        if (selected !== undefined) request.selected = selected;
+        const gone = yesNo("gone", params.gone);
+        if (gone === true) request.gone = true;
+        if (gone === true && params.count !== undefined) {
+          throw new CoreError(
+            "gone and count cannot be combined: gone already means zero",
+            "invalid",
+          );
+        }
+        if (params.count !== undefined) request.count = params.count;
         if (params.timeout_ms !== undefined) {
           request.timeout_ms = params.timeout_ms;
         }
       }
       const answer = await callHelper(exec, request, signal);
-      if (answer.waited_ms !== undefined && answer.present === undefined) {
+      if (
+        answer.waited_ms !== undefined &&
+        answer.present === undefined &&
+        answer.timed_out !== true
+      ) {
         return {
           content: [{ type: "text", text: `Waited ${answer.waited_ms} ms.` }],
           details: { waited_ms: answer.waited_ms },
+        };
+      }
+      const count = numberOf(answer.count);
+      if (answer.timed_out === true) {
+        return {
+          content: [
+            {
+              type: "text",
+              text:
+                `Timed out after ${answer.waited_ms} ms: the condition did ` +
+                `not hold (${count} ${matchWord(count)} in the last read).` +
+                describeRoles(answer),
+            },
+          ],
+          details: { timedOut: true, count, waited_ms: answer.waited_ms },
         };
       }
       const present = answer.present === true;
@@ -505,12 +908,24 @@ function createWaitTool({
           {
             type: "text",
             text: present
-              ? `The element is present (waited ${answer.waited_ms} ms).`
+              ? `The element is present (${count} ${matchWord(count)}, ` +
+                `waited ${answer.waited_ms} ms).`
               : `The element is gone (waited ${answer.waited_ms} ms).`,
           },
         ],
-        details: { present, waited_ms: answer.waited_ms },
+        details: { present, count, waited_ms: answer.waited_ms },
       };
     },
   };
+}
+
+function yesNo(name: string, value: string | undefined): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (value === "yes") return true;
+  if (value === "no") return false;
+  throw new CoreError(`${name} must be "yes" or "no"`, "invalid");
+}
+
+function matchWord(count: number): string {
+  return count === 1 ? "match" : "matches";
 }
