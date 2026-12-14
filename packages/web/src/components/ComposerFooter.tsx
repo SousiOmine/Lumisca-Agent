@@ -68,9 +68,6 @@ export function ComposerFooter({
   submitIconOnly?: boolean;
   submitDisabled?: boolean;
 }) {
-  const t = useT();
-  const sendShortcut = useSendShortcut();
-  const submitTitle = `${submitLabel} (${sendShortcutHint(sendShortcut)})`;
   const [showModelPicker, setShowModelPicker] = useState(false);
   const [showCtx, setShowCtx] = useState(false);
   // The pickers close on outside click and Escape, like every other
@@ -137,29 +134,65 @@ export function ComposerFooter({
             )}
           </div>
         )}
-        {onAbort && (
-          <button
-            type="button"
-            className="btn danger"
-            onClick={onAbort}
-            aria-label={t("chat.composer.stop")}
-            title={t("chat.composer.stop")}
-          >
-            <IconPlayerStop size={14} />
-          </button>
-        )}
-        <button
-          type="button"
-          className={`btn primary${submitIconOnly ? "" : " btn-with-label"}`}
-          onClick={onSubmit}
-          disabled={submitDisabled}
-          aria-label={submitIconOnly ? submitLabel : undefined}
-          title={submitTitle}
-        >
-          {SubmitIcon && <SubmitIcon size={14} />}
-          {!submitIconOnly && submitLabel}
-        </button>
+        <ComposerActions
+          onAbort={onAbort}
+          onSubmit={onSubmit}
+          submitLabel={submitLabel}
+          submitIcon={SubmitIcon}
+          submitIconOnly={submitIconOnly}
+          submitDisabled={submitDisabled}
+        />
       </div>
     </div>
+  );
+}
+
+/** Stop and send, the two controls a message is sent with. They are their
+ * own component because the compact composer puts them beside the field
+ * instead of on the row under it, and the two places must keep the same
+ * labels and the same target size. */
+export function ComposerActions({
+  onAbort,
+  onSubmit,
+  submitLabel,
+  submitIcon: SubmitIcon,
+  submitIconOnly,
+  submitDisabled,
+}: {
+  onAbort?: () => void;
+  onSubmit: () => void;
+  submitLabel: string;
+  submitIcon?: (props: { size?: string | number }) => ReactNode;
+  submitIconOnly?: boolean;
+  submitDisabled?: boolean;
+}) {
+  const t = useT();
+  const sendShortcut = useSendShortcut();
+  const submitTitle = `${submitLabel} (${sendShortcutHint(sendShortcut)})`;
+  return (
+    <>
+      {onAbort && (
+        <button
+          type="button"
+          className="btn danger"
+          onClick={onAbort}
+          aria-label={t("chat.composer.stop")}
+          title={t("chat.composer.stop")}
+        >
+          <IconPlayerStop size={14} />
+        </button>
+      )}
+      <button
+        type="button"
+        className={`btn primary${submitIconOnly ? "" : " btn-with-label"}`}
+        onClick={onSubmit}
+        disabled={submitDisabled}
+        aria-label={submitIconOnly ? submitLabel : undefined}
+        title={submitTitle}
+      >
+        {SubmitIcon && <SubmitIcon size={14} />}
+        {!submitIconOnly && submitLabel}
+      </button>
+    </>
   );
 }

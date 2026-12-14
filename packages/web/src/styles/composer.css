@@ -627,10 +627,21 @@
   gap: 8px;
 }
 
-/* The buttons own the row's right edge, whether or not something sits to
-   their left: in code mode the model switch takes the space, in stella mode
-   the row holds nothing else and the buttons still end where they belong.
-   The abort button stays glued to the submit button. */
+/* No model line: the send and stop buttons sit at the field's right edge
+ * instead of on a row under it. They are a flex item of the field's own row,
+ * so they take their width from it — the text stops before them and the
+ * buttons follow the last line down as the field grows — and the capsule is
+ * one line tall. With a model line the row stays in flow, because the model
+ * has the width of the capsule to itself. */
+.input-box-wrap > .input-actions {
+  flex: none;
+  align-self: flex-end;
+}
+
+/* The buttons own the right edge of whatever holds them: the model line in
+   code mode, and the field's own row in stella mode, where there is no model
+   line to take the space. The abort button stays glued to the submit
+   button. */
 .input-actions {
   display: flex;
   align-items: center;

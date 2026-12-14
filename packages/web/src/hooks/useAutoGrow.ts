@@ -19,11 +19,18 @@ import { useCallback, useEffect, useLayoutEffect } from "preact/hooks";
  * `visible` is the third moment: a field inside a pane another tab is showing
  * has no box, so a measurement there reads 0 and would write that height. The
  * fit is skipped while hidden and runs again when the pane is shown.
+ *
+ * The placeholder is the fourth: an empty field's hint is content, and a hint
+ * longer than one line is taller than one that fits. A pane that swaps it
+ * after its data arrives — stella's "pick an agent" while the list loads,
+ * then the conversation's own — changes the height without touching the
+ * value.
  */
 export function useAutoGrow(
   ref: RefObject<HTMLTextAreaElement | null>,
   value: string,
   visible = true,
+  placeholder = "",
 ): void {
   const fit = useCallback(() => {
     const el = ref.current;
@@ -42,7 +49,7 @@ export function useAutoGrow(
   // follows the caret, and a lag there reads as dropped input.
   useLayoutEffect(() => {
     if (visible) fit();
-  }, [fit, value, visible]);
+  }, [fit, value, visible, placeholder]);
 
   useEffect(() => {
     const el = ref.current;

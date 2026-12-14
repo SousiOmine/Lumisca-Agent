@@ -25,7 +25,7 @@ import {
   ComposerAttachMenu,
 } from "./ComposerAttachMenu.tsx";
 import { ComposerAttachments } from "./ComposerAttachments.tsx";
-import { ComposerFooter } from "./ComposerFooter.tsx";
+import { ComposerActions, ComposerFooter } from "./ComposerFooter.tsx";
 import type { ComposerModel } from "./ComposerModelBar.tsx";
 import { ComposerSuggestions } from "./ComposerSuggestions.tsx";
 import type { ContextUsageData } from "./ContextUsage.tsx";
@@ -168,7 +168,7 @@ export function Composer({
   // The field grows with the message up to the twelve lines the stylesheet
   // allows (composer.css); the sheet owns the ceiling, this only fits the
   // text.
-  useAutoGrow(textareaRef, value, visible);
+  useAutoGrow(textareaRef, value, visible, placeholder);
   // The draft pane is mounted once and kept (see SessionPane), so its field is
   // no longer a fresh mount each time the tab is opened: focus it when its
   // pane is shown again, which is what opening the tab used to do.
@@ -264,6 +264,10 @@ export function Composer({
           : () => palettes.openPalette(item.id === "command" ? "/" : "@"),
   }));
 
+  // No model line: the composer is one row, and the send and stop buttons
+  // sit at the right of the field instead of on a row under it.
+  const compact = modelBar === "none";
+
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // An IME is composing: Enter confirms the conversion and Escape cancels
     // it. Both are the input method's keys until the composition ends, so
@@ -296,7 +300,7 @@ export function Composer({
     <div
       className={`input-composer${dragging ? " dragging" : ""}${
         sharing ? " sharing" : ""
-      }`}
+      }${compact ? " compact" : ""}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -385,25 +389,39 @@ export function Composer({
           slashEntries={palettes.slashEntries}
           selectSlash={palettes.selectSlash}
         />
+        {compact && (
+          <div className="input-actions">
+            <ComposerActions
+              onAbort={onAbort}
+              onSubmit={onSubmit}
+              submitLabel={submitLabel}
+              submitIcon={SubmitIcon}
+              submitIconOnly={submitIconOnly}
+              submitDisabled={submitDisabled || attachments.overflow}
+            />
+          </div>
+        )}
       </div>
-      <ComposerFooter
-        modelBar={modelBar}
-        model={model}
-        peerId={peerId}
-        thinkingLevel={thinkingLevel}
-        thinkingLevels={thinkingLevels}
-        onModelSelect={onModelSelect}
-        onThinkingLevelChange={onThinkingLevelChange}
-        onOpenSettings={onOpenSettings}
-        contextUsage={contextUsage}
-        contextWarnRatio={contextWarnRatio}
-        onAbort={onAbort}
-        onSubmit={onSubmit}
-        submitLabel={submitLabel}
-        submitIcon={SubmitIcon}
-        submitIconOnly={submitIconOnly}
-        submitDisabled={submitDisabled || attachments.overflow}
-      />
+      {!compact && (
+        <ComposerFooter
+          modelBar={modelBar}
+          model={model}
+          peerId={peerId}
+          thinkingLevel={thinkingLevel}
+          thinkingLevels={thinkingLevels}
+          onModelSelect={onModelSelect}
+          onThinkingLevelChange={onThinkingLevelChange}
+          onOpenSettings={onOpenSettings}
+          contextUsage={contextUsage}
+          contextWarnRatio={contextWarnRatio}
+          onAbort={onAbort}
+          onSubmit={onSubmit}
+          submitLabel={submitLabel}
+          submitIcon={SubmitIcon}
+          submitIconOnly={submitIconOnly}
+          submitDisabled={submitDisabled || attachments.overflow}
+        />
+      )}
     </div>
   );
 }

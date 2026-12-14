@@ -358,6 +358,17 @@ test("StellaView: no lent folder leaves the composer alone", () => {
   assertEquals(html.includes("input-composer sharing"), false);
 });
 
+test("StellaView: the send button sits in the field's row", () => {
+  // stella has no model line, so a row under the field would hold nothing
+  // but the send and stop buttons. They join the field's own row instead:
+  // the capsule is one line tall until the message grows, and the second
+  // row is gone rather than left empty.
+  const html = render();
+  assertStringIncludes(html, "input-composer compact");
+  assertStringIncludes(html, "input-actions");
+  assertEquals(html.includes("input-row"), false);
+});
+
 test("StellaView: a disabled conversation has no composer", () => {
   // A disabled agent keeps its history readable and nothing else: the field
   // is gone rather than disabled (an input that accepts text and a button
