@@ -265,6 +265,12 @@ html[data-theme="light"] {
   --accent-hover: #2e2e38;
   --accent-soft: rgba(25, 25, 32, 0.06);
   --accent-dim: #52525e;
+  /* A link in a message names a page outside the conversation. The neutral
+   * ramp cannot say that, so this is the one hue message prose adds. 4.91:1
+   * on the darkest message surface (--surface-3) and 5.69:1 on --surface,
+   * so a long URL stays readable at message size. */
+  --link: #0b63ce;
+  --link-hover: #084a9b;
   --ok: #107c10;
   --error: #c42b1c;
   --error-soft: rgba(196, 43, 28, 0.08);
@@ -277,8 +283,8 @@ html[data-theme="light"] {
   --shadow-panel:
     0 1px 2px rgba(23, 23, 42, 0.04), 0 24px 56px -30px rgba(23, 23, 42, 0.22);
   --user-msg-bg: #eef0f5;
-  /* stella's two speakers: the reader's capsule is the one blue in an
-   * otherwise neutral palette, the agent's keeps the grey the shared user
+  /* stella's two speakers: the reader's capsule is the one blue surface in
+   * an otherwise neutral palette, the agent's keeps the grey the shared user
    * bubble used before. Both clear WCAG AA with --text. */
   --stella-user-msg-bg: #d7e6ff;
   --stella-agent-msg-bg: #eef0f5;
@@ -315,6 +321,10 @@ html[data-theme="dark"] {
   --accent-hover: #dcdce4;
   --accent-soft: rgba(255, 255, 255, 0.08);
   --accent-dim: #bebec9;
+  /* 7.38:1 on the stella agent bubble (#23232d) and 5.93:1 on the reader's
+   * blue bubble (#1e3550), so a link reads in either speaker's message. */
+  --link: #8ab4f8;
+  --link-hover: #a9c9ff;
   --ok: #5fd3a2;
   --error: #ff9a90;
   --error-soft: rgba(255, 154, 144, 0.12);

@@ -1663,6 +1663,24 @@ test("the code-mode sheet is the window's paper, with one edge of canvas", async
   assertEquals(sheet.get("box-shadow"), "none");
 });
 
+test("a link in a message is blue and keeps its underline", async () => {
+  // Regression: links took --accent, the same near-black as prose in the
+  // light theme and the same near-white in the dark one, so only a hairline
+  // underline said a URL could be opened. The link now takes its own hue.
+  // The underline stays: colour alone does not separate it for every reader
+  // (WCAG 1.4.1).
+  const chat = await fsp.readFile(
+    new URL("./styles/chat.css", import.meta.url),
+    "utf8",
+  );
+  const link = declarations(cssRules(chat), ".markdown a");
+  assertEquals(link.get("color"), "var(--link)");
+  assertEquals(link.get("text-decoration"), "underline");
+  assertEquals(link.get("text-decoration-thickness"), "1px");
+  const hover = declarations(cssRules(chat), ".markdown a:hover");
+  assertEquals(hover.get("color"), "var(--link-hover)");
+});
+
 test("the enlarged picture fits the window in either direction", async () => {
   // Regression: the overlay was a grid with one implicit `auto` row. The row
   // grew to the picture's intrinsic height, so `max-height: 100%` on the

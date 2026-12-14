@@ -989,18 +989,22 @@ a.msg-attachment-file.checking {
   font-size: var(--type-14);
 }
 
-/* Links stay achromatic, so a quiet underline is what separates them from
- * surrounding prose at rest and on touch screens where hover does not exist. */
+/* A link is the one blue in message prose: it points outside the
+ * conversation, and the underline keeps it readable without colour (WCAG
+ * 1.4.1), including on touch screens where hover does not exist. The
+ * underline takes the text's own colour so it sits under the blue rather
+ * than beside it, and darkens the link on hover. */
 .markdown a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
 
 .markdown a:hover {
-  text-decoration-color: var(--text);
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
 }
 
 .markdown blockquote {
