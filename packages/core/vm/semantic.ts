@@ -899,7 +899,7 @@ function createWaitTool({
                 describeRoles(answer),
             },
           ],
-          details: { timedOut: true, count, waited_ms: answer.waited_ms },
+          details: { timed_out: true, count, waited_ms: answer.waited_ms },
         };
       }
       const present = answer.present === true;
