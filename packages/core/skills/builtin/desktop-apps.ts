@@ -231,6 +231,9 @@ Before spending turns on it:
 - **The action answers \`delivered_unverified\`** — read again before
   repeating. The app may have opened a dialog, started a download, or ignored
   the action.
+- **vm_wait answers \`timed_out\`** — that is a result, not a tool failure.
+  It carries the last match count; re-read with vm_tree or vm_find, or widen
+  the predicate, instead of repeating the same wait.
 
 ## Rules
 
