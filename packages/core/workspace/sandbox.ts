@@ -12,8 +12,7 @@ import {
 import { isWithin, normalizeCase, toPosix } from "./path-util.ts";
 
 export type ResolvedPath =
-  | { ok: true; path: string }
-  | { ok: false; reason: string };
+  { ok: true; path: string } | { ok: false; reason: string };
 
 export interface SandboxOptions {
   /** Additional folders a path may resolve inside, WITHOUT taking part in

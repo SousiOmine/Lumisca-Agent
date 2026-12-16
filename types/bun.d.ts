@@ -175,12 +175,7 @@ declare module "bun:ffi" {
  * are declared. */
 declare module "bun:sqlite" {
   export type SQLQueryBindings =
-    | string
-    | number
-    | bigint
-    | boolean
-    | null
-    | Uint8Array;
+    string | number | bigint | boolean | null | Uint8Array;
 
   export type SQLOutputValue = string | number | bigint | Uint8Array | null;
 

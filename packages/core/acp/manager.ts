@@ -78,12 +78,7 @@ export function isAcpAuthFailure(text: string): boolean {
 }
 
 export type AcpRunStatus =
-  | "idle"
-  | "queued"
-  | "running"
-  | "finished"
-  | "failed"
-  | "aborted";
+  "idle" | "queued" | "running" | "finished" | "failed" | "aborted";
 
 /** One turn's snapshot, as acp_task/acp_send/acp_status/acp_cancel report
  * it. */

@@ -101,9 +101,7 @@ export function stripStrayNoResponse(text: string): string {
  *   only stray sentinels — the caller draws nothing).
  */
 export type AssistantTextVerdict =
-  | { kind: "silent" }
-  | { kind: "message"; text: string }
-  | { kind: "empty" };
+  { kind: "silent" } | { kind: "message"; text: string } | { kind: "empty" };
 
 /** Decide what one assistant message says to the conversation. */
 export function assistantTextVerdict(text: string): AssistantTextVerdict {

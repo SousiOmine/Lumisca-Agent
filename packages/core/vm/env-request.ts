@@ -32,9 +32,7 @@ export const ENV_REQUEST_TIMEOUT_MS = 15 * 60_000;
 /** How the wait ended: the value was stored, the user declined, or nobody
  * answered before the deadline. */
 export type EnvRequestOutcome =
-  | { kind: "set" }
-  | { kind: "declined" }
-  | { kind: "timed_out" };
+  { kind: "set" } | { kind: "declined" } | { kind: "timed_out" };
 
 /** A request the user has not answered yet, as the resync snapshot carries
  * it (`env_request` events are never replayed, so a client that (re)connects

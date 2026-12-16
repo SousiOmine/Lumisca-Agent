@@ -26,12 +26,7 @@ export type UiAppPropKind =
 
 /** The shape of an array prop's items, for the parser's special cases. */
 export type UiAppItemKind =
-  | "string"
-  | "option"
-  | "row"
-  | "flow-node"
-  | "flow-edge"
-  | "any";
+  "string" | "option" | "row" | "flow-node" | "flow-edge" | "any";
 
 /** The fields every prop has, whatever its kind. */
 type UiAppPropFields = {

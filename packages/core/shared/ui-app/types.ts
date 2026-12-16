@@ -68,11 +68,7 @@ export type UiAppCondition =
 
 /** How a `setState` action changes the value at its path. */
 export type UiAppSetStateOp =
-  | "set"
-  | "toggle"
-  | "increment"
-  | "append"
-  | "remove";
+  "set" | "toggle" | "increment" | "append" | "remove";
 
 /**
  * One action an element can run.

@@ -24,10 +24,7 @@ import {
 } from "./api-client.ts";
 
 export type PromptUploadStatus =
-  | "uploading"
-  | "copying"
-  | "completed"
-  | "failed";
+  "uploading" | "copying" | "completed" | "failed";
 
 export interface PromptUploadState {
   status: PromptUploadStatus;

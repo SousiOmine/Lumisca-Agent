@@ -24,11 +24,7 @@ import type { AskQuestion, TaskInfo, TodoPhase } from "./interaction.ts";
  * OS-typical user folder, or a filesystem root (a drive on Windows). `kind`
  * is a token the UI translates — a root is labelled by its own path. */
 export type FsPlaceKind =
-  | "home"
-  | "desktop"
-  | "documents"
-  | "downloads"
-  | "root";
+  "home" | "desktop" | "documents" | "downloads" | "root";
 
 export interface FsPlace {
   kind: FsPlaceKind;

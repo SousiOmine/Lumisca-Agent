@@ -11,11 +11,7 @@
  * wire shape, so the settings screen and the provider table cannot disagree
  * about which ids exist; websearch/types.ts takes the type from here. */
 export type WebSearchProviderId =
-  | "exa"
-  | "tavily"
-  | "brave"
-  | "perplexity"
-  | "tinyfish";
+  "exa" | "tavily" | "brave" | "perplexity" | "tinyfish";
 
 /** One configured search provider. */
 export interface WebSearchProviderView {

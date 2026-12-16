@@ -209,7 +209,7 @@ test("snapshot hides embeddings, transcription and image models", () => {
   assertEquals(ids("groq").includes("whisper-large-v3"), false);
 
   // The agent models the pickers rely on stay.
-  for (const id of ["gpt-5.2", "gpt-5-pro", "o3"]) {
+  for (const id of ["gpt-5.2", "gpt-5.2-pro", "gpt-5.4"]) {
     assertEquals(ids("openai").includes(id), true, id);
   }
   assertEquals(ids("anthropic").includes("claude-opus-4-8"), true);

@@ -224,11 +224,7 @@ export interface StellaConversationSnapshot {
 /** High-level phase shown beside the typing dots while a run is active.
  * Deliberately coarse so the conversation never leaks tool names or logs. */
 export type StellaActivity =
-  | "thinking"
-  | "working"
-  | "browsing"
-  | "searching"
-  | "files";
+  "thinking" | "working" | "browsing" | "searching" | "files";
 
 export type StellaEvent =
   | { type: "agent_start" }

@@ -37,8 +37,7 @@ export const HANDOVER_TIMEOUT_MS = 15 * 60_000;
 /** How a wait ended: the user finished at the screen, or nobody came
  * before the deadline. */
 export type HandoverOutcome =
-  | { kind: "finished"; note: string }
-  | { kind: "timed_out" };
+  { kind: "finished"; note: string } | { kind: "timed_out" };
 
 /** A handover the user has not finished yet, as the resync snapshot carries
  * it (`handover` events are never replayed, so a client that (re)connects

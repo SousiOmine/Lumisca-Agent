@@ -23,11 +23,7 @@ import { McpOAuthProvider, type McpOAuthStore } from "./oauth.ts";
  * produces the authorization URL runs, `waiting` while the user is in the
  * browser, then one of the settled states. */
 export type McpAuthStatus =
-  | "starting"
-  | "waiting"
-  | "done"
-  | "error"
-  | "cancelled";
+  "starting" | "waiting" | "done" | "error" | "cancelled";
 
 /** What the UI polls (and what the callback answers with). */
 export interface McpAuthSnapshot {

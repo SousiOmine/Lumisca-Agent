@@ -65,11 +65,7 @@ export function sameAsks(
  * agent is doing now; several tasks may carry it when work genuinely runs in
  * parallel. */
 export type TodoStatus =
-  | "pending"
-  | "in_progress"
-  | "completed"
-  | "abandoned"
-  | "blocked";
+  "pending" | "in_progress" | "completed" | "abandoned" | "blocked";
 
 /** One task of a todo phase. `id` is stable within the session and assigned
  * by the server when the plan is set (e.g. `t1`, `t2`); a task keeps its id

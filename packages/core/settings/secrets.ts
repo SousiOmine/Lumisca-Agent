@@ -219,11 +219,7 @@ export function parseSecretKey(text: string, source: string): Uint8Array {
 
 /** Where a resolved master key came from. */
 export type SecretKeySource =
-  | "env"
-  | "credentials"
-  | "key-file"
-  | "settings-key-file"
-  | "ephemeral";
+  "env" | "credentials" | "key-file" | "settings-key-file" | "ephemeral";
 
 export interface ResolvedSecretKey {
   key: Uint8Array;

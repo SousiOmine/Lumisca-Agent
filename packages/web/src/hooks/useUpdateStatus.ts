@@ -29,10 +29,7 @@ export type UpdateSource = "shell" | "server";
  * token was refused. `unreachable`: nothing answered. `failed`: anything
  * else, with the message kept. */
 export type UpdateFailureKind =
-  | "no-updater"
-  | "unauthorized"
-  | "unreachable"
-  | "failed";
+  "no-updater" | "unauthorized" | "unreachable" | "failed";
 
 /** Classify one failed read of `/api/update/*`. Exported so the mapping is
  * testable without a server. */

@@ -317,15 +317,16 @@ test("other providers derive per-model levels from reasoning_options", () => {
     "high",
     "xhigh",
   ]);
-  // gpt-5-pro: only high.
-  assertEquals(openaiLevels("gpt-5-pro"), ["high"]);
-  // o3: low/medium/high.
-  assertEquals(openaiLevels("o3"), ["low", "medium", "high"]);
+  // gpt-5.2-pro: medium/high/xhigh.
+  assertEquals(openaiLevels("gpt-5.2-pro"), ["medium", "high", "xhigh"]);
+  // gpt-5.1: none/low/medium/high.
+  assertEquals(openaiLevels("gpt-5.1"), ["off", "low", "medium", "high"]);
 
-  // Anthropic: claude-opus-4-8 effort low/medium/high/xhigh/max.
+  // Anthropic: claude-opus-4-8 toggle plus effort low/medium/high/xhigh/max.
   const anthropic = builtinProvider("anthropic")!;
   const opus48 = anthropic.getModels().find((m) => m.id === "claude-opus-4-8")!;
   assertEquals(getSupportedThinkingLevels(opus48), [
+    "off",
     "low",
     "medium",
     "high",

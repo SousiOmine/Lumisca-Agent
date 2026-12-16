@@ -44,11 +44,7 @@ export interface ServiceHost {
 }
 
 export type ServiceVerb =
-  | "install"
-  | "config"
-  | "status"
-  | "uninstall"
-  | "help";
+  "install" | "config" | "status" | "uninstall" | "help";
 
 export interface ServiceInvocation {
   verb: ServiceVerb;

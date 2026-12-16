@@ -11,12 +11,7 @@ import type { StreamFn } from "./transport.ts";
 // ---- thinking levels -------------------------------------------------------
 
 export type ThinkingLevel =
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh"
-  | "max";
+  "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export type ModelThinkingLevel = "off" | ThinkingLevel;
 

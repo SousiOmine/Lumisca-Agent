@@ -328,8 +328,7 @@ export function slashPrompt(
  * incomplete — its request or its skill name is missing — so nothing is
  * sent. */
 export type TextCommandLine =
-  | { kind: "wrap"; text: string; mode?: ModePrompt }
-  | { kind: "needs-text" };
+  { kind: "wrap"; text: string; mode?: ModePrompt } | { kind: "needs-text" };
 
 /** The composer text to restore when rewinding a mode message (the undo
  * action on a user message): text-taking modes come back as their command

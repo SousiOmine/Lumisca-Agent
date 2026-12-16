@@ -5,13 +5,7 @@
  * scale the provider's reasoning effort (see ai/stream.ts).
  */
 export type ThinkingLevel =
-  | "off"
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh"
-  | "max";
+  "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Thinking levels weakest-first ("off" first). Single source of truth for
  * the strength order; the web thinking control sorts supported levels with
