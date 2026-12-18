@@ -100,7 +100,7 @@ pub(crate) fn handle_shell_action(
     }
 
     match action {
-        "state" => display::state(app),
+        "state" => display::state(app, &params),
         "connections/list" => connections::list(app),
         "connections/get" => connections::get(app, &params),
         "connections/save" => connections::save(app, &params),
@@ -124,17 +124,18 @@ pub(crate) fn handle_shell_action(
         "update/check" => updates::check(app),
         "update/download" => updates::download(app),
         "update/install" => updates::install(app),
-        "window/minimize" => main_window::minimize(app),
-        "window/toggle-maximize" => main_window::toggle_maximize(app),
-        "window/close" => main_window::close(app),
-        "window/start-drag" => main_window::start_drag(app),
+        "window/minimize" => main_window::minimize(app, &params),
+        "window/toggle-maximize" => main_window::toggle_maximize(app, &params),
+        "window/close" => main_window::close(app, &params),
+        "window/start-drag" => main_window::start_drag(app, &params),
+        "window/new" => main_window::new_window(app, &params),
         "window/state" => alerts::window_state(app),
-        "window/focus" => alerts::focus(app),
-        "pick-folder" => main_window::pick_folder(app),
+        "window/focus" => alerts::focus(app, &params),
+        "pick-folder" => main_window::pick_folder(app, &params),
         // One of the displayed server's files, saved where the user picks.
         "save-file" => save_file::save(app, &params),
         "notify" => alerts::notify(app, &params),
-        "quit" => main_window::close(app),
+        "quit" => main_window::quit(app),
         _ => bridge_error(StatusCode::NOT_FOUND, "unknown action"),
     }
 }

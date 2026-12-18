@@ -39,6 +39,7 @@ test("AppMenu: stella mode drops the tab actions", () => {
     [
       { kind: "switchMode", to: "code" },
       { kind: "settings" },
+      { kind: "newWindow" },
       { kind: "separator" },
       { kind: "quit" },
     ],
@@ -52,6 +53,7 @@ test("AppMenu: the desktop menu keeps quit in code mode", () => {
     { kind: "separator" },
     { kind: "switchMode", to: "stella" },
     { kind: "settings" },
+    { kind: "newWindow" },
     { kind: "separator" },
     { kind: "quit" },
   ]);
@@ -66,7 +68,12 @@ test("AppMenu: stella mode has no switch while code mode is off", () => {
   );
   assertEquals(
     menuEntries({ mode: "stella", isDesktop: true, codeMode: false }),
-    [{ kind: "settings" }, { kind: "separator" }, { kind: "quit" }],
+    [
+      { kind: "settings" },
+      { kind: "newWindow" },
+      { kind: "separator" },
+      { kind: "quit" },
+    ],
   );
 });
 

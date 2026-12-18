@@ -8,7 +8,7 @@
 use tauri::http::StatusCode;
 use tauri::{AppHandle, Manager};
 
-use super::wire::{bridge_json, BridgeReply};
+use super::wire::{bridge_json, BridgeReply, Params};
 use crate::server::page_url;
 use crate::settings::SavedConnection;
 use crate::{AppState, LockRecover};
@@ -37,7 +37,7 @@ pub(super) struct ConnectionState {
     /// Whether a remote server is remembered, i.e. whether the splash can
     /// offer "reconnect" beside "use the local server".
     pub(super) saved: bool,
-    /// Whether the main window is maximized (custom title bar icon).
+    /// Whether the window that asked is maximized (custom title bar icon).
     pub(super) maximized: bool,
 }
 
@@ -130,7 +130,7 @@ pub(super) fn current_base(app: &AppHandle) -> Option<String> {
 }
 
 /// The `state` answer: what is displayed, and what the window looks like.
-pub(super) fn state(app: &AppHandle) -> BridgeReply {
+pub(super) fn state(app: &AppHandle, params: &Params) -> BridgeReply {
     let state = app.state::<AppState>();
     let startup = state.startup.lock_recover();
     let remote = state.displayed.lock_recover().clone();
@@ -143,8 +143,12 @@ pub(super) fn state(app: &AppHandle) -> BridgeReply {
             .as_ref()
             .map(|l| crate::server::Endpoint::loopback(l.port, &l.token).page_url()),
     };
+    let label = params
+        .get("window")
+        .unwrap_or_else(|| crate::window::MAIN_WINDOW_LABEL.to_string());
     let maximized = app
-        .get_webview_window("main")
+        .get_webview_window(&label)
+        .filter(|window| crate::window::is_app_window_label(window.label()))
         .map(|window| window.is_maximized().unwrap_or(false))
         .unwrap_or(false);
     // The splash polls this every 150 ms, so the remembered choice

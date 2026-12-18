@@ -54,6 +54,11 @@ declare global {
    * by a remote machine, so its own environment says nothing about the
    * window it is displayed in. Absent in a plain browser. */
   var __LUMISCA_PLATFORM__: ShellPlatform | undefined;
+  /** The label of the app window this page is displayed in ("main" or
+   * "main-N"), injected by the same initialization script. Window actions
+   * carry it so they reach the window that asked. Absent in a plain
+   * browser. */
+  var __LUMISCA_WINDOW__: string | undefined;
   /** Tauri's IPC, injected into every page of the desktop window. It is the
    * fallback road to the same shell actions when the loopback bridge cannot
    * be fetched (see `shellCall`). Absent in a plain browser. */
@@ -133,20 +138,29 @@ export async function openExternal(url: string): Promise<void> {
   globalThis.open(url, "_blank", "noopener");
 }
 
+function withWindowParam(
+  params: Record<string, string>,
+): Record<string, string> {
+  const label = globalThis.__LUMISCA_WINDOW__;
+  if (label === undefined || label === "" || "window" in params) return params;
+  return { ...params, window: label };
+}
+
 export async function shellCall<T>(
   action: ShellAction,
   params: Record<string, string> = {},
 ): Promise<T> {
   const bridge = bridgeOrigin();
   const invoke = ipcInvoke();
+  const payload = withWindowParam(params);
   if (bridge === undefined) {
     // Desktop shell without a bridge origin (unexpected, but IPC still
     // knows the way); a plain browser has neither, so callers (the title
     // bar, the update controls) read the rejection as "desktop-only".
-    if (invoke !== undefined) return invokeShell<T>(action, params);
+    if (invoke !== undefined) return invokeShell<T>(action, payload);
     throw new Error("the desktop shell is not available");
   }
-  const query = new URLSearchParams(params);
+  const query = new URLSearchParams(payload);
   const key = globalThis.__LUMISCA_TOKEN__;
   if (key) query.set("key", key);
   let res: Response;
@@ -161,7 +175,7 @@ export async function shellCall<T>(
     // failure takes this path: an HTTP error below is the action's own
     // answer and must not be replayed.
     if (invoke === undefined) throw error;
-    return invokeShell<T>(action, params);
+    return invokeShell<T>(action, payload);
   }
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -310,6 +324,14 @@ export const windowApi = {
    * OS drag instead). */
   startDrag: () => shellCall("window/start-drag"),
 };
+
+/** Open another app window on the same server, at `route` (default: the
+ * screen this window is showing). Desktop shell only. */
+export function openNewWindow(
+  route: string = location.pathname,
+): Promise<void> {
+  return shellCall("window/new", { route }).then(() => {});
+}
 
 /** Main-window visibility reported by the shell bridge (`window/state`).
  * The agent-event notifier uses it to tell "the user can see us" apart

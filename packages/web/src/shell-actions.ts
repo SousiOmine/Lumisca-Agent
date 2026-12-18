@@ -47,6 +47,7 @@ export const SHELL_ACTIONS = [
   "window/toggle-maximize",
   "window/close",
   "window/start-drag",
+  "window/new",
   "window/state",
   "window/focus",
   // The OS folder picker (a local workspace folder).

@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
-import { saveFile, serverUpdateApi } from "./shell.ts";
+import { saveFile, serverUpdateApi, windowApi } from "./shell.ts";
 
 /** Base URL the client's relative API paths are resolved against (the page
  * and the API share an origin, see api-client.ts). */
@@ -88,6 +88,35 @@ test("serverUpdateApi: status is a GET, every action is a POST", async () => {
     );
     assertEquals(request.path, `/api/update/${action}`);
     assertEquals(request.body, body, `the body of ${action}`);
+  }
+});
+
+test("window actions name the window the page is displayed in", async () => {
+  const bridge = "http://127.0.0.1:1/shell";
+  const originalBridge = globalThis.__LUMISCA_BRIDGE__;
+  const originalWindow = globalThis.__LUMISCA_WINDOW__;
+  const originalFetch = globalThis.fetch;
+  let requested: URL | undefined;
+  globalThis.__LUMISCA_BRIDGE__ = bridge;
+  globalThis.__LUMISCA_WINDOW__ = "main-2";
+  globalThis.fetch = (input: string | URL | Request) => {
+    requested = new URL(input instanceof Request ? input.url : String(input));
+    return Promise.resolve(
+      new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  };
+  try {
+    await windowApi.minimize();
+    assertEquals(requested?.searchParams.get("window"), "main-2");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalBridge === undefined) delete globalThis.__LUMISCA_BRIDGE__;
+    else globalThis.__LUMISCA_BRIDGE__ = originalBridge;
+    if (originalWindow === undefined) delete globalThis.__LUMISCA_WINDOW__;
+    else globalThis.__LUMISCA_WINDOW__ = originalWindow;
   }
 });
 

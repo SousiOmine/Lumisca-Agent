@@ -1,5 +1,6 @@
 import type { AppMode } from "@lumisca/core/shared";
 import {
+  IconAppWindow,
   IconCode,
   IconHistory,
   IconMenu2,
@@ -13,6 +14,7 @@ import { useCodeModeEnabled } from "../codeMode.ts";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
 import { useExitAnimation } from "../hooks/useExitAnimation.ts";
 import { useT } from "../i18n.ts";
+import { openNewWindow } from "../shell.ts";
 
 /** One entry of the app menu, as the list decides it (see menuEntries).
  * Declared apart from the markup so the per-mode composition can be tested
@@ -22,6 +24,7 @@ export type AppMenuEntry =
   | { kind: "history" }
   | { kind: "switchMode"; to: AppMode }
   | { kind: "settings" }
+  | { kind: "newWindow" }
   | { kind: "quit" }
   | { kind: "separator" };
 
@@ -63,7 +66,11 @@ export function menuEntries(options: {
   }
   entries.push({ kind: "settings" });
   if (options.isDesktop) {
-    entries.push({ kind: "separator" }, { kind: "quit" });
+    entries.push(
+      { kind: "newWindow" },
+      { kind: "separator" },
+      { kind: "quit" },
+    );
   }
   return entries;
 }
@@ -223,6 +230,21 @@ export function AppMenu({
                   >
                     <IconSettings size={14} />
                     <span>{t("common.settings")}</span>
+                  </button>
+                );
+              case "newWindow":
+                return (
+                  <button
+                    type="button"
+                    className="app-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      void openNewWindow().catch(() => {});
+                    }}
+                  >
+                    <IconAppWindow size={14} />
+                    <span>{t("chrome.appMenu.newWindow")}</span>
                   </button>
                 );
               case "quit":

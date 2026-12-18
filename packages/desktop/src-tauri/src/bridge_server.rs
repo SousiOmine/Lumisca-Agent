@@ -269,11 +269,12 @@ fn write_response(
 /// controls have to be drawn before (and even without) a bridge answer: a
 /// title bar that waited for one disappeared entirely whenever the bridge
 /// refused a call.
-pub(crate) fn main_window_initialization_script(origin: &str) -> String {
+pub(crate) fn main_window_initialization_script(origin: &str, window_label: &str) -> String {
     format!(
-        "window.__LUMISCA_BRIDGE__ = {}; window.__LUMISCA_PLATFORM__ = {};",
+        "window.__LUMISCA_BRIDGE__ = {}; window.__LUMISCA_PLATFORM__ = {}; window.__LUMISCA_WINDOW__ = {};",
         serde_json::to_string(&format!("{origin}/shell")).unwrap_or_default(),
-        serde_json::to_string(platform_name()).unwrap_or_default()
+        serde_json::to_string(platform_name()).unwrap_or_default(),
+        serde_json::to_string(window_label).unwrap_or_default()
     )
 }
 
@@ -325,11 +326,12 @@ mod tests {
     /// (drawn buttons) — and the title bar would draw the wrong chrome.
     #[test]
     fn the_initialization_script_names_the_bridge_and_the_platform() {
-        let script = main_window_initialization_script("http://127.0.0.1:1234");
+        let script = main_window_initialization_script("http://127.0.0.1:1234", "main");
         assert!(script.contains(r#"window.__LUMISCA_BRIDGE__ = "http://127.0.0.1:1234/shell";"#));
         assert!(script.contains(&format!(
             r#"window.__LUMISCA_PLATFORM__ = "{}";"#,
             platform_name()
         )));
+        assert!(script.contains(r#"window.__LUMISCA_WINDOW__ = "main";"#));
     }
 }

@@ -21,6 +21,7 @@ pub mod server;
 pub mod server_log;
 pub mod settings;
 pub mod share;
+pub mod tray;
 pub mod update;
 pub mod window;
 
@@ -117,11 +118,22 @@ pub(crate) struct AppState {
     /// The folders this shell lends to the displayed conversation, and the
     /// child process that serves them (see share.rs).
     share: Mutex<share::ShareLender>,
+    /// The app window the user interacted with last: where a tray click or a
+    /// notification returns to.
+    last_active: Mutex<String>,
+    /// Whether the app is really exiting; while false, closing the main
+    /// window only hides it.
+    quitting: Mutex<bool>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must be registered first: a second launch focuses the running app
+        // instead of starting another shell and another local server.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            notify::focus_main(app);
+        }))
         // The loopback bridge's actions, for pages that cannot reach it
         // (an HTTPS page's mixed-content fetch to loopback is blocked by
         // WebKit). See `bridge::shell_action`.
@@ -175,6 +187,8 @@ pub fn run() {
                 browser_lab: Mutex::new(lab),
                 bridge: Mutex::new(bridge),
                 share: Mutex::new(share::ShareLender::default()),
+                last_active: Mutex::new(window::MAIN_WINDOW_LABEL.to_string()),
+                quitting: Mutex::new(false),
             });
             // The main window is defined in tauri.conf.json with
             // `create: false`, so it can be built here with the bridge's
@@ -182,6 +196,9 @@ pub fn run() {
             // read it on mount, and every navigation (splash, local server,
             // remote server) gets it again.
             create_main_window(&handle)?;
+            if let Err(error) = tray::create(&handle) {
+                eprintln!("[lumisca] tray disabled: {error}");
+            }
             // Keep only the recent on-disk server log across runs, then mark
             // this run's boundary in it: the file is append-only and spans
             // app runs, so a timestamped header line is what separates one
@@ -234,20 +251,36 @@ pub fn run() {
         // started in setup (see bridge_server.rs) — not through a custom
         // URI scheme, which WKWebView refuses to fetch from an http(s)
         // page.
-        .on_window_event(|window, event| {
-            // The lab window is an ordinary top-level window, so nothing
-            // follows the main window's geometry any more. Its own
-            // destruction is what matters here: the user closed it, so
-            // forget it — later RPCs answer "not_open" instead of using a
-            // dead handle.
-            if matches!(event, WindowEvent::Destroyed) {
+        .on_window_event(|window, event| match event {
+            WindowEvent::Focused(true) if window::is_app_window_label(window.label()) => {
+                if let Some(state) = window.app_handle().try_state::<AppState>() {
+                    *state.last_active.lock_recover() = window.label().to_string();
+                }
+            }
+            WindowEvent::CloseRequested { api, .. }
+                if window.label() == window::MAIN_WINDOW_LABEL =>
+            {
+                let quitting = window
+                    .app_handle()
+                    .try_state::<AppState>()
+                    .map(|state| *state.quitting.lock_recover())
+                    .unwrap_or(false);
+                if !quitting {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            WindowEvent::Destroyed => {
+                // The lab window is an ordinary top-level window: its own
+                // destruction is what matters here — the user closed it, so
+                // forget it and answer later RPCs with "not_open".
                 if window.label() == browser_lab::LAB_WINDOW_LABEL {
                     browser_lab::forget_window(window.app_handle());
                 }
-                // The app window is gone: stop the local server so no
-                // orphaned process keeps the port/db locked after exit, and
-                // shut the browser lab (window + RPC listener).
-                if window.label() == "main" && window.app_handle().try_state::<AppState>().is_some()
+                // The main window is really gone (app exit): stop the local
+                // server so no orphaned process keeps the port/db locked.
+                if window.label() == window::MAIN_WINDOW_LABEL
+                    && window.app_handle().try_state::<AppState>().is_some()
                 {
                     shutdown_services(
                         window.app_handle(),
@@ -255,9 +288,23 @@ pub fn run() {
                     );
                 }
             }
+            _ => {}
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                shutdown_services(app, "the app exited");
+            }
+        });
+}
+
+/// End the app: stop the local server and every child service, then exit.
+/// Every deliberate exit path (the tray's 終了, the app menu's 終了) comes
+/// here; closing a window only hides the main one.
+pub(crate) fn quit(app: &tauri::AppHandle) {
+    shutdown_services(app, "quit");
+    app.exit(0);
 }
 
 /// Stop every spawned service on app exit: the local server process, the
@@ -266,6 +313,9 @@ pub fn run() {
 /// event and the updater's exit hook. `reason` is recorded in the captured
 /// server log, which is the only trace a hard-killed server leaves behind.
 pub(crate) fn shutdown_services(app: &tauri::AppHandle, reason: &str) {
+    if let Some(state) = app.try_state::<AppState>() {
+        *state.quitting.lock_recover() = true;
+    }
     server::stop_local_server(app, reason);
     share::shutdown(app);
     browser_lab::shutdown(app);
@@ -290,12 +340,15 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
         .app
         .windows
         .iter()
-        .find(|window| window.label == "main")
+        .find(|window| window.label == window::MAIN_WINDOW_LABEL)
         .ok_or("tauri.conf.json must define the main window")?
         .clone();
     let state = app.state::<AppState>();
     let script = match state.bridge.lock_recover().as_ref() {
-        Some(bridge) => bridge_server::main_window_initialization_script(&bridge.origin()),
+        Some(bridge) => bridge_server::main_window_initialization_script(
+            &bridge.origin(),
+            window::MAIN_WINDOW_LABEL,
+        ),
         None => String::new(),
     };
     // Every `target="_blank"` link and every `window.open` of the page lands

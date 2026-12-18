@@ -108,7 +108,11 @@ pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
     }
 
     let suggested = safe_file_name(&name);
-    let picked = match app.get_webview_window("main") {
+    let parent = params
+        .get("window")
+        .and_then(|label| crate::window::app_window(app, &label).ok())
+        .or_else(|| app.get_webview_window(crate::window::MAIN_WINDOW_LABEL));
+    let picked = match parent {
         Some(window) => window
             .dialog()
             .file()

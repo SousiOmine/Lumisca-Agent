@@ -3,7 +3,43 @@
 //! force-activates the window so a bridge-started caption drag works on the
 //! first gesture even when the app is unfocused.
 
-use tauri::{AppHandle, Manager};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use crate::server::Endpoint;
+use crate::{AppState, LockRecover};
+
+pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
+
+/// Whether `label` names one of the app's own windows ("main" or "main-N"),
+/// not the browser lab or a window Tauri created for something else.
+pub(crate) fn is_app_window_label(label: &str) -> bool {
+    label == MAIN_WINDOW_LABEL
+        || label
+            .strip_prefix("main-")
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()))
+}
+
+pub(crate) fn app_windows(app: &AppHandle) -> Vec<WebviewWindow> {
+    let mut windows: Vec<WebviewWindow> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| is_app_window_label(label))
+        .map(|(_, window)| window)
+        .collect();
+    windows.sort_by_key(|window| window.label().to_string());
+    windows
+}
+
+pub(crate) fn app_window(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
+    if !is_app_window_label(label) {
+        return Err("対象のウインドウがありません".to_string());
+    }
+    app.get_webview_window(label)
+        .ok_or_else(|| "対象のウインドウがありません".to_string())
+}
 
 /// Force-activate the window so DefWindowProc starts the caption drag on
 /// the first gesture even when the app is unfocused. The drag press lands
@@ -37,25 +73,11 @@ pub(crate) fn focus_window_for_drag(window: &tauri::WebviewWindow) {
     }
 }
 
-/// Navigate the main window to the bundled UI for one server.
-///
-/// The UI is part of the app (Tauri serves it from the frontend directory),
-/// not a page the server sent: the window stays on the app's own origin and
-/// reaches the server through `window.__LUMISCA_API__`. The server's origin
-/// and token travel in the launch URL, which the page adopts and drops
-/// before its first render (see packages/web/src/desktop.ts).
-///
-/// The origin is read from the window itself instead of being spelled here:
-/// Tauri addresses the bundle as `tauri://localhost` on macOS and Linux and
-/// `http://tauri.localhost` on Windows, and the window is already on that
-/// origin (the splash page) whenever this runs.
-pub(crate) fn navigate_app(
-    app: &AppHandle,
-    endpoint: &crate::server::Endpoint,
-) -> Result<String, String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "メインウインドウがありません".to_string())?;
+fn page_url(
+    window: &WebviewWindow,
+    endpoint: &Endpoint,
+    route: Option<&str>,
+) -> Result<url::Url, String> {
     let mut url = window
         .url()
         .map_err(|e| format!("現在のURLを読めません: {e}"))?;
@@ -68,11 +90,121 @@ pub(crate) fn navigate_app(
         if !endpoint.token.is_empty() {
             query.append_pair("token", &endpoint.token);
         }
+        if let Some(route) =
+            route.filter(|route| route.starts_with('/') && !route.starts_with("//"))
+        {
+            query.append_pair("route", route);
+        }
     }
+    Ok(url)
+}
+
+pub(crate) fn navigate_window(
+    window: &WebviewWindow,
+    endpoint: &Endpoint,
+    route: Option<&str>,
+) -> Result<String, String> {
+    let url = page_url(window, endpoint, route)?;
     window
         .navigate(url.clone())
         .map_err(|e| format!("画面遷移に失敗しました: {e}"))?;
     Ok(url.to_string())
+}
+
+/// Navigate every app window to the bundled UI for one server. All windows
+/// show the same connection, so switching servers moves every one of them.
+///
+/// The UI is part of the app (Tauri serves it from the frontend directory),
+/// not a page the server sent: the window stays on the app's own origin and
+/// reaches the server through `window.__LUMISCA_API__`. The server's origin
+/// and token travel in the launch URL, which the page adopts and drops
+/// before its first render (see packages/web/src/desktop.ts).
+///
+/// The origin is read from each window itself instead of being spelled here:
+/// Tauri addresses the bundle as `tauri://localhost` on macOS and Linux and
+/// `http://tauri.localhost` on Windows.
+pub(crate) fn navigate_app(app: &AppHandle, endpoint: &Endpoint) -> Result<String, String> {
+    let windows = app_windows(app);
+    let mut page = None;
+    for window in &windows {
+        let url = navigate_window(window, endpoint, None)?;
+        if page.is_none() {
+            page = Some(url);
+        }
+    }
+    page.ok_or_else(|| "メインウインドウがありません".to_string())
+}
+
+/// Open another app window on the same server, starting at `route` when it
+/// names a path. The new window loads the bundled UI directly; its own page
+/// carries the same server and token as the window it came from.
+pub(crate) fn open_app_window(
+    app: &AppHandle,
+    endpoint: &Endpoint,
+    route: Option<&str>,
+) -> Result<String, String> {
+    let label = next_window_label(app);
+    let mut config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == MAIN_WINDOW_LABEL)
+        .ok_or_else(|| "メインウインドウの定義がありません".to_string())?
+        .clone();
+    config.label = label.clone();
+    config.visible = false;
+    let state = app.state::<AppState>();
+    let script = match state.bridge.lock_recover().as_ref() {
+        Some(bridge) => {
+            crate::bridge_server::main_window_initialization_script(&bridge.origin(), &label)
+        }
+        None => String::new(),
+    };
+    let links = app.clone();
+    let shown = Arc::new(AtomicBool::new(false));
+    let show_on_load = shown.clone();
+    let mut builder = WebviewWindowBuilder::from_config(app, &config)
+        .map_err(|e| format!("ウインドウを作成できません: {e}"))?
+        .on_new_window(move |url, _features| {
+            if opens_externally(&url) {
+                if let Err(error) = open_externally(&url) {
+                    eprintln!("[lumisca] link not opened: {error}");
+                    crate::server_log::note(&links, format!("could not open a link: {error}"));
+                }
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .on_page_load(move |window, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished
+                && payload.url().path() == "/index.html"
+                && !show_on_load.swap(true, Ordering::Relaxed)
+            {
+                let _ = window.show();
+            }
+        });
+    if !script.is_empty() {
+        builder = builder.initialization_script(script);
+    }
+    let window = builder
+        .build()
+        .map_err(|e| format!("ウインドウを作成できません: {e}"))?;
+    if let Err(error) = navigate_window(&window, endpoint, route) {
+        let _ = window.destroy();
+        return Err(error);
+    }
+    Ok(label)
+}
+
+fn next_window_label(app: &AppHandle) -> String {
+    let mut index = 2u64;
+    loop {
+        let label = format!("main-{index}");
+        if app.get_webview_window(&label).is_none() {
+            return label;
+        }
+        index += 1;
+    }
 }
 
 /// Whether a URL the page asked to open belongs outside the app window.
@@ -156,7 +288,16 @@ fn spawn_external(_url: &str) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::opens_externally;
+    use super::{is_app_window_label, opens_externally};
+
+    #[test]
+    fn app_window_labels_exclude_the_browser_lab() {
+        assert!(is_app_window_label("main"));
+        assert!(is_app_window_label("main-2"));
+        assert!(!is_app_window_label("browser-lab"));
+        assert!(!is_app_window_label("main-"));
+        assert!(!is_app_window_label("main-x"));
+    }
 
     #[test]
     fn links_to_the_web_and_the_mail_client_open_outside() {

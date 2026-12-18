@@ -142,6 +142,45 @@ test("a new server without a token does not inherit the old token", () => {
   }
 });
 
+test("a new window starts on the screen its launch URL named", () => {
+  const storage = memoryStorage();
+  reset();
+  try {
+    installLaunch(
+      "?api=http://127.0.0.1:8000&token=first&route=%2Fagents%2Fabc",
+      storage,
+    );
+    adoptDesktopLaunch();
+    assertEquals(
+      (globalThis as unknown as { location: { href: string } }).location.href,
+      "tauri://localhost/agents/abc",
+    );
+    assertEquals(globalThis.__LUMISCA_TOKEN__, "first");
+  } finally {
+    removeBrowserGlobals();
+    reset();
+  }
+});
+
+test("a route that is not a local path is ignored", () => {
+  const storage = memoryStorage();
+  reset();
+  try {
+    installLaunch(
+      "?api=http://127.0.0.1:8000&token=first&route=%2F%2Fevil.example",
+      storage,
+    );
+    adoptDesktopLaunch();
+    assertEquals(
+      (globalThis as unknown as { location: { href: string } }).location.href,
+      "tauri://localhost/index.html",
+    );
+  } finally {
+    removeBrowserGlobals();
+    reset();
+  }
+});
+
 test("a reload without the launch query keeps the server and its token", () => {
   const storage = memoryStorage();
   reset();

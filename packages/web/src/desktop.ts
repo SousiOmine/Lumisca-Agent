@@ -43,16 +43,29 @@ function remove(key: string): void {
   }
 }
 
-/** Drop the token from the address bar without touching anything else. */
-function cleanAddress(params: URLSearchParams): void {
+/** Drop the launch parameters from the address bar without touching
+ * anything else. `path` replaces the current pathname when the shell
+ * asked the new window to start on another screen. */
+function cleanAddress(
+  params: URLSearchParams,
+  path: string = location.pathname,
+): void {
   params.delete("api");
   params.delete("token");
+  params.delete("route");
   const query = params.toString();
   history.replaceState(
     history.state,
     "",
-    `${location.pathname}${query === "" ? "" : `?${query}`}${location.hash}`,
+    `${path}${query === "" ? "" : `?${query}`}${location.hash}`,
   );
+}
+
+function launchRoute(route: string | null): string | undefined {
+  if (route === null || !route.startsWith("/") || route.startsWith("//")) {
+    return undefined;
+  }
+  return route;
 }
 
 /** Adopt the launch parameters before the app renders, and drop them from
@@ -94,7 +107,7 @@ export function adoptDesktopLaunch(): void {
       remove(TOKEN_KEY);
     }
   }
-  cleanAddress(params);
+  cleanAddress(params, launchRoute(params.get("route")) ?? location.pathname);
 }
 
 /** Paint the document from the server's initial data before the first

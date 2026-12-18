@@ -97,6 +97,10 @@ export const chrome = {
     en: "Application menu",
   },
   "chrome.appMenu.newTab": { ja: "新しいタブ", en: "New tab" },
+  "chrome.appMenu.newWindow": {
+    ja: "新しいウィンドウ",
+    en: "New window",
+  },
   /** Names the mode the entry leads to, not the act of choosing: the menu
    * switches in one press, so there is no later screen for the reader to
    * learn which mode they are going to. {mode} is one of the mode names in

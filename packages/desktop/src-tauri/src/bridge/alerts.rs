@@ -20,8 +20,14 @@ pub(super) fn window_state(app: &AppHandle) -> BridgeReply {
     )
 }
 
-pub(super) fn focus(app: &AppHandle) -> BridgeReply {
-    notify::focus_main(app);
+pub(super) fn focus(app: &AppHandle, params: &Params) -> BridgeReply {
+    match params
+        .get("window")
+        .and_then(|label| crate::window::app_window(app, &label).ok())
+    {
+        Some(window) => notify::focus_window(&window),
+        None => notify::focus_main(app),
+    }
     bridge_json(StatusCode::OK, serde_json::json!({ "ok": true }))
 }
 

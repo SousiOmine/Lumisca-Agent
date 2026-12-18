@@ -28,6 +28,8 @@
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
+use crate::LockRecover;
+
 /// Longest title / body forwarded to the OS. The bridge carries them as
 /// URL query parameters, so they are short by construction; the caps keep
 /// a misbehaving caller from polluting the notification center.
@@ -39,7 +41,7 @@ const MAX_BODY_CHARS: usize = 200;
 /// another virtual desktop, or simply behind another app — so every field
 /// is needed to tell "the user can see us" apart from "we exist but are
 /// hidden".
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct WindowState {
     focused: bool,
     minimized: bool,
@@ -55,23 +57,42 @@ fn truncate(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
 
-/// Read the main window's visibility. A missing window (shutting down)
-/// reports "not visible" so the caller notifies rather than dropping the
-/// event silently.
+/// Read the app windows' combined visibility. The page notifies only when
+/// every window is out of sight or unfocused; any focused window means the
+/// user can see the app. No window (shutting down) reports "not visible" so
+/// the caller notifies rather than dropping the event silently.
 pub(crate) fn window_state(app: &AppHandle) -> WindowState {
-    match app.get_webview_window("main") {
-        Some(window) => WindowState {
+    let states: Vec<WindowState> = crate::window::app_windows(app)
+        .iter()
+        .map(|window| WindowState {
             focused: window.is_focused().unwrap_or(false),
             minimized: window.is_minimized().unwrap_or(false),
             visible: window.is_visible().unwrap_or(false),
             maximized: window.is_maximized().unwrap_or(false),
-        },
-        None => WindowState {
+        })
+        .collect();
+    combine_window_states(&states)
+}
+
+fn combine_window_states(states: &[WindowState]) -> WindowState {
+    if states.is_empty() {
+        return WindowState {
             focused: false,
             minimized: false,
             visible: false,
             maximized: false,
-        },
+        };
+    }
+    let visible = states.iter().any(|state| state.visible);
+    WindowState {
+        focused: states.iter().any(|state| state.focused),
+        minimized: visible
+            && states
+                .iter()
+                .filter(|state| state.visible)
+                .all(|state| state.minimized),
+        visible,
+        maximized: states.iter().any(|state| state.maximized),
     }
 }
 
@@ -98,7 +119,7 @@ pub(crate) fn show_notification(app: &AppHandle, title: &str, body: &str, urgent
     }
     // Flash the taskbar as well: a toast can be missed (or suppressed by
     // focus-assist), while the flashing icon persists until the user looks.
-    if let Some(window) = app.get_webview_window("main") {
+    for window in crate::window::app_windows(app) {
         let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
 }
@@ -111,17 +132,28 @@ fn plugin_notification(app: &AppHandle, title: &str, body: &str) {
     }
 }
 
-/// Bring the main window to the front: restore when minimized, show, then
-/// focus. On Windows the foreground lock can refuse the focus change, so
-/// the same force-activation used for bridge-started caption drags runs
-/// first (see window::focus_window_for_drag).
+/// Restore when minimized, show, then focus. On Windows the foreground lock
+/// can refuse the focus change, so the same force-activation used for
+/// bridge-started caption drags runs first (see window::focus_window_for_drag).
+pub(crate) fn focus_window(window: &tauri::WebviewWindow) {
+    let _ = window.unminimize();
+    let _ = window.show();
+    #[cfg(windows)]
+    crate::window::focus_window_for_drag(window);
+    let _ = window.set_focus();
+}
+
+/// Bring the app's last active window to the front, falling back to `main`
+/// when that window is gone (a closed secondary window).
 pub(crate) fn focus_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        #[cfg(windows)]
-        crate::window::focus_window_for_drag(&window);
-        let _ = window.set_focus();
+    let label = app
+        .try_state::<crate::AppState>()
+        .map(|state| state.last_active.lock_recover().clone())
+        .unwrap_or_else(|| crate::window::MAIN_WINDOW_LABEL.to_string());
+    let window = crate::window::app_window(app, &label)
+        .or_else(|_| crate::window::app_window(app, crate::window::MAIN_WINDOW_LABEL));
+    if let Ok(window) = window {
+        focus_window(&window);
     }
 }
 
@@ -320,5 +352,40 @@ mod windows_toast {
         let file: IPersistFile = shell_link.cast()?;
         file.Save(&link_str, true)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{combine_window_states, WindowState};
+
+    fn state(focused: bool, minimized: bool, visible: bool) -> WindowState {
+        WindowState {
+            focused,
+            minimized,
+            visible,
+            maximized: false,
+        }
+    }
+
+    #[test]
+    fn any_visible_or_focused_window_means_the_app_is_not_hidden() {
+        assert_eq!(
+            combine_window_states(&[state(false, false, true), state(true, false, true)]),
+            state(true, false, true)
+        );
+        assert_eq!(
+            combine_window_states(&[state(false, true, true), state(false, true, true)]),
+            state(false, true, true)
+        );
+    }
+
+    #[test]
+    fn hidden_and_empty_windows_report_hidden() {
+        assert_eq!(combine_window_states(&[]), state(false, false, false));
+        assert_eq!(
+            combine_window_states(&[state(false, false, false)]),
+            state(false, false, false)
+        );
     }
 }

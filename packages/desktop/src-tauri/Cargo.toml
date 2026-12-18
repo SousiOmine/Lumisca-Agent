@@ -20,9 +20,10 @@ tauri-build = { version = "2", features = [] }
 # The browser lab is an ordinary top-level window (browser_lab.rs): its own
 # WebView, its own window, no docking, so no unstable child-WebView APIs are
 # needed.
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
 # OS notifications for agent events observed while the window is hidden
 # (agent_end / question). Used only from Rust (notify.rs through the
 # shell bridge) — never through frontend IPC — so no capability entry is
