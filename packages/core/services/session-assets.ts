@@ -24,6 +24,11 @@ type Deps = Pick<
   "sessions" | "visuals" | "attachments" | "stella"
 >;
 
+/** The key of one agent's prompt picture in the pending-write map. */
+function pendingUploadKey(agentId: string, ref: string): string {
+  return `${agentId}\n${ref}`;
+}
+
 /**
  * The files that belong to a session: the images it published for its replies
  * and the files an agent handed to the user (both resolved by name for the
@@ -35,6 +40,10 @@ type Deps = Pick<
  * SessionLifecycle.deleteSession).
  */
 export class SessionAssets {
+  /** Reads of a prompt picture wait here while its write is pending (see
+   * planPromptImages and resolvePromptUpload), keyed by agent and ref. */
+  private readonly pendingUploads = new Map<string, Promise<void>>();
+
   constructor(private readonly deps: Deps) {}
 
   /** The file one of a session's published visuals names. */
@@ -56,13 +65,36 @@ export class SessionAssets {
   }
 
   /** Plan a prompt's attached pictures: the refs the message records now,
-   * and the write that puts them into the machine later. */
+   * and the write that puts them into the machine later.
+   *
+   * The message is announced before the machine is prepared, so the
+   * transcript may ask for a picture while its write is still pending. Reads
+   * of these refs wait for the write (see resolvePromptUpload) instead of
+   * finding no file yet and calling the picture gone. */
   planPromptImages(
     id: string,
     uploads: readonly PromptImageFile[],
   ): PromptImagePlan {
     const { exec, agentId } = this.promptMachine(id);
-    return planPromptImages(uploads, { exec, agentId });
+    const plan = planPromptImages(uploads, { exec, agentId });
+    const waiting = Promise.withResolvers<void>();
+    const keys = plan.refs.map((file) => pendingUploadKey(agentId, file.ref));
+    for (const key of keys) this.pendingUploads.set(key, waiting.promise);
+    const release = () => {
+      for (const key of keys) this.pendingUploads.delete(key);
+      waiting.resolve();
+    };
+    return {
+      refs: plan.refs,
+      write: async (signal) => {
+        try {
+          await plan.write(signal);
+        } finally {
+          release();
+        }
+      },
+      abandon: release,
+    };
   }
 
   /** Copy one prompt file from this host into the machine. */
@@ -110,6 +142,7 @@ export class SessionAssets {
     agentId: string,
     ref: string,
   ): Promise<{ bytes: Uint8Array; mimeType: string } | undefined> {
+    await this.pendingUploads.get(pendingUploadKey(agentId, ref));
     const exec = this.deps.stella.exec(agentId);
     const execBytes = this.deps.stella.execBytes(agentId);
     if (exec === undefined || execBytes === undefined) {

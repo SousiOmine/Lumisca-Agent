@@ -7,21 +7,52 @@ import {
 } from "../vm/uploads.ts";
 import { SessionAssets } from "./session-assets.ts";
 
-/** A machine holding the given files, answering `test -f` and `cat` — the
- * two commands readUpload runs — and remembering the largest maxOutput it
- * was given, so the test sees which read-back cap the extension chose. */
+/** A machine holding the given files, answering the commands the reads and
+ * the picture writes run, and remembering the largest maxOutput it was given,
+ * so the test sees which read-back cap the extension chose. */
 function fakeMachine(files: Map<string, Uint8Array>) {
   let maxOutput: number | undefined;
-  const exec: VmExec = (command) => {
+  const ok = () => ({
+    exitCode: 0,
+    stdout: "",
+    stderr: "",
+    timedOut: false,
+    truncated: false,
+  });
+  const exec: VmExec = async (command, options) => {
+    if (command[0] === "mkdir") return ok();
+    if (command[0] === "sh" && command[2] === 'cat > "$1"') {
+      const path = String(command[4]);
+      const stdin = options.stdin;
+      if (stdin instanceof Uint8Array) {
+        files.set(path, new Uint8Array(stdin));
+      } else {
+        const chunks: Uint8Array[] = [];
+        if (stdin !== undefined) {
+          for await (const chunk of stdin) chunks.push(chunk);
+        }
+        const bytes = new Uint8Array(
+          chunks.reduce((total, chunk) => total + chunk.length, 0),
+        );
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.length;
+        }
+        files.set(path, bytes);
+      }
+      return ok();
+    }
     if (command[0] === "sh" && command[2] === 'test -f "$1"') {
       const path = String(command[4]);
-      return Promise.resolve({
-        exitCode: files.has(path) ? 0 : 1,
-        stdout: "",
-        stderr: "",
-        timedOut: false,
-        truncated: false,
-      });
+      return { ...ok(), exitCode: files.has(path) ? 0 : 1 };
+    }
+    if (command[0] === "sh" && command[2] === 'test "$(wc -c < "$1")" = "$2"') {
+      const path = String(command[4]);
+      return {
+        ...ok(),
+        exitCode: files.get(path)?.length === Number(command[5]) ? 0 : 1,
+      };
     }
     throw new Error(`unexpected command: ${command.join(" ")}`);
   };
@@ -41,6 +72,10 @@ function fakeMachine(files: Map<string, Uint8Array>) {
     throw new Error(`unexpected command: ${command.join(" ")}`);
   };
   const assets = new SessionAssets({
+    sessions: {
+      get: (id: string) =>
+        id === "s1" ? { stella: true, personaId: "a1" } : undefined,
+    },
     stella: {
       exec: () => exec,
       execBytes: () => execBytes,
@@ -121,6 +156,38 @@ test("session assets: a file the machine no longer has is undefined", async () =
       "a1",
       "uploads/1-aaaaaaaa/01-gone.mp3",
     ),
+    undefined,
+  );
+});
+
+test("session assets: a read of a picture waits until its pending write lands", async () => {
+  const machine = fakeMachine(new Map());
+  const plan = machine.assets.planPromptImages("s1", [
+    { name: "shot.png", bytes: new Uint8Array([137, 80, 78, 71]) },
+  ]);
+  const read = machine.assets.resolvePromptUpload("a1", plan.refs[0]!.ref);
+  // Nothing is in the machine yet, and a read that went ahead would call the
+  // picture gone: it waits for the write instead.
+  const early = await Promise.race([
+    read,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 20)),
+  ]);
+  assertEquals(early, null);
+  await plan.write();
+  const picture = await read;
+  assertEquals(picture?.mimeType, "image/png");
+  assertEquals([...(picture?.bytes ?? [])], [137, 80, 78, 71]);
+});
+
+test("session assets: an abandoned picture stops the wait and reads as gone", async () => {
+  const machine = fakeMachine(new Map());
+  const plan = machine.assets.planPromptImages("s1", [
+    { name: "shot.png", bytes: new Uint8Array([1]) },
+  ]);
+  // The preparation failed before the write ran.
+  plan.abandon?.();
+  assertEquals(
+    await machine.assets.resolvePromptUpload("a1", plan.refs[0]!.ref),
     undefined,
   );
 });

@@ -10,7 +10,7 @@ import type { PromptFileRef } from "@lumisca/core";
  * database for the life of the conversation, and a conversation lives for
  * years (see ai/types.ts UserMessage.files).
  */
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import type { StellaApi } from "../contracts/stella.ts";
 import type { PromptUploadSink } from "./prompt-uploads.ts";
 import { stellaRoutes } from "./stella.ts";
@@ -28,6 +28,10 @@ interface Received {
   /** The preparation the route handed to startPrompt, run after the
    * message is announced. */
   prepares: Array<() => Promise<void>>;
+  /** How often the route stopped readers waiting for the planned pictures. */
+  abandoned: number;
+  /** When true, waking the machine fails. */
+  readyFails: boolean;
 }
 
 /** The slice of the core the prompt route touches, recording what it gets. */
@@ -64,7 +68,9 @@ function fakeCore(received: Received): StellaApi {
     // that stopped since.
     ensureStellaReady: () => {
       received.order.push("ready");
-      return Promise.resolve();
+      return received.readyFails
+        ? Promise.reject(new Error("machine did not start"))
+        : Promise.resolve();
     },
     // The catalog is read after the wake: a sleeping machine is not read, so
     // a run that woke one would start without its skills.
@@ -93,6 +99,9 @@ function fakeCore(received: Received): StellaApi {
         })),
         write: async () => {
           received.order.push("upload");
+        },
+        abandon: () => {
+          received.abandoned += 1;
         },
       };
     },
@@ -124,6 +133,8 @@ function setup(uploads?: PromptUploadSink): {
     saved: [],
     order: [],
     prepares: [],
+    abandoned: 0,
+    readyFails: false,
   };
   const app =
     uploads === undefined
@@ -174,6 +185,27 @@ test("stella prompt: the message is announced before the machine is prepared", a
   assertEquals(received.order, ["plan", "prompt"]);
   await received.prepares[0]!();
   assertEquals(received.order, ["plan", "prompt", "ready", "skills", "upload"]);
+  assertEquals(received.abandoned, 0);
+});
+
+test("stella prompt: a failed preparation stops the wait for the pictures", async () => {
+  // The message is announced before the machine is prepared, so its
+  // thumbnail is read while the preparation runs. A preparation that fails
+  // must release that read rather than leave it waiting forever.
+  const { app, received } = setup();
+  received.readyFails = true;
+  const response = await app.request("/stella/conversations/a1/prompt", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text: "これを見て",
+      images: [{ data: "aGVsbG8=", mimeType: "image/png" }],
+    }),
+  });
+  assertEquals(response.status, 200);
+  await assertRejects(() => received.prepares[0]!());
+  assertEquals(received.order, ["plan", "prompt", "ready"]);
+  assertEquals(received.abandoned, 1);
 });
 
 test("stella prompt: an image with no text is a prompt", async () => {

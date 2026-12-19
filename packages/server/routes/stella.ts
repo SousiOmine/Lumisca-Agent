@@ -447,9 +447,17 @@ export function stellaRoutes(
         // skill catalog is read after the wake, because a sleeping machine is
         // not read (see StellaMachine.ensureSkills), and the pictures are
         // written after it for the same reason.
-        await core.ensureStellaReady(agentId);
-        await core.ensureStellaSkills(agentId);
-        await pictures?.write();
+        try {
+          await core.ensureStellaReady(agentId);
+          await core.ensureStellaSkills(agentId);
+          await pictures?.write();
+        } catch (error) {
+          // The message is already on screen, and its thumbnail read is
+          // waiting for the write: a preparation that fails must release
+          // it so the reader gets an answer instead of waiting forever.
+          pictures?.abandon?.();
+          throw error;
+        }
       },
     );
     if (uploads !== undefined) promptUploads?.release(uploads);

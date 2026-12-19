@@ -77,6 +77,9 @@ export interface SaveUploadsOptions {
 export interface PromptImagePlan {
   refs: SavedUpload[];
   write(signal?: AbortSignal): Promise<void>;
+  /** Stop readers waiting for these refs when the write will not happen
+   * after all (the machine could not be prepared). */
+  abandon?(): void;
 }
 
 /**
