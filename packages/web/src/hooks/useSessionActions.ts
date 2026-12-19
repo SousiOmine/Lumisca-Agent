@@ -3,6 +3,8 @@ import type { Dispatch, SetStateAction } from "preact/compat";
 import { useCallback, useRef } from "preact/hooks";
 import { api, sessionApi } from "../api.ts";
 import type { ComposerModel } from "../components/Composer.tsx";
+import { createPendingPrompt } from "../events/pending.ts";
+import { messageKey } from "../events.ts";
 import {
   setModelThinkingLevel,
   syncThinkingLevelInViews,
@@ -19,6 +21,9 @@ import {
 } from "../types.ts";
 
 export interface UseSessionActionsOptions {
+  /** The open views, for the message keys a prompt will be matched against
+   * when its server copy arrives. */
+  views: ReadonlyMap<string, SessionView>;
   setViews: Dispatch<SetStateAction<Map<string, SessionView>>>;
   setViewError: (key: string, error: unknown) => void;
   /** A session was created and its first prompt was sent. The caller
@@ -67,12 +72,45 @@ export interface SessionActions {
  * and updating a model's thinking level (a per-model server setting that
  * every view of the same peer+model reflects). */
 export function useSessionActions({
+  views,
   setViews,
   setViewError,
   onCreated,
 }: UseSessionActionsOptions) {
   // Serial number for model switches: a stale response is discarded.
   const modelChangeSeq = useRef(0);
+  /** The views as of the latest render; actions read them when they need the
+   * transcript that already exists before a prompt is added. */
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
+
+  /** Show `pending` at the tail of one session's transcript. */
+  const putPending = useCallback(
+    (key: string, pending: SessionView["pending"]) => {
+      setViews((prev) => {
+        const view = prev.get(key);
+        if (view === undefined) return prev;
+        const next = new Map(prev);
+        next.set(key, { ...view, pending });
+        return next;
+      });
+    },
+    [setViews],
+  );
+
+  /** Drop the pending prompt the server answered, or the request failed for. */
+  const clearPending = useCallback(
+    (key: string, id: string) => {
+      setViews((prev) => {
+        const view = prev.get(key);
+        if (view?.pending?.id !== id) return prev;
+        const next = new Map(prev);
+        next.set(key, { ...view, pending: undefined });
+        return next;
+      });
+    },
+    [setViews],
+  );
 
   /** Create a session and send the first prompt. The session runs on this
    * server: a remote workspace is not offered on the new session screen any
@@ -96,11 +134,16 @@ export function useSessionActions({
           : {}),
       });
       const key = tabKey("", session.id);
-      const view = emptyView(session, {
-        messages: [],
-        older: null,
-        usage: summarizeContextUsage([]),
-      });
+      const textTrimmed = text.trim();
+      const pending = createPendingPrompt(textTrimmed, images, mode, []);
+      const view: SessionView = {
+        ...emptyView(session, {
+          messages: [],
+          older: null,
+          usage: summarizeContextUsage([]),
+        }),
+        pending,
+      };
       setViews((prev) => {
         const next = new Map(prev);
         // A new session has no transcript and nothing to count: the run's
@@ -119,9 +162,15 @@ export function useSessionActions({
       // the text it was about to send (the composer restores it), and the
       // view shows why. Swallowing them here is what made a failed first
       // prompt lose the draft.
-      await sessionApi(key).prompt(text.trim(), images, mode);
+      try {
+        await sessionApi(key).prompt(textTrimmed, images, mode);
+      } catch (error) {
+        clearPending(key, pending.id);
+        setViewError(key, error);
+        throw error;
+      }
     },
-    [setViews, onCreated],
+    [setViews, onCreated, clearPending, setViewError],
   );
 
   const prompt = useCallback(
@@ -133,18 +182,26 @@ export function useSessionActions({
     ) => {
       const textTrimmed = text.trim();
       if (!textTrimmed && images.length === 0) return;
-      // The user message appears via the WebSocket event stream
-      // (message_start), so no optimistic append is needed. A failure is
-      // both shown on the view and rethrown: the composer keeps the text
-      // (see ChatView.submit).
+      const view = viewsRef.current.get(key);
+      const pending = createPendingPrompt(
+        textTrimmed,
+        images,
+        mode,
+        view === undefined ? [] : view.messages.map(messageKey),
+      );
+      // The prompt is shown at the tail at once; the server's message event
+      // replaces it (see events/pending). A failure removes it and is both
+      // shown on the view and rethrown: the composer keeps the text.
+      if (view !== undefined) putPending(key, pending);
       try {
         await sessionApi(key).prompt(textTrimmed, images, mode);
       } catch (error) {
+        clearPending(key, pending.id);
         setViewError(key, error);
         throw error;
       }
     },
-    [setViewError],
+    [setViewError, putPending, clearPending],
   );
 
   /** Abort the running exchange. The failure surfaces on the view (the

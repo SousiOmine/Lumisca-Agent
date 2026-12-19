@@ -13,12 +13,17 @@ import { useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { usePresence } from "../hooks/usePresence.ts";
 import { useT } from "../i18n.ts";
 import { inDesktopShell } from "../shell.ts";
-import type { StellaConversationState } from "../stella-state.ts";
+import {
+  entryKey,
+  type StellaConversationState,
+  stellaEntryMatchesPending,
+} from "../stella-state.ts";
 import type {
   AskAnswer,
   ImagesChange,
   PendingFile,
   PendingImage,
+  PendingPrompt,
   PromptUploader,
   StellaAgentSummary,
   StellaStatus,
@@ -190,6 +195,9 @@ export function StellaView({
   // loading skeleton, so the store has to live here to outlive both.
   const scrollPositions = useRef(new TranscriptPositionStore());
   const [sending, setSending] = useState(false);
+  // The prompt just sent, drawn at the tail until its server entry arrives.
+  const [pending, setPending] = useState<PendingPrompt | null>(null);
+  const pendingRef = useRef<PendingPrompt | null>(null);
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,6 +221,36 @@ export function StellaView({
     globalThis.addEventListener("keydown", onKeyDown);
     return () => globalThis.removeEventListener("keydown", onKeyDown);
   }, [agent, onSearchOpenChange]);
+
+  /** Drop the optimistic row once the server's own entry is here. */
+  const clearPending = (): void => {
+    pendingRef.current = null;
+    setPending(null);
+  };
+  // Another agent is another conversation: a prompt still waiting for its
+  // entry belongs to the one it was sent in.
+  const pendingAgentRef = useRef(agent?.id ?? null);
+  useEffect(() => {
+    const id = agent?.id ?? null;
+    if (pendingAgentRef.current === id) return;
+    pendingAgentRef.current = id;
+    if (pendingRef.current !== null) clearPending();
+  }, [agent?.id]);
+  const pendingMatched =
+    pending !== null &&
+    conversation !== null &&
+    conversation.entries.some(
+      (entry) =>
+        !pending.knownKeys.has(entryKey(entry)) &&
+        stellaEntryMatchesPending(pending, entry),
+    );
+  useEffect(() => {
+    if (pendingMatched) clearPending();
+  }, [pendingMatched]);
+  const pendingVisible =
+    pending !== null &&
+    pendingAgentRef.current === (agent?.id ?? null) &&
+    !pendingMatched;
 
   /** Scroll the entry with this key into view, if the transcript draws it. */
   const scrollToEntry = (key: string): boolean => {
@@ -319,6 +357,7 @@ export function StellaView({
     // same rule the server applies to the body it receives.
     if (
       sending ||
+      pending !== null ||
       (text.length === 0 && images.length === 0 && files.length === 0) ||
       conversation === null
     ) {
@@ -327,22 +366,35 @@ export function StellaView({
     // A prompt names the server's id for each file, so sending before the
     // last transfer is done would send a prompt without that attachment.
     if (files.some((file) => file.status !== "done")) return;
-    // Keep the draft intact until the server accepts the prompt, matching
-    // ChatView.submit so a transient outage never discards an unsent message.
+    // Draw the prompt at the tail and empty the composer at once; a failure
+    // takes the row back and restores the draft, and the server entry swaps
+    // the row out when it arrives (see pendingMatched above).
     const pendingInput = input;
     const pendingImages = images;
     const pendingFiles = files;
+    const optimistic: PendingPrompt = {
+      id: crypto.randomUUID(),
+      text,
+      images: pendingImages,
+      attachments: pendingImages.length + pendingFiles.length,
+      knownKeys: new Set(conversation.entries.map(entryKey)),
+    };
+    pendingAgentRef.current = agent?.id ?? null;
+    pendingRef.current = optimistic;
+    setPending(optimistic);
     setSending(true);
+    setPinToken((token) => token + 1);
+    onInputChange("");
+    onImagesChange((current) =>
+      current.filter((image) => !pendingImages.includes(image)),
+    );
+    onFilesChange([]);
     void (async () => {
       try {
         await onPrompt(text, pendingImages, pendingFiles);
-        onInputChange("");
-        onImagesChange((current) =>
-          current.filter((image) => !pendingImages.includes(image)),
-        );
-        onFilesChange([]);
-        setPinToken((token) => token + 1);
       } catch {
+        if (pendingRef.current?.id !== optimistic.id) return;
+        clearPending();
         onInputChange(pendingInput);
         onImagesChange((current) => {
           const missing = pendingImages.filter(
@@ -429,6 +481,7 @@ export function StellaView({
         ) : (
           <StellaTranscript
             conversation={conversation}
+            pending={pendingVisible ? (pending ?? undefined) : undefined}
             visualBase={visualBase}
             attachBase={attachBase}
             uploadBase={uploadBase}
@@ -542,6 +595,7 @@ export function StellaView({
               // button says so instead of accepting a prompt that goes nowhere.
               submitDisabled={
                 sending ||
+                pending !== null ||
                 (!input.trim() && images.length === 0 && files.length === 0) ||
                 conversation === null ||
                 files.some((file) => file.status !== "done")

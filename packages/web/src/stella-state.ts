@@ -6,6 +6,7 @@ import {
 } from "./events.ts";
 import type {
   FolderShare,
+  PendingPrompt,
   StellaActivity,
   StellaConversationSnapshot,
   StellaEntry,
@@ -255,6 +256,21 @@ export function entryKey(entry: StellaEntry): string {
   return `${entry.role}:${entry.timestamp}:${attachments}:${files}:${cards}:${
     entry.routine ?? ""
   }:${entry.text}`;
+}
+
+/** Whether a newly arrived entry is the server's copy of a pending prompt.
+ * The words and the number of attached files are what the client knows
+ * before the server answers; a routine prompt is never one the reader typed. */
+export function stellaEntryMatchesPending(
+  pending: PendingPrompt,
+  entry: StellaEntry,
+): boolean {
+  return (
+    entry.role === "user" &&
+    entry.routine === undefined &&
+    entry.text === pending.text &&
+    entry.files.length === pending.attachments
+  );
 }
 
 /** The entries a conversation draws, in order: every entry but a routine's

@@ -5,9 +5,15 @@ import { messageKey } from "../events.ts";
 import { useArrivals, withoutHandoff } from "../hooks/useArrivals.ts";
 import { useTranscriptScroll } from "../hooks/useTranscriptScroll.ts";
 import { useT } from "../i18n.ts";
-import type { AgentMessage, SessionView, ToolResultMessage } from "../types.ts";
+import type {
+  AgentMessage,
+  PendingPrompt as PendingPromptData,
+  SessionView,
+  ToolResultMessage,
+} from "../types.ts";
 import { buildTurns, ConversationTurn } from "./chat/ConversationTurn.tsx";
 import { ErrorBanner } from "./chat/ErrorBanner.tsx";
+import { PendingPrompt } from "./chat/PendingPrompt.tsx";
 import { ScrollToBottomButton } from "./chat/ScrollToBottomButton.tsx";
 import { SegmentView } from "./chat/SegmentView.tsx";
 import type { ConversationTurnData, UserMessageImage } from "./chat/types.ts";
@@ -15,6 +21,8 @@ import { ToolCall } from "./ToolCall.tsx";
 
 interface TranscriptProps {
   messages: AgentMessage[];
+  /** A prompt sent whose server message has not arrived yet. */
+  pending?: PendingPromptData;
   /** Read the history before the loaded window (the reader reached the
    * top). Returns whether a read started. */
   onLoadOlder: () => boolean;
@@ -88,6 +96,7 @@ function lastAssistantText(turn: ConversationTurnData): string {
  * it is a different component rather than a flag here. */
 export function Transcript({
   messages,
+  pending,
   onLoadOlder,
   loadingOlder,
   hasOlder,
@@ -170,6 +179,7 @@ export function Transcript({
             </p>
           )}
           {empty !== undefined &&
+            pending === undefined &&
             messages.length === 0 &&
             streamingText.length === 0 &&
             liveTools.length === 0 && (
@@ -193,6 +203,15 @@ export function Transcript({
               onCardSend={onCardSend}
             />
           ))}
+          {pending !== undefined && (
+            <PendingPrompt
+              text={pending.text}
+              images={pending.images}
+              {...(pending.modeLabel === undefined
+                ? {}
+                : { modeLabel: pending.modeLabel })}
+            />
+          )}
           {(segments.length > 0 || liveTools.length > 0) && (
             <div className="msg">
               <div className="msg-body markdown">

@@ -189,7 +189,9 @@ export function ChatView({
   const submit = (message?: string, mode?: ModePrompt) => {
     let text = (message ?? input).trim();
     if (!text && images.length === 0) return;
-    if (providerUnconfigured) return;
+    if (providerUnconfigured || sending || view.pending !== undefined) {
+      return;
+    }
     if (message === undefined) {
       // One resolver for both composers (see slashCommands.resolveComposerText).
       const resolved = resolveComposerText(text, {
@@ -211,21 +213,20 @@ export function ChatView({
     // While the agent is running the prompt is steered into the running
     // loop (the server accepts it, no need to block the send button).
     //
-    // The composer is cleared only once the server has taken it: clearing
-    // first meant a failed send (the server stopped, the network down, the
-    // request rejected) threw away what the reader had written, and a long
-    // prompt was the most expensive thing to lose. `sending` blocks a second
-    // submit while the first is in flight — without it, putting the text back
-    // on failure would invite a double send.
+    // The composer empties at once and the prompt is drawn at the tail of
+    // the transcript while the server prepares it (see useSessionActions):
+    // the send is visible before the response, and a failure takes the
+    // pending row away and puts the text and pictures back. `sending` and
+    // the pending row block a second submit until the server answers.
     setSending(true);
+    setPinToken((token) => token + 1);
+    onInputChange("");
+    onImagesChange((current) =>
+      current.filter((image) => !images.includes(image)),
+    );
     void (async () => {
       try {
         await onPrompt(text, images, mode);
-        onInputChange("");
-        onImagesChange((current) =>
-          current.filter((image) => !images.includes(image)),
-        );
-        setPinToken((token) => token + 1);
       } catch {
         // The view already shows why (useSessionActions puts the classified
         // error on the session). Putting the text back is this function's
@@ -248,11 +249,12 @@ export function ChatView({
   const sendCardAnswer = (text: string) => {
     const answer = text.trim();
     if (answer.length === 0 || providerUnconfigured) return;
+    if (sending || view.pending !== undefined) return;
     setSending(true);
+    setPinToken((token) => token + 1);
     void (async () => {
       try {
         await onPrompt(answer, [], undefined);
-        setPinToken((token) => token + 1);
       } catch {
         // The view already shows why (useSessionActions puts the classified
         // error on the session).
@@ -381,6 +383,7 @@ export function ChatView({
     <div className="chat" hidden={!active}>
       <Transcript
         messages={view.messages}
+        pending={view.pending}
         onLoadOlder={onLoadOlder}
         loadingOlder={loadingOlder}
         hasOlder={view.older !== null}
@@ -463,7 +466,8 @@ export function ChatView({
           submitDisabled={
             (!input.trim() && images.length === 0) ||
             providerUnconfigured ||
-            sending
+            sending ||
+            view.pending !== undefined
           }
           onAbort={isRunning ? onAbort : undefined}
           onSubmit={() => submit()}

@@ -3,6 +3,7 @@ import { fauxAssistantMessage, fauxToolCall } from "@lumisca/core";
 import type { SessionSnapshot } from "@lumisca/core/shared";
 import { summarizeContextUsage } from "@lumisca/core/shared";
 import { assert, assertEquals } from "@std/assert";
+import { createPendingPrompt } from "./events/pending.ts";
 import {
   applyEvent,
   applyRunState,
@@ -1612,4 +1613,43 @@ test("events: a steered message older than the window is not drawn", () => {
     view({ messages: [message("user", 100), message("assistant", 200)] }),
   );
   assertEquals(v, null);
+});
+
+test("events: the server message clears the pending prompt it answers", () => {
+  const pending = createPendingPrompt("hello", [], undefined, []);
+  const live = applyEvent(
+    {
+      type: "message_start",
+      sessionId: "s1",
+      message: message("user", 2, "hello"),
+    },
+    view({ pending }),
+  );
+  assertEquals(live?.pending, undefined);
+  assertEquals(live?.messages.length, 1);
+  const other = applyEvent(
+    {
+      type: "message_start",
+      sessionId: "s1",
+      message: message("user", 2, "other"),
+    },
+    view({ pending }),
+  );
+  assertEquals(other?.pending, pending);
+});
+
+test("events: a snapshot clears the pending prompt whose message it carries", () => {
+  const pending = createPendingPrompt("hello", [], undefined, []);
+  const applied = applySnapshot(
+    view({ pending }),
+    {
+      snapshot: snapshot({
+        messages: [message("user", 2, "hello")],
+        rev: 2,
+      }),
+    },
+    undefined,
+  );
+  assertEquals(applied.pending, undefined);
+  assertEquals(applied.messages.length, 1);
 });

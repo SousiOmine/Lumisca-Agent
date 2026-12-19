@@ -7,11 +7,17 @@ import {
   prependOlderEntries,
   readBackToEntry,
   type StellaConversationState,
+  stellaEntryMatchesPending,
   stellaStateOf,
   transcriptEntries,
   truncateFrom,
 } from "./stella-state.ts";
-import type { StellaEvent, ThinkingLevel } from "./types.ts";
+import type {
+  PendingPrompt,
+  StellaEntry,
+  StellaEvent,
+  ThinkingLevel,
+} from "./types.ts";
 
 function entry(
   role: "user" | "assistant",
@@ -842,4 +848,38 @@ test("transcriptEntries: a routine's prompt is not drawn", () => {
   // An entry with nothing to skip is returned in the same order.
   assertEquals(transcriptEntries([typed, reply]), [typed, reply]);
   assertEquals(transcriptEntries([]), []);
+});
+
+test("stellaEntryMatchesPending: the words and file count identify the echo", () => {
+  const pending: PendingPrompt = {
+    id: "p1",
+    text: "これを見て",
+    images: [],
+    attachments: 2,
+    knownKeys: new Set(),
+  };
+  const file = {
+    name: "shot.png",
+    path: "/home/agent/agents/a1/uploads/1-ab/01-shot.png",
+    size: 10,
+    ref: "uploads/1-ab/01-shot.png",
+    image: true,
+  };
+  const base: StellaEntry = {
+    ...entry("user", "これを見て", 10),
+    files: [file, { ...file, ref: "uploads/1-ab/02-shot.png" }],
+  };
+  assertEquals(stellaEntryMatchesPending(pending, base), true);
+  assertEquals(
+    stellaEntryMatchesPending(pending, { ...base, files: [] }),
+    false,
+  );
+  assertEquals(
+    stellaEntryMatchesPending(pending, { ...base, text: "別" }),
+    false,
+  );
+  assertEquals(
+    stellaEntryMatchesPending(pending, { ...base, role: "assistant" }),
+    false,
+  );
 });

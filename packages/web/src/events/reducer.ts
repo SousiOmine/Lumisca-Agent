@@ -10,6 +10,7 @@ import type {
   ToolCallBlock,
 } from "../types.ts";
 import { messageKey } from "./identity.ts";
+import { pendingMatchesMessage } from "./pending.ts";
 
 /** Whether a filter kept the message the history started at (the cursor names
  * that message, so it stays true exactly as long as it survives). */
@@ -75,7 +76,16 @@ function applyMessage(
       : subtractContextUsage(view.usage, previous),
     message,
   );
-  return { ...view, messages: upsertMessage(view.messages, message), usage };
+  const matchedPending =
+    view.pending !== undefined &&
+    !view.pending.knownKeys.has(messageKey(message)) &&
+    pendingMatchesMessage(view.pending, message);
+  return {
+    ...view,
+    messages: upsertMessage(view.messages, message),
+    usage,
+    ...(matchedPending ? { pending: undefined } : {}),
+  };
 }
 
 /** The tool calls an assistant message carries, in the order the model wrote

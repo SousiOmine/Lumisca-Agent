@@ -113,6 +113,23 @@ export interface PendingImage {
   name?: string;
 }
 
+/** A prompt this client sent whose server message has not arrived yet.
+ * The transcript draws it at the tail so the send is visible at once; it is
+ * dropped when the server's own message matches it or the request fails.
+ * Local to the client: never sent or stored. */
+export interface PendingPrompt {
+  id: string;
+  text: string;
+  images: PendingImage[];
+  modeLabel?: string;
+  /** Number of attachments the server message will carry: pictures in code
+   * mode, files and pictures in stella. */
+  attachments: number;
+  /** Transcript keys already present at send time; a matching message with
+   * one of these is history rather than this prompt. */
+  knownKeys: ReadonlySet<string>;
+}
+
 /** How an attachment list is changed: a replacement list, or a function
  * applied to the list the parent holds when the change runs. Reads finish in
  * whatever order and at any time, so adding a picture must build on the
@@ -217,6 +234,9 @@ export interface BackgroundView extends core.BackgroundCommandInfo {
 /** Live state of one open session tab. */
 export interface SessionView {
   info: core.SessionInfo;
+  /** A prompt this client sent that the server transcript does not carry
+   * yet (see PendingPrompt). */
+  pending?: PendingPrompt;
   /** The loaded window of the transcript, oldest first (see
    * events.mergeWindow): the newest window on open, plus whatever older
    * windows the reader scrolled back to. */

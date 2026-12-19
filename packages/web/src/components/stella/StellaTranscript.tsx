@@ -10,8 +10,12 @@ import {
   type StellaConversationState,
   transcriptEntries,
 } from "../../stella-state.ts";
-import type { AskAnswer } from "../../types.ts";
+import type {
+  AskAnswer,
+  PendingPrompt as PendingPromptData,
+} from "../../types.ts";
 import { AppCard } from "../chat/AppCard.tsx";
+import { PendingPrompt } from "../chat/PendingPrompt.tsx";
 import { RunningIndicator } from "../chat/RunningIndicator.tsx";
 import { ScrollToBottomButton } from "../chat/ScrollToBottomButton.tsx";
 import { Fold } from "../Panel.tsx";
@@ -35,6 +39,7 @@ import { StellaMessage } from "./StellaMessage.tsx";
  */
 export function StellaTranscript({
   conversation,
+  pending,
   visualBase,
   attachBase,
   uploadBase,
@@ -53,6 +58,8 @@ export function StellaTranscript({
   scrollPositions,
 }: {
   conversation: StellaConversationState;
+  /** A prompt sent whose server entry has not arrived yet. */
+  pending?: PendingPromptData;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -156,11 +163,13 @@ export function StellaTranscript({
               {t("chat.history.loadingOlder")}
             </p>
           )}
-          {entries.length === 0 && !conversation.running && (
-            <p className="stella-loading" role="status">
-              {t("chat.stella.transcript.empty")}
-            </p>
-          )}
+          {entries.length === 0 &&
+            pending === undefined &&
+            !conversation.running && (
+              <p className="stella-loading" role="status">
+                {t("chat.stella.transcript.empty")}
+              </p>
+            )}
           {entries.map((entry, index) => {
             const day = startOfDay(entry.timestamp);
             const newDay = day !== previousDay;
@@ -196,6 +205,9 @@ export function StellaTranscript({
               </Fragment>
             );
           })}
+          {pending !== undefined && (
+            <PendingPrompt text={pending.text} images={pending.images} />
+          )}
           {conversation.liveUi !== null && (
             <AppCard
               json={conversation.liveUi.json}

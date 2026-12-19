@@ -16,6 +16,7 @@ import {
   sameTodoPlan,
 } from "./equality.ts";
 import { applyRunState, mergeNewestWindow } from "./identity.ts";
+import { pendingSatisfiedBy } from "./pending.ts";
 
 /** The fetched snapshots of one session, as the resync collects them. Any
  * piece may be missing (its request failed); the rest are still applied. */
@@ -105,6 +106,8 @@ export function applySnapshot(
         );
   const messages = history.messages;
   const older = history.older;
+  const pendingCleared =
+    view.pending !== undefined && pendingSatisfiedBy(view.pending, messages);
   const usage =
     snapshot === undefined
       ? view.usage
@@ -142,7 +145,8 @@ export function applySnapshot(
     withRun === view &&
     !questionsChanged &&
     !errorChanged &&
-    !nameChanged
+    !nameChanged &&
+    !pendingCleared
   ) {
     return view;
   }
@@ -157,6 +161,7 @@ export function applySnapshot(
     ...(todoChanged ? { todos: todo } : {}),
     ...(tasksChanged ? { tasks } : {}),
     ...(backgroundsChanged ? { backgrounds } : {}),
+    ...(pendingCleared ? { pending: undefined } : {}),
   };
 }
 

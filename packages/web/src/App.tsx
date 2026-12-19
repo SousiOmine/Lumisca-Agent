@@ -195,6 +195,7 @@ export function App({ initialData }: AppProps): ReactElement {
     changeModel,
     changeThinkingLevel,
   } = useSessionActions({
+    views,
     setViews,
     setViewError,
     // A session this page just created already has its view (see
