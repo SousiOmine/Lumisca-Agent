@@ -434,32 +434,35 @@ export function stellaRoutes(
     const saved = [...fileRefs, ...(pictures?.refs ?? [])];
     // The prompt is announced before the machine is prepared: the message is
     // on screen at once, and the preparation runs before the run starts.
-    core.startPrompt(
-      session.id,
-      text,
-      undefined,
-      undefined,
-      saved.length === 0 ? undefined : saved,
-      async () => {
-        // However this conversation was opened, its machine may be asleep:
-        // the server stops one nobody has used for a while, and every tool
-        // runs through `podman exec`, which refuses a stopped container. The
-        // skill catalog is read after the wake, because a sleeping machine is
-        // not read (see StellaMachine.ensureSkills), and the pictures are
-        // written after it for the same reason.
-        try {
+    try {
+      core.startPrompt(
+        session.id,
+        text,
+        undefined,
+        undefined,
+        saved.length === 0 ? undefined : saved,
+        async () => {
+          // However this conversation was opened, its machine may be asleep:
+          // the server stops one nobody has used for a while, and every tool
+          // runs through `podman exec`, which refuses a stopped container.
+          // The skill catalog is read after the wake, because a sleeping
+          // machine is not read (see StellaMachine.ensureSkills), and the
+          // pictures are written after it for the same reason.
           await core.ensureStellaReady(agentId);
           await core.ensureStellaSkills(agentId);
           await pictures?.write();
-        } catch (error) {
-          // The message is already on screen, and its thumbnail read is
-          // waiting for the write: a preparation that fails must release
-          // it so the reader gets an answer instead of waiting forever.
-          pictures?.abandon?.();
-          throw error;
-        }
-      },
-    );
+        },
+        // A preparation that fails, a rewind that removes the message, or a
+        // closed session all leave the thumbnail read waiting: this releases
+        // it (see SessionAssets.resolvePromptUpload).
+        () => pictures?.abandon?.(),
+      );
+    } catch (error) {
+      // startPrompt can refuse before anything is announced (the session is
+      // not open): nobody else releases the planned pictures then.
+      pictures?.abandon?.();
+      throw error;
+    }
     if (uploads !== undefined) promptUploads?.release(uploads);
     return c.json({ ok: true });
   });

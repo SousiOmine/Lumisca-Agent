@@ -10,7 +10,7 @@ import type { PromptFileRef } from "@lumisca/core";
  * database for the life of the conversation, and a conversation lives for
  * years (see ai/types.ts UserMessage.files).
  */
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import type { StellaApi } from "../contracts/stella.ts";
 import type { PromptUploadSink } from "./prompt-uploads.ts";
 import { stellaRoutes } from "./stella.ts";
@@ -28,10 +28,14 @@ interface Received {
   /** The preparation the route handed to startPrompt, run after the
    * message is announced. */
   prepares: Array<() => Promise<void>>;
-  /** How often the route stopped readers waiting for the planned pictures. */
+  /** The release the route handed to startPrompt for dropped deliveries. */
+  abandons: Array<() => void>;
+  /** How often the plan's own abandon ran. */
   abandoned: number;
   /** When true, waking the machine fails. */
   readyFails: boolean;
+  /** When true, startPrompt refuses like a session that is not open. */
+  startPromptFails: boolean;
 }
 
 /** The slice of the core the prompt route touches, recording what it gets. */
@@ -112,12 +116,17 @@ function fakeCore(received: Received): StellaApi {
       _mode?: unknown,
       files?: PromptFileRef[],
       prepare?: () => Promise<void>,
+      abandon?: () => void,
     ) => {
+      if (received.startPromptFails) {
+        throw new Error("Session is not open: s1");
+      }
       received.order.push("prompt");
       received.texts.push(text);
       received.images.push(images);
       if (files !== undefined) received.saved = files;
       if (prepare !== undefined) received.prepares.push(prepare);
+      if (abandon !== undefined) received.abandons.push(abandon);
     },
   });
 }
@@ -133,8 +142,10 @@ function setup(uploads?: PromptUploadSink): {
     saved: [],
     order: [],
     prepares: [],
+    abandons: [],
     abandoned: 0,
     readyFails: false,
+    startPromptFails: false,
   };
   const app =
     uploads === undefined
@@ -186,14 +197,16 @@ test("stella prompt: the message is announced before the machine is prepared", a
   await received.prepares[0]!();
   assertEquals(received.order, ["plan", "prompt", "ready", "skills", "upload"]);
   assertEquals(received.abandoned, 0);
+  assertEquals(received.abandons.length, 1);
 });
 
-test("stella prompt: a failed preparation stops the wait for the pictures", async () => {
+test("stella prompt: the route hands startPrompt a release for the pictures", async () => {
   // The message is announced before the machine is prepared, so its
-  // thumbnail is read while the preparation runs. A preparation that fails
-  // must release that read rather than leave it waiting forever.
+  // thumbnail is read while the preparation runs. A preparation that fails,
+  // a rewind, or a closed session must release that read rather than leave
+  // it waiting forever: startPrompt receives the release beside the
+  // preparation and calls it on those paths.
   const { app, received } = setup();
-  received.readyFails = true;
   const response = await app.request("/stella/conversations/a1/prompt", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -203,8 +216,24 @@ test("stella prompt: a failed preparation stops the wait for the pictures", asyn
     }),
   });
   assertEquals(response.status, 200);
-  await assertRejects(() => received.prepares[0]!());
-  assertEquals(received.order, ["plan", "prompt", "ready"]);
+  received.abandons[0]!();
+  assertEquals(received.abandoned, 1);
+});
+
+test("stella prompt: a refused start releases the planned pictures", async () => {
+  // startPrompt can refuse synchronously (the session is not open) after
+  // the pictures were planned: nothing else would release their readers.
+  const { app, received } = setup();
+  received.startPromptFails = true;
+  const response = await app.request("/stella/conversations/a1/prompt", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text: "これを見て",
+      images: [{ data: "aGVsbG8=", mimeType: "image/png" }],
+    }),
+  });
+  assertEquals(response.status, 500);
   assertEquals(received.abandoned, 1);
 });
 

@@ -43,7 +43,6 @@ test("stella prompt API: a sent picture is written into the machine before the r
   const faux = fauxProvider();
   const runner = recordingRunner();
   const core = forTestingCore([faux.provider], () => ({}), runner);
-  core.models.models.setProvider(faux.provider);
   await core.services.models.setProviderApiKey(faux.provider.id, "faux-key");
   core.services.stellaMachines.setStellaVm(fakeStellaHost({ vncPort: null }));
   const agent = await core.services.stellaAgents.createStellaAgent({
@@ -54,10 +53,19 @@ test("stella prompt API: a sent picture is written into the machine before the r
   const server = startServer(core, 0);
   const base = `http://127.0.0.1:${server.addr.port}`;
   try {
+    const prefix = `/home/agent/agents/${agent.id}/uploads/`;
+    const wrote = () =>
+      runner.calls.some(
+        (command) =>
+          command.includes('cat > "$1"') &&
+          command.some((part) => part.startsWith(prefix)),
+      );
     let sent: unknown;
+    let writtenBeforeModel = false;
     faux.setResponses([
       (context) => {
         sent = context.messages;
+        writtenBeforeModel = wrote();
         return fauxAssistantMessage("見ました。");
       },
     ]);
@@ -83,15 +91,9 @@ test("stella prompt API: a sent picture is written into the machine before the r
     assertEquals(response.status, 200);
     await ended;
 
-    const prefix = `/home/agent/agents/${agent.id}/uploads/`;
-    const wrote = runner.calls.some(
-      (command) =>
-        command.includes('cat > "$1"') &&
-        command.some((part) => part.startsWith(prefix)),
-    );
     assert(
-      wrote,
-      `the picture was not written: ${JSON.stringify(runner.calls)}`,
+      writtenBeforeModel,
+      `the picture was not written before the model call: ${JSON.stringify(runner.calls)}`,
     );
 
     const text = JSON.stringify(sent);

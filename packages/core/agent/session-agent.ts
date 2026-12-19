@@ -260,6 +260,9 @@ export class SessionAgent {
   private closed = false;
   /** The prompt paths (see SessionRuns). */
   private readonly runs: SessionRuns;
+  /** Drops the announced deliveries the rewind in flight reaches (see
+   * SessionRuns.beginRewind); set only while a rewind runs. */
+  private rewindCancel: (() => void) | undefined;
   /** What a turn boundary decides: the app-card take-back, the retry
    * classification and the restart chain (see SessionTurn). */
   private readonly turn: SessionTurn;
@@ -359,12 +362,17 @@ export class SessionAgent {
       isStreaming: () => this.isStreaming,
       abort: () => this.abort(),
       rebaseContexts: (messages) => this.contexts.rebase(messages),
-      emit: (event) =>
+      emit: (event) => {
         this.events.emit({
           type: event.type,
           sessionId: this.sessionId,
           removed: event.removed,
-        }),
+        });
+        // The truncation reaches announcements that were made before this
+        // rewind began and have not reached the agent yet: drop them too so
+        // the removal is not undone when their preparation finishes.
+        this.rewindCancel?.();
+      },
     });
     this.mcp = new McpAttachmentHost(
       this.agent,
@@ -572,6 +580,7 @@ export class SessionAgent {
     files?: PromptFileRef[],
     modelOnly?: string,
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): void {
     this.runs.promptWhileRunning(
       text,
@@ -581,6 +590,7 @@ export class SessionAgent {
       files,
       modelOnly,
       prepare,
+      abandon,
     );
   }
 
@@ -645,7 +655,13 @@ export class SessionAgent {
    * (see Rewinder.rewind: the cut, the queues and the notice are there).
    * Prompts that arrive while the rewind runs wait for it. */
   async rewind(timestamp: number): Promise<void> {
-    await this.rewinder.rewind(timestamp);
+    const cancel = this.runs.beginRewind(timestamp);
+    this.rewindCancel = cancel;
+    try {
+      await this.rewinder.rewind(timestamp);
+    } finally {
+      if (this.rewindCancel === cancel) this.rewindCancel = undefined;
+    }
   }
 
   /** Abort the run and unsubscribe from background-command completions.

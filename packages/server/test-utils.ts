@@ -36,7 +36,26 @@ export function setup(
   options?: AppOptions,
 ): AppHarness {
   const faux = fauxProvider();
-  const core = forTestingCore([faux.provider], env);
+  // The machines of these tests are fake hosts: a scripted exec seam keeps
+  // a prompt's preparation (skills, pictures) from spawning a real podman.
+  const core = forTestingCore([faux.provider], env, {
+    run: () =>
+      Promise.resolve({
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+      }),
+    runBytes: () =>
+      Promise.resolve({
+        exitCode: 0,
+        stdout: new Uint8Array(),
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+      }),
+  });
   const server = startServer(core, 0, options);
   const base = `http://127.0.0.1:${server.addr.port}`;
   return { core, server, faux, base };

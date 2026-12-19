@@ -57,6 +57,27 @@ export interface SessionRunHost {
   announce(message: AgentMessage): void;
 }
 
+/** One announced message whose preparation is still running. A rewind that
+ * removes it cancels the delivery: its bubble was dropped from the client,
+ * so delivering it afterwards would bring it back. */
+interface PreparingPrompt {
+  timestamp: number;
+  cancelled: boolean;
+  /** Whether the message reached the agent loop (nothing left to release). */
+  delivered: boolean;
+  /** Stop readers waiting for the prepared files (see SessionAssets). */
+  abandon?: () => void;
+  /** Let later announced deliveries proceed. */
+  release(): void;
+}
+
+/** Whether a rewind dropped this announced message before it was delivered.
+ * A function so a check after an await reads the field again instead of the
+ * narrowing TypeScript kept from the check before it. */
+function isCancelled(preparing: PreparingPrompt | undefined): boolean {
+  return preparing?.cancelled === true;
+}
+
 /**
  * The runs of one session: every prompt path, the delivery decision (a steer
  * into the active run or a run of its own), and the removal of a routine's
@@ -68,6 +89,18 @@ export class SessionRuns {
   /** The routine in flight and the removal of a silent one. */
   private readonly routineRuns = new RoutineRun();
   private readonly routineHost: RoutineDropHost;
+  /** Deliveries wait for every earlier announced message to reach the agent
+   * loop first: preparation can wait seconds for the machine, and without
+   * this order a later text prompt would overtake an earlier picture prompt
+   * whose files were still being written. When the last announced message
+   * already reached the loop, the delivery runs synchronously as before. */
+  private deliveryTail: { promise: Promise<void>; done: boolean } = {
+    promise: Promise.resolve(),
+    done: true,
+  };
+  /** Announced messages whose preparation is still in flight (see
+   * cancelPreparationsFrom). */
+  private readonly preparing = new Set<PreparingPrompt>();
 
   constructor(private readonly host: SessionRunHost) {
     this.routineHost = {
@@ -157,7 +190,9 @@ export class SessionRuns {
    * toLlmMessages). Attached `images` ride along either way.
    *
    * `prepare` runs after the message has been announced and before the run
-   * starts: the caller's work that must not delay showing the prompt. */
+   * starts: the caller's work that must not delay showing the prompt.
+   * `abandon` stops readers waiting on that work when the message will not
+   * be delivered after all (a rewind removed it, or the session closed). */
   promptWhileRunning(
     text: string,
     images?: ImageContent[],
@@ -166,6 +201,7 @@ export class SessionRuns {
     files?: PromptFileRef[],
     modelOnly?: string,
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): void {
     const host = this.host;
     // The first prompt of a session names it, whichever path delivered it.
@@ -188,7 +224,7 @@ export class SessionRuns {
       host.agent.nextTimestamp(),
     );
     host.announce(message);
-    void this.deliverPrompt(message, mode, prepare);
+    void this.deliverPrompt(message, mode, prepare, abandon);
   }
 
   /**
@@ -262,19 +298,29 @@ export class SessionRuns {
       /** Text only the MODEL reads, after the prompt (see
        * `buildPromptEnvelope`'s `modelOnly`). */
       modelOnly?: string;
-      /** Work that must finish after the message is announced and before the
-       * run starts (see promptWhileRunning). */
-      prepare?: () => Promise<void>;
+      /** The announced message's pending preparation (see
+       * promptWhileRunning): a rewind can cancel it before the message is
+       * enqueued, and enqueueing releases the next announced delivery. */
+      preparing?: PreparingPrompt;
+      /** Called the moment the message reaches the agent loop. */
+      onEnqueued?: () => void;
     } = {},
   ): Promise<{ failure: string | null }> {
     const host = this.host;
-    if (options.prepare !== undefined) await options.prepare();
+    // Another path (an awaited prompt, a routine) starts after any announced
+    // message still waiting on its preparation: announcement order is the
+    // transcript's timestamp order (see deliveryTail).
+    if (options.announced === undefined && !this.deliveryTail.done) {
+      await this.deliveryTail.promise;
+    }
     if (!host.mcp.done) await host.mcp.waitReady();
     // Skipped entirely when no rewind runs, so a fire-and-forget delivery
     // reaches the agent in the caller's task (no microtask window in which
     // waitForIdle could report the run finished).
     if (host.rewinder.busy) await host.rewinder.settle();
-    if (host.isClosed()) return { failure: null };
+    if (host.isClosed() || options.preparing?.cancelled === true) {
+      return { failure: null };
+    }
     if (options.firstMessageText !== undefined) {
       host.titleScheduler.maybeGenerate(options.firstMessageText);
     }
@@ -323,7 +369,9 @@ export class SessionRuns {
     // can tell it to stay quiet (see RoutineRun).
     try {
       try {
-        await host.agent.prompt(message);
+        const exchange = host.agent.prompt(message);
+        options.onEnqueued?.();
+        await exchange;
       } catch (error) {
         failure = errorMessage(error);
         host.emit({
@@ -377,28 +425,46 @@ export class SessionRuns {
     message: AgentMessage,
     mode?: ModePrompt,
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): Promise<void> {
     const host = this.host;
+    // Announcement order is delivery order: wait for every earlier announced
+    // message to reach the loop before this one (see deliveryTail).
+    const previous = this.deliveryTail;
+    const gate = Promise.withResolvers<void>();
+    const delivery = { promise: gate.promise, done: false };
+    this.deliveryTail = delivery;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      delivery.done = true;
+      gate.resolve();
+    };
+    const preparing: PreparingPrompt = {
+      timestamp: message.timestamp,
+      cancelled: false,
+      delivered: false,
+      ...(abandon === undefined ? {} : { abandon }),
+      release,
+    };
+    this.preparing.add(preparing);
     try {
+      if (!previous.done) await previous.promise;
       // A rewind in flight is about to abort the run: wait for it (runPrompt
       // does the same before its own run), so this message is not truncated
       // away with the messages the rewind removes.
       if (host.rewinder.busy) await host.rewinder.settle();
+      if (isCancelled(preparing)) return;
+      if (host.isClosed()) return;
+      if (prepare !== undefined) await prepare();
+      if (isCancelled(preparing)) return;
       if (host.isClosed()) return;
       if (this.joinsActiveRun()) {
-        if (prepare === undefined) {
-          host.agent.steer(message);
-          return;
-        }
-        void prepare()
-          .then(() => this.deliverPrompt(message, mode))
-          .catch((error) => {
-            host.emit({
-              type: "session_error",
-              sessionId: host.sessionId,
-              message: errorMessage(error),
-            });
-          });
+        host.agent.steer(message);
+        preparing.delivered = true;
+        this.preparing.delete(preparing);
+        release();
         return;
       }
       // The text is only used when runPrompt builds the message; here the
@@ -406,17 +472,57 @@ export class SessionRuns {
       await this.runPrompt("", undefined, {
         announced: message,
         ...(mode !== undefined ? { mode } : {}),
-        ...(prepare !== undefined ? { prepare } : {}),
+        preparing,
+        onEnqueued: () => {
+          preparing.delivered = true;
+          this.preparing.delete(preparing);
+          release();
+        },
       });
     } catch (error) {
-      // runPrompt reports its own failures; this guard only exists so a
-      // fire-and-forget delivery can never become an unhandled rejection.
-      host.emit({
-        type: "session_error",
-        sessionId: host.sessionId,
-        message: errorMessage(error),
-      });
+      // A cancelled delivery was dropped by a rewind: its failure is no
+      // longer the conversation's error.
+      if (!isCancelled(preparing)) {
+        // runPrompt reports its own failures; this guard only exists so a
+        // fire-and-forget delivery can never become an unhandled rejection.
+        host.emit({
+          type: "session_error",
+          sessionId: host.sessionId,
+          message: errorMessage(error),
+        });
+      }
+    } finally {
+      this.preparing.delete(preparing);
+      if (!preparing.delivered) this.abandonPreparing(preparing);
+      release();
     }
+  }
+
+  /** Snapshot the announced deliveries a rewind from `timestamp` can remove,
+   * and return the call that drops them when its truncation happens. Only
+   * the messages announced before the rewind began belong to its cut: a
+   * prompt sent while the rewind runs waits for it and must still be
+   * delivered. */
+  beginRewind(timestamp: number): () => void {
+    const reached = [...this.preparing].filter(
+      (preparing) => preparing.timestamp >= timestamp,
+    );
+    return () => {
+      for (const preparing of reached) {
+        if (!this.preparing.has(preparing)) continue;
+        preparing.cancelled = true;
+        preparing.release();
+        this.abandonPreparing(preparing);
+      }
+    };
+  }
+
+  /** Stop readers waiting on a preparation that will not deliver. */
+  private abandonPreparing(preparing: PreparingPrompt | undefined): void {
+    if (preparing?.abandon === undefined) return;
+    const abandon = preparing.abandon;
+    preparing.abandon = undefined;
+    abandon();
   }
 
   /** Inject a notification message into the agent loop (background

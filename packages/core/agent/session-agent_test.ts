@@ -1653,6 +1653,7 @@ test("a prompt is announced before its preparation and runs after it", async () 
     release = resolve;
   });
   let prepared = false;
+  let abandoned = 0;
   agent.promptWhileRunning(
     "hello",
     undefined,
@@ -1663,6 +1664,9 @@ test("a prompt is announced before its preparation and runs after it", async () 
     async () => {
       await gate;
       prepared = true;
+    },
+    () => {
+      abandoned += 1;
     },
   );
 
@@ -1677,12 +1681,16 @@ test("a prompt is announced before its preparation and runs after it", async () 
   release();
   await waitFor(() => calls() === 1, "the model call after the preparation");
   assertEquals(prepared, true);
+  // A delivered prompt never abandons its preparation: the write released
+  // its readers itself.
+  assertEquals(abandoned, 0);
 });
 
 test("a failed preparation is reported and starts no run", async () => {
   const events: ClientEvent[] = [];
   const { streamFn, calls } = abortAwareStreamFn(["answer"]);
   const agent = makeAgent(streamFn, [], (event) => events.push(event));
+  let abandoned = 0;
   agent.promptWhileRunning(
     "hello",
     undefined,
@@ -1693,6 +1701,9 @@ test("a failed preparation is reported and starts no run", async () => {
     async () => {
       throw new Error("machine down");
     },
+    () => {
+      abandoned += 1;
+    },
   );
   await waitFor(
     () => events.some((e) => e.type === "session_error"),
@@ -1701,6 +1712,208 @@ test("a failed preparation is reported and starts no run", async () => {
   const error = events.find((e) => e.type === "session_error");
   assertEquals(error?.message, "machine down");
   assertEquals(calls(), 0);
+  await waitFor(() => abandoned === 1, "the abandoned preparation");
+});
+
+test("a rewind during preparation drops the announced prompt and releases its files", async () => {
+  const events: ClientEvent[] = [];
+  const { streamFn, calls } = abortAwareStreamFn(["answer"]);
+  const agent = makeAgent(streamFn, [], (event) => events.push(event));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let abandoned = 0;
+  agent.promptWhileRunning(
+    "消す",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => {
+      await gate;
+      throw new Error("machine down");
+    },
+    () => {
+      abandoned += 1;
+    },
+  );
+  const announced = events.find(
+    (event) => event.type === "message_start" && event.message.role === "user",
+  );
+  assert(announced?.type === "message_start");
+  await agent.rewind(announced.message.timestamp);
+  assertEquals(abandoned, 1);
+  release();
+  await waitFor(
+    () => events.some((event) => event.type === "messages_truncated"),
+    "the rewind",
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assertEquals(calls(), 0);
+  assertEquals(
+    agent.messages.some((m) => m.role === "user"),
+    false,
+  );
+  // The cancelled preparation's failure is not reported: the message it
+  // belonged to is gone.
+  assertEquals(
+    events.filter((event) => event.type === "session_error").length,
+    0,
+  );
+});
+
+test("a prompt waiting behind a preparation can be rewound before delivery", async () => {
+  const events: ClientEvent[] = [];
+  const agent = makeAgent(
+    streamSequence([fauxAssistantMessage("ok")]),
+    [],
+    (event) => events.push(event),
+  );
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  agent.promptWhileRunning(
+    "先の画像",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    () => gate,
+  );
+  // A later millisecond, so the two announced messages carry their own
+  // timestamps (both are still out of the transcript).
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  agent.promptWhileRunning("消す文");
+  const announced = events.filter(
+    (event) => event.type === "message_start" && event.message.role === "user",
+  );
+  const doomed = announced[1];
+  assert(doomed?.type === "message_start");
+  await agent.rewind(doomed.message.timestamp);
+  release();
+  await waitFor(
+    () => agent.messages.some((m) => m.role === "assistant"),
+    "the first prompt's answer",
+  );
+  assertEquals(textsOf(agent.messages), ["先の画像", "ok"]);
+});
+
+test("a prompt sent while a rewind runs is not cancelled by that rewind", async () => {
+  const { streamFn, calls } = abortAwareStreamFn([
+    "first answer",
+    "fixed answer",
+  ]);
+  const events: ClientEvent[] = [];
+  const agent = makeAgent(streamFn, [], (event) => events.push(event));
+  agent.promptWhileRunning("go");
+  await waitFor(() => calls() === 1, "the first model call");
+  const timestamp = agent.messages.find((m) => m.role === "user")!.timestamp;
+  const rewind = agent.rewind(timestamp);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let abandoned = 0;
+  agent.promptWhileRunning(
+    "fixed",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    () => gate,
+    () => {
+      abandoned += 1;
+    },
+  );
+  await rewind;
+  release();
+  await waitFor(
+    () => agent.messages.at(-1)?.role === "assistant",
+    "the resent prompt's answer",
+  );
+  assertEquals(abandoned, 0);
+  assertEquals(textsOf(agent.messages), ["fixed", "fixed answer"]);
+});
+
+test("a prompt announced on a closed session releases its preparation", async () => {
+  const { streamFn, calls } = abortAwareStreamFn(["answer"]);
+  const agent = makeAgent(streamFn);
+  agent.close();
+  let prepared = false;
+  let abandoned = 0;
+  agent.promptWhileRunning(
+    "hello",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => {
+      prepared = true;
+    },
+    () => {
+      abandoned += 1;
+    },
+  );
+  await waitFor(() => abandoned === 1, "the abandoned preparation");
+  assertEquals(prepared, false);
+  assertEquals(calls(), 0);
+});
+
+test("a prompt announced during another's preparation is delivered after it", async () => {
+  // Preparation can take seconds for a picture. The later prompt must not
+  // overtake it: the transcript (and the timestamps the model reads) keep
+  // announcement order.
+  const seen: string[][] = [];
+  const streamFn: StreamFn = (_model, context) => {
+    const stream = createAssistantMessageEventStream();
+    const users = context.messages
+      .filter((m) => m.role === "user")
+      .map((m) =>
+        typeof m.content === "string" ? m.content : contentText(m.content),
+      );
+    seen.push(users);
+    const message = fauxAssistantMessage(`reply ${seen.length}`, {
+      timestamp: Date.now() + seen.length,
+    });
+    stream.push({ type: "start", partial: message });
+    stream.end(message);
+    return stream;
+  };
+  const agent = makeAgent(streamFn);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  agent.promptWhileRunning(
+    "先の画像",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    () => gate,
+  );
+  agent.promptWhileRunning("後の文");
+  release();
+  await waitFor(
+    () => seen.length === 2 && seen[1]!.length === 2,
+    "both prompts to reach the model",
+  );
+  assertEquals(seen[1], ["先の画像", "後の文"]);
+  const users = agent.messages.filter((m) => m.role === "user");
+  assertEquals(
+    users.map((m) =>
+      typeof m.content === "string" ? m.content : contentText(m.content),
+    ),
+    ["先の画像", "後の文"],
+  );
+  agent.close();
 });
 
 test("a mode prompt delivered mid-run carries steered", async () => {

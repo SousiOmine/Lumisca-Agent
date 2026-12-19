@@ -10,7 +10,7 @@ import {
   openCore,
 } from "@lumisca/core";
 import { fakeStellaHost, removeDirRetry } from "@lumisca/core/test-utils";
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { startServer } from "./app.ts";
 import { json, setup } from "./test-utils.ts";
 
@@ -329,17 +329,6 @@ test("stella API: the conversation carries the conversation, never the model's c
       ),
       fauxAssistantMessage("まだ書くことはある。"),
     ]);
-    // Wait for the whole run: the prompt is accepted before its machine is
-    // prepared, so `running` can still be false right after the POST
-    // returns.
-    const finished = new Promise<void>((resolve) => {
-      const unsubscribe = core.subscribe((event) => {
-        if (event.type === "agent_end" && event.sessionId === sessionId) {
-          unsubscribe();
-          resolve();
-        }
-      });
-    });
     const prompt = await json(
       base,
       `/api/stella/conversations/${agent.id}/prompt`,
@@ -349,16 +338,35 @@ test("stella API: the conversation carries the conversation, never the model's c
       },
     );
     assertEquals(prompt.status, 200);
-    await finished;
-
-    const snapshotRes = await json(
-      base,
-      `/api/stella/conversations/${agent.id}/messages`,
-    );
-    const snapshot = (await snapshotRes.json()) as {
-      entries: Array<{ role: string; text: string; card: string | null }>;
-      running: boolean;
-    };
+    // Wait for the whole run: the prompt is accepted before its machine is
+    // prepared, so `running` can still be false right after the POST
+    // returns. The reply is the end marker, not an `agent_end` (the opening
+    // of a fresh agent runs its own setup turn on the same session).
+    let snapshot:
+      | {
+          entries: Array<{ role: string; text: string; card: string | null }>;
+          running: boolean;
+        }
+      | undefined;
+    for (let i = 0; i < 300; i++) {
+      const res = await json(
+        base,
+        `/api/stella/conversations/${agent.id}/messages`,
+      );
+      const body = (await res.json()) as {
+        entries: Array<{ role: string; text: string; card: string | null }>;
+        running: boolean;
+      };
+      if (
+        !body.running &&
+        body.entries.some((entry) => entry.text === "まだ書くことはある。")
+      ) {
+        snapshot = body;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert(snapshot !== undefined, "the stella run did not finish");
     // The user's prompt, what the agent sent, then the final turn's reply —
     // in order. The narration turn (the one that called send_chat) and the
     // model's context publications are not on the screen.

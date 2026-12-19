@@ -137,7 +137,10 @@ export class SessionAssets {
     return { exec, agentId: session.personaId };
   }
 
-  /** Read one file a prompt brought back out of the machine. */
+  /** Read one file a prompt brought back out of the machine. A reader waits
+   * while the prompt's picture write is still pending (see
+   * planPromptImages), so a thumbnail asked for as soon as the message is
+   * announced is not answered "gone" before the file exists. */
   async resolvePromptUpload(
     agentId: string,
     ref: string,

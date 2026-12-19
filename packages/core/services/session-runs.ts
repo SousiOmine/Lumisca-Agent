@@ -19,8 +19,9 @@ export class SessionRuns {
   constructor(private readonly deps: Deps) {}
 
   /** Send a prompt into a session (fire-and-forget). `prepare` runs after
-   * the message is announced and before the run starts (see
-   * SessionRuns.runPrompt). */
+   * the message is announced and before the run starts, and `abandon` stops
+   * readers waiting on its files when the message will not be delivered (see
+   * SessionAgent.promptWhileRunning). */
   startPrompt(
     id: string,
     text: string,
@@ -28,6 +29,7 @@ export class SessionRuns {
     mode?: ModePrompt,
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): void {
     const agent = this.deps.pool.require(id);
     this.deps.sessions.touch(id);
@@ -39,6 +41,7 @@ export class SessionRuns {
       files,
       undefined,
       prepare,
+      abandon,
     );
   }
 

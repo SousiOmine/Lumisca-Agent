@@ -290,8 +290,9 @@ export class SessionService {
     mode?: ModePrompt,
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): void {
-    this.runs.startPrompt(id, text, images, mode, files, prepare);
+    this.runs.startPrompt(id, text, images, mode, files, prepare, abandon);
   }
 
   /** Start a stella conversation's setup turn (see

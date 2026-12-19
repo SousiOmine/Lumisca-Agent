@@ -136,8 +136,8 @@ test("disabled agent: a conversation that was never opened has no session", asyn
 test("disabled agent: sending is refused before the machine is touched", async () => {
   const core = stellaApiStub({
     getStellaAgent: () => agent(),
-    // `ensureStellaReady` and `startPrompt` are absent: the stub throws for
-    // them, so a route that reached either would fail this test.
+    // The machine preparation and `startPrompt` are absent: the stub throws
+    // for them, so a route that reached either would fail this test.
   });
   const response = await app(core).request("/stella/conversations/a1/prompt", {
     method: "POST",

@@ -161,10 +161,14 @@ export interface StellaApi {
   getStellaAgent(id: string): StellaAgent | undefined;
   openSession(sessionId: string): SessionInfo;
   /** Send a prompt into the conversation (fire-and-forget; the events carry
-   * the progress). `uploads` are the files and pictures the user sent: they
-   * are already inside the machine, and the message records where. Optional
-   * so a caller (a test double, a routine) that only has words does not have
-   * to spell out "no attachments". */
+   * the progress). `files` are the files and pictures the message records:
+   * uploaded files are already inside the machine, while a prompt's pictures
+   * are written by `prepare` after the message is announced. `prepare` runs
+   * before the run starts; `abandon` stops readers waiting on the prepared
+   * files when the message will not be delivered after all (a rewind removed
+   * it, or the session closed). Optional so a caller (a test double, a
+   * routine) that only has words does not have to spell out "no
+   * attachments". */
   startPrompt(
     sessionId: string,
     text: string,
@@ -172,6 +176,7 @@ export interface StellaApi {
     mode?: never,
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
+    abandon?: () => void,
   ): void;
   /** Plan a prompt's attached pictures: the refs the message records now,
    * and the write that puts them into the machine later. */
