@@ -110,7 +110,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # The Tauri build compiles the server binary through the root build
       # script, so the root dependencies must be installed as well.
@@ -233,7 +233,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

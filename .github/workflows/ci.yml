@@ -37,7 +37,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # Bun's download cache only: `bun install` links node_modules in a few
       # seconds, so caching the tree itself buys little and risks the
@@ -109,7 +109,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       - name: Cache Bun's package cache
         uses: actions/cache@v6
@@ -143,7 +143,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       - name: Cache Bun's package cache
         uses: actions/cache@v6
@@ -219,7 +219,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # The desktop's dev build runs the root build script, which needs the
       # root node_modules (esbuild, sucrase, …) — install them from the
@@ -295,7 +295,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # `bun build --compile` embeds node_modules, so the install happens
       # here too; the download cache keeps it to a few seconds.
