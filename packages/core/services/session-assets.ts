@@ -12,9 +12,10 @@ import {
   MAX_PROMPT_IMAGE_BYTES,
   MAX_PROMPT_MEDIA_BYTES,
   type PromptImageFile,
+  type PromptImagePlan,
+  planPromptImages,
   readUpload,
   savePromptFiles,
-  savePromptImages,
 } from "../vm/uploads.ts";
 import type { SessionServiceDeps } from "./session-deps.ts";
 
@@ -54,13 +55,14 @@ export class SessionAssets {
     return this.deps.attachments.resolve(sessionId, name);
   }
 
-  /** Put a prompt's attached pictures into the machine. */
-  async savePromptImages(
+  /** Plan a prompt's attached pictures: the refs the message records now,
+   * and the write that puts them into the machine later. */
+  planPromptImages(
     id: string,
     uploads: readonly PromptImageFile[],
-  ): Promise<PromptFileRef[]> {
+  ): PromptImagePlan {
     const { exec, agentId } = this.promptMachine(id);
-    return await savePromptImages(uploads, { exec, agentId });
+    return planPromptImages(uploads, { exec, agentId });
   }
 
   /** Copy one prompt file from this host into the machine. */

@@ -16,7 +16,11 @@ import type {
 import type { SkillInfo } from "../skills/discover.ts";
 import type { PendingQuestion } from "../tools/ask.ts";
 import type { BackgroundCommandInfo } from "../tools/background.ts";
-import type { HostPromptFile, PromptImageFile } from "../vm/uploads.ts";
+import type {
+  HostPromptFile,
+  PromptImageFile,
+  PromptImagePlan,
+} from "../vm/uploads.ts";
 import { SessionAssets } from "./session-assets.ts";
 import type { SessionServiceDeps } from "./session-deps.ts";
 import {
@@ -245,11 +249,11 @@ export class SessionService {
     return this.assets.resolveSessionAttachment(sessionId, name);
   }
 
-  savePromptImages(
+  planPromptImages(
     id: string,
     uploads: readonly PromptImageFile[],
-  ): Promise<PromptFileRef[]> {
-    return this.assets.savePromptImages(id, uploads);
+  ): PromptImagePlan {
+    return this.assets.planPromptImages(id, uploads);
   }
 
   savePromptFile(
@@ -285,8 +289,9 @@ export class SessionService {
     images?: ImageContent[],
     mode?: ModePrompt,
     files?: PromptFileRef[],
+    prepare?: () => Promise<void>,
   ): void {
-    this.runs.startPrompt(id, text, images, mode, files);
+    this.runs.startPrompt(id, text, images, mode, files, prepare);
   }
 
   /** Start a stella conversation's setup turn (see

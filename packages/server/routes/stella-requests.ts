@@ -14,7 +14,7 @@
  */
 import type {
   ImageContent,
-  PromptFileRef,
+  PromptImagePlan,
   SessionInfo,
   StellaAgent,
 } from "@lumisca/core";
@@ -259,8 +259,8 @@ function imageName(index: number, mimeType: string): string {
   return `image-${index + 1}${extension}`;
 }
 
-/** Put a prompt's pasted pictures into the machine, and answer with the
- * references the message records in their place.
+/** Plan a prompt's pasted pictures: the references the message records in
+ * their place now, and the write that puts them into the machine later.
  *
  * Bounded first (`preparePromptImages`): a phone photo is 15 MB and one
  * prompt may carry eight of them, and the model cannot use more than its own
@@ -268,14 +268,14 @@ function imageName(index: number, mimeType: string): string {
  * conversation can draw back without sniffing the bytes. Undefined when the
  * prompt carried no picture, so "no attachments" is never an empty list.
  */
-export async function savePromptPictures(
-  core: Pick<StellaApi, "savePromptImages">,
+export async function planPromptPictures(
+  core: Pick<StellaApi, "planPromptImages">,
   sessionId: string,
   images: readonly ImageContent[] | undefined,
-): Promise<PromptFileRef[] | undefined> {
+): Promise<PromptImagePlan | undefined> {
   const bounded = await preparePromptImages(images);
   if (bounded === undefined) return undefined;
-  return core.savePromptImages(
+  return core.planPromptImages(
     sessionId,
     bounded.map((image, index) => ({
       name: imageName(index, image.mimeType),

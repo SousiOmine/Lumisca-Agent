@@ -71,7 +71,6 @@ function fakeCore(seen: string[]): StellaApi {
     startPrompt: () => {
       seen.push("prompt");
     },
-    savePromptImages: () => Promise.resolve([]),
     abort: () => {
       seen.push("abort");
     },

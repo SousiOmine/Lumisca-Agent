@@ -17,10 +17,10 @@ import {
   parseIconPatch,
   parseModelPatch,
   parseThinkingLevelPatch,
+  planPromptPictures,
   requireAgent,
   requireConversation,
   requireEnabledAgent,
-  savePromptPictures,
 } from "./stella-requests.ts";
 import { readOnlySnapshot, snapshotOf } from "./stella-snapshot.ts";
 import {
@@ -407,19 +407,10 @@ export function stellaRoutes(
     const { text, images, uploads } = parsePromptBody(body ?? {});
     const agentId = c.req.param("agentId");
     // Refused BEFORE anything is written into the machine or started: a
-    // disabled agent has no run to send to, and `ensureStellaReady` below
-    // would bring the whole machine up for a message nobody can deliver.
+    // disabled agent has no run to send to, and the preparation below would
+    // bring the whole machine up for a message nobody can deliver.
     requireEnabledAgent(core, agentId);
     const session = requireConversation(core, agentId);
-    // However this conversation was opened, its machine may be asleep: the
-    // server stops one nobody has used for a while, and every tool runs
-    // through `podman exec`, which refuses a stopped container. The wait
-    // belongs here — before the run starts and before the pictures below are
-    // written into the machine — and the skill catalog is read after the
-    // wake, because a sleeping machine is not read (see
-    // StellaMachine.ensureSkills).
-    await core.ensureStellaReady(agentId);
-    await core.ensureStellaSkills(agentId);
     // Pictures and files take one path: both end up in the machine and the
     // model is told their paths. A picture kept as a byte block in the message
     // would put it in the database for the life of the conversation, and a
@@ -439,14 +430,27 @@ export function stellaRoutes(
       }
       fileRefs = promptUploads.resolve(agentId, uploads);
     }
-    const imageRefs = await savePromptPictures(core, session.id, images);
-    const saved = [...fileRefs, ...(imageRefs ?? [])];
+    const pictures = await planPromptPictures(core, session.id, images);
+    const saved = [...fileRefs, ...(pictures?.refs ?? [])];
+    // The prompt is announced before the machine is prepared: the message is
+    // on screen at once, and the preparation runs before the run starts.
     core.startPrompt(
       session.id,
       text,
       undefined,
       undefined,
       saved.length === 0 ? undefined : saved,
+      async () => {
+        // However this conversation was opened, its machine may be asleep:
+        // the server stops one nobody has used for a while, and every tool
+        // runs through `podman exec`, which refuses a stopped container. The
+        // skill catalog is read after the wake, because a sleeping machine is
+        // not read (see StellaMachine.ensureSkills), and the pictures are
+        // written after it for the same reason.
+        await core.ensureStellaReady(agentId);
+        await core.ensureStellaSkills(agentId);
+        await pictures?.write();
+      },
     );
     if (uploads !== undefined) promptUploads?.release(uploads);
     return c.json({ ok: true });

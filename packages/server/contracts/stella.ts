@@ -3,6 +3,8 @@ import type {
   ClientEvent,
   FolderShare,
   PromptFileRef,
+  PromptImageFile,
+  PromptImagePlan,
   SessionInfo,
   StellaAgent,
   StellaAgentSummary,
@@ -169,12 +171,14 @@ export interface StellaApi {
     images?: never,
     mode?: never,
     files?: PromptFileRef[],
+    prepare?: () => Promise<void>,
   ): void;
-  /** Put a prompt's attached pictures into the machine. */
-  savePromptImages(
+  /** Plan a prompt's attached pictures: the refs the message records now,
+   * and the write that puts them into the machine later. */
+  planPromptImages(
     sessionId: string,
-    uploads: readonly { name: string; bytes: Uint8Array }[],
-  ): Promise<PromptFileRef[]>;
+    uploads: readonly PromptImageFile[],
+  ): PromptImagePlan;
   abort(sessionId: string): void;
   rewind(sessionId: string, timestamp: number): Promise<void>;
   /** Part of the shared conversation API's type, not of this surface: a

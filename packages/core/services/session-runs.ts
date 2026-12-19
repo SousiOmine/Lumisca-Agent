@@ -18,17 +18,28 @@ type Deps = Pick<SessionServiceDeps, "sessions" | "pool">;
 export class SessionRuns {
   constructor(private readonly deps: Deps) {}
 
-  /** Send a prompt into a session (fire-and-forget). */
+  /** Send a prompt into a session (fire-and-forget). `prepare` runs after
+   * the message is announced and before the run starts (see
+   * SessionRuns.runPrompt). */
   startPrompt(
     id: string,
     text: string,
     images?: ImageContent[],
     mode?: ModePrompt,
     files?: PromptFileRef[],
+    prepare?: () => Promise<void>,
   ): void {
     const agent = this.deps.pool.require(id);
     this.deps.sessions.touch(id);
-    agent.promptWhileRunning(text, images, mode, undefined, files);
+    agent.promptWhileRunning(
+      text,
+      images,
+      mode,
+      undefined,
+      files,
+      undefined,
+      prepare,
+    );
   }
 
   /** Start stella's setup turn (fire-and-forget): a prompt only the model

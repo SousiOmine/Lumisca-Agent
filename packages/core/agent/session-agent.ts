@@ -571,8 +571,17 @@ export class SessionAgent {
     routine?: string,
     files?: PromptFileRef[],
     modelOnly?: string,
+    prepare?: () => Promise<void>,
   ): void {
-    this.runs.promptWhileRunning(text, images, mode, routine, files, modelOnly);
+    this.runs.promptWhileRunning(
+      text,
+      images,
+      mode,
+      routine,
+      files,
+      modelOnly,
+      prepare,
+    );
   }
 
   /** Start stella's setup turn: a prompt only the MODEL reads (see

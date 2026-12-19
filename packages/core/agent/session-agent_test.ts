@@ -1644,6 +1644,65 @@ test("a prompt delivered mid-run carries steered", async () => {
   );
 });
 
+test("a prompt is announced before its preparation and runs after it", async () => {
+  const events: ClientEvent[] = [];
+  const { streamFn, calls } = abortAwareStreamFn(["answer"]);
+  const agent = makeAgent(streamFn, [], (event) => events.push(event));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let prepared = false;
+  agent.promptWhileRunning(
+    "hello",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => {
+      await gate;
+      prepared = true;
+    },
+  );
+
+  // The prompt is announced at once; the model is not called yet.
+  assertEquals(
+    events.some((e) => e.type === "message_start" && e.message.role === "user"),
+    true,
+  );
+  assertEquals(calls(), 0);
+  assertEquals(prepared, false);
+
+  release();
+  await waitFor(() => calls() === 1, "the model call after the preparation");
+  assertEquals(prepared, true);
+});
+
+test("a failed preparation is reported and starts no run", async () => {
+  const events: ClientEvent[] = [];
+  const { streamFn, calls } = abortAwareStreamFn(["answer"]);
+  const agent = makeAgent(streamFn, [], (event) => events.push(event));
+  agent.promptWhileRunning(
+    "hello",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => {
+      throw new Error("machine down");
+    },
+  );
+  await waitFor(
+    () => events.some((e) => e.type === "session_error"),
+    "the preparation failure",
+  );
+  const error = events.find((e) => e.type === "session_error");
+  assertEquals(error?.message, "machine down");
+  assertEquals(calls(), 0);
+});
+
 test("a mode prompt delivered mid-run carries steered", async () => {
   const events: ClientEvent[] = [];
   const holder: { agent?: SessionAgent } = {};

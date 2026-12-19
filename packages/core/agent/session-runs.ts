@@ -154,7 +154,10 @@ export class SessionRuns {
    * When `mode` is provided, a ModeMessage is stored in the transcript
    * instead of a regular user message: the UI renders the short text +
    * mode badge, while the LLM receives the full prompt (via
-   * toLlmMessages). Attached `images` ride along either way. */
+   * toLlmMessages). Attached `images` ride along either way.
+   *
+   * `prepare` runs after the message has been announced and before the run
+   * starts: the caller's work that must not delay showing the prompt. */
   promptWhileRunning(
     text: string,
     images?: ImageContent[],
@@ -162,6 +165,7 @@ export class SessionRuns {
     routine?: string,
     files?: PromptFileRef[],
     modelOnly?: string,
+    prepare?: () => Promise<void>,
   ): void {
     const host = this.host;
     // The first prompt of a session names it, whichever path delivered it.
@@ -184,7 +188,7 @@ export class SessionRuns {
       host.agent.nextTimestamp(),
     );
     host.announce(message);
-    void this.deliverPrompt(message, mode);
+    void this.deliverPrompt(message, mode, prepare);
   }
 
   /**
@@ -258,9 +262,13 @@ export class SessionRuns {
       /** Text only the MODEL reads, after the prompt (see
        * `buildPromptEnvelope`'s `modelOnly`). */
       modelOnly?: string;
+      /** Work that must finish after the message is announced and before the
+       * run starts (see promptWhileRunning). */
+      prepare?: () => Promise<void>;
     } = {},
   ): Promise<{ failure: string | null }> {
     const host = this.host;
+    if (options.prepare !== undefined) await options.prepare();
     if (!host.mcp.done) await host.mcp.waitReady();
     // Skipped entirely when no rewind runs, so a fire-and-forget delivery
     // reaches the agent in the caller's task (no microtask window in which
@@ -368,6 +376,7 @@ export class SessionRuns {
   private async deliverPrompt(
     message: AgentMessage,
     mode?: ModePrompt,
+    prepare?: () => Promise<void>,
   ): Promise<void> {
     const host = this.host;
     try {
@@ -377,7 +386,19 @@ export class SessionRuns {
       if (host.rewinder.busy) await host.rewinder.settle();
       if (host.isClosed()) return;
       if (this.joinsActiveRun()) {
-        host.agent.steer(message);
+        if (prepare === undefined) {
+          host.agent.steer(message);
+          return;
+        }
+        void prepare()
+          .then(() => this.deliverPrompt(message, mode))
+          .catch((error) => {
+            host.emit({
+              type: "session_error",
+              sessionId: host.sessionId,
+              message: errorMessage(error),
+            });
+          });
         return;
       }
       // The text is only used when runPrompt builds the message; here the
@@ -385,6 +406,7 @@ export class SessionRuns {
       await this.runPrompt("", undefined, {
         announced: message,
         ...(mode !== undefined ? { mode } : {}),
+        ...(prepare !== undefined ? { prepare } : {}),
       });
     } catch (error) {
       // runPrompt reports its own failures; this guard only exists so a

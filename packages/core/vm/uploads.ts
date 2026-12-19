@@ -71,18 +71,25 @@ export interface SaveUploadsOptions {
   randomId?: () => string;
 }
 
+/** A prompt's pictures before they are written: the refs the message
+ * records, and the write that puts the copies into the machine. The message
+ * can be announced first and the write awaited before the run starts. */
+export interface PromptImagePlan {
+  refs: SavedUpload[];
+  write(signal?: AbortSignal): Promise<void>;
+}
+
 /**
- * Write the prompt's pictures into the agent's uploads folder.
+ * Plan a prompt's pictures and return the write for them.
  *
  * One directory per send (`uploads/<timestamp>-<random>/`), one file per
  * upload named `<index>-<safe name>`: a re-sent file does not overwrite the
  * previous one, and the order the user picked is visible in a listing.
  */
-export async function savePromptImages(
+export function planPromptImages(
   files: readonly PromptImageFile[],
   options: SaveUploadsOptions,
-): Promise<SavedUpload[]> {
-  if (files.length === 0) return [];
+): PromptImagePlan {
   assertImageLimits(files);
   const exec = options.exec;
   const folder = `${(options.now ?? Date.now)()}-${(options.randomId ?? randomId)()}`;
@@ -90,16 +97,16 @@ export async function savePromptImages(
     options.agentId,
   )}/${VM_UPLOADS_DIR}/${folder}`;
 
-  const saved: SavedUpload[] = [];
+  const refs: SavedUpload[] = [];
+  const paths: string[] = [];
   for (const [index, file] of files.entries()) {
-    options.signal?.throwIfAborted();
     const name = attachmentDisplayName(file.name);
     const stored = `${String(index + 1).padStart(2, "0")}-${name}`;
     const path = `${directory}/${stored}`;
-    await writeFile(exec, directory, path, file.bytes, options.signal);
     const extension = extname(name);
     const media = attachmentMediaKind(extension);
-    saved.push({
+    paths.push(path);
+    refs.push({
       name,
       path,
       size: file.bytes.length,
@@ -108,7 +115,33 @@ export async function savePromptImages(
       ...(media === null ? {} : { media }),
     });
   }
-  return saved;
+  return {
+    refs,
+    write: async (signal) => {
+      let made = false;
+      for (const [index, file] of files.entries()) {
+        signal?.throwIfAborted();
+        if (!made) {
+          await ensureDirectory(exec, directory, signal);
+          made = true;
+        }
+        await putFile(exec, paths[index]!, file.bytes, signal);
+      }
+    },
+  };
+}
+
+/**
+ * Write the prompt's pictures into the agent's uploads folder.
+ */
+export async function savePromptImages(
+  files: readonly PromptImageFile[],
+  options: SaveUploadsOptions,
+): Promise<SavedUpload[]> {
+  if (files.length === 0) return [];
+  const plan = planPromptImages(files, options);
+  await plan.write(options.signal);
+  return plan.refs;
 }
 
 /**
@@ -173,14 +206,12 @@ export async function savePromptFiles(
 
 /** Write the bytes through the machine's stdin, then report a failure in a
  * sentence a user can act on. */
-async function writeFile(
+async function putFile(
   exec: VmExec,
-  directory: string,
   path: string,
   bytes: Uint8Array,
   signal: AbortSignal | undefined,
 ): Promise<void> {
-  await ensureDirectory(exec, directory, signal);
   const result = await exec(["sh", "-c", 'cat > "$1"', "sh", path], {
     timeoutMs: 60_000,
     workdir: VM_WORKDIR,

@@ -386,8 +386,8 @@ export function createApp(
         openSession: (sessionId) => sessions.openSession(sessionId),
         startPrompt: (sessionId, text, images, mode, files) =>
           sessions.startPrompt(sessionId, text, images, mode, files),
-        savePromptImages: (sessionId, uploads) =>
-          sessions.savePromptImages(sessionId, uploads),
+        planPromptImages: (sessionId, uploads) =>
+          sessions.planPromptImages(sessionId, uploads),
         abort: (sessionId) => sessions.abort(sessionId),
         rewind: (sessionId, timestamp) => sessions.rewind(sessionId, timestamp),
         setSessionModel: (sessionId, provider, modelId) =>

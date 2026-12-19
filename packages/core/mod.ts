@@ -138,6 +138,7 @@ export { getShell } from "./tools/host/shell.ts";
 export type { StellaAvailability } from "./vm/availability.ts";
 export { createVmHost } from "./vm/container.ts";
 export { VM_CONTAINER_DIR_NAME } from "./vm/contract.ts";
+export type { PromptImageFile, PromptImagePlan } from "./vm/uploads.ts";
 export {
   isDirectory,
   listWorkspaceFiles,

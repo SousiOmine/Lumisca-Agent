@@ -22,8 +22,12 @@ interface Received {
   images: unknown[];
   uploads: { name: string; bytes: Uint8Array }[][];
   saved: PromptFileRef[];
-  /** What the route asked for, in order: the machine, the uploads, the run. */
+  /** What the route asked for, in order: the plan, the run, then what the
+   * preparation does (the machine, the uploads). */
   order: string[];
+  /** The preparation the route handed to startPrompt, run after the
+   * message is announced. */
+  prepares: Array<() => Promise<void>>;
 }
 
 /** The slice of the core the prompt route touches, recording what it gets. */
@@ -68,25 +72,29 @@ function fakeCore(received: Received): StellaApi {
       received.order.push("skills");
       return Promise.resolve();
     },
-    savePromptImages: (
+    planPromptImages: (
       _sessionId: string,
       uploads: readonly { name: string; bytes: Uint8Array }[],
     ) => {
-      received.order.push("upload");
+      received.order.push("plan");
       received.uploads.push(
         uploads.map((file) => ({
           name: file.name,
           bytes: file.bytes,
         })),
       );
-      received.saved = uploads.map((file, index) => ({
-        name: file.name,
-        path: `/home/agent/agents/a1/uploads/1-ab/0${index}-${file.name}`,
-        size: file.bytes.length,
-        ref: `uploads/1-ab/0${index}-${file.name}`,
-        image: true,
-      }));
-      return Promise.resolve(received.saved);
+      return {
+        refs: uploads.map((file, index) => ({
+          name: file.name,
+          path: `/home/agent/agents/a1/uploads/1-ab/0${index}-${file.name}`,
+          size: file.bytes.length,
+          ref: `uploads/1-ab/0${index}-${file.name}`,
+          image: true,
+        })),
+        write: async () => {
+          received.order.push("upload");
+        },
+      };
     },
     startPrompt: (
       _sessionId: string,
@@ -94,11 +102,13 @@ function fakeCore(received: Received): StellaApi {
       images?: unknown,
       _mode?: unknown,
       files?: PromptFileRef[],
+      prepare?: () => Promise<void>,
     ) => {
       received.order.push("prompt");
       received.texts.push(text);
       received.images.push(images);
       if (files !== undefined) received.saved = files;
+      if (prepare !== undefined) received.prepares.push(prepare);
     },
   });
 }
@@ -113,6 +123,7 @@ function setup(uploads?: PromptUploadSink): {
     uploads: [],
     saved: [],
     order: [],
+    prepares: [],
   };
   const app =
     uploads === undefined
@@ -142,12 +153,14 @@ test("stella prompt: a picture is written into the machine, not the message", as
   assertEquals(received.saved[0]!.ref, "uploads/1-ab/00-image-1.png");
 });
 
-test("stella prompt: the machine is made ready before the run", async () => {
-  // The machine is stopped or crashes while the conversation is open, and
-  // nothing else on this path would start it again (see ARCHITECTURE.md):
-  // every tool would answer podman's "container state improper". The uploads
-  // are written inside the machine too, so the order is ready → upload →
-  // prompt.
+test("stella prompt: the message is announced before the machine is prepared", async () => {
+  // The prompt reaches the screen as soon as the route accepts it: waking
+  // the machine, reading its skill catalog and writing the pictures are the
+  // run's preparation, awaited after the announcement (see
+  // SessionRuns.runPrompt). The machine is stopped or crashes while the
+  // conversation is open, and nothing else on this path would start it
+  // again (see ARCHITECTURE.md): every tool would answer podman's
+  // "container state improper".
   const { app, received } = setup();
   const response = await app.request("/stella/conversations/a1/prompt", {
     method: "POST",
@@ -158,7 +171,9 @@ test("stella prompt: the machine is made ready before the run", async () => {
     }),
   });
   assertEquals(response.status, 200);
-  assertEquals(received.order, ["ready", "skills", "upload", "prompt"]);
+  assertEquals(received.order, ["plan", "prompt"]);
+  await received.prepares[0]!();
+  assertEquals(received.order, ["plan", "prompt", "ready", "skills", "upload"]);
 });
 
 test("stella prompt: an image with no text is a prompt", async () => {
@@ -218,7 +233,9 @@ test("stella prompt: uploaded files are resolved to their machine paths", async 
   // No picture took the byte path: the file was already in the machine.
   assertEquals(received.uploads, []);
   assertEquals(released, [["u1"]]);
-  assertEquals(received.order, ["ready", "skills", "prompt"]);
+  assertEquals(received.order, ["prompt"]);
+  await received.prepares[0]!();
+  assertEquals(received.order, ["prompt", "ready", "skills"]);
 });
 
 test("stella prompt: an upload id without a store is a 409", async () => {
