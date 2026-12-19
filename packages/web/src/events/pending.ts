@@ -17,12 +17,30 @@ import type {
 } from "../types.ts";
 import { messageKey } from "./identity.ts";
 
-/** Build the pending entry for one send. */
+/** How long an accepted prompt waits for its server message before the
+ * optimistic row is dropped anyway. A lost event must not lock the composer. */
+export const PENDING_GIVE_UP_MS = 60_000;
+
+/** The newest timestamp in a transcript window, or 0 when it is empty. */
+export function latestTimestamp(
+  messages: readonly { timestamp: number }[],
+): number {
+  let latest = 0;
+  for (const message of messages) {
+    if (message.timestamp > latest) latest = message.timestamp;
+  }
+  return latest;
+}
+
+/** Build the pending entry for one send. `since` is the newest timestamp the
+ * window held; the server stamps the prompt after every message already in
+ * the transcript, so anything at or before it is history. */
 export function createPendingPrompt(
   text: string,
   images: PendingImage[],
   mode: ModePrompt | undefined,
   knownKeys: Iterable<string>,
+  since = 0,
   attachments = images.length,
 ): PendingPrompt {
   return {
@@ -32,6 +50,7 @@ export function createPendingPrompt(
     ...(mode === undefined ? {} : { modeLabel: mode.modeLabel }),
     attachments,
     knownKeys: new Set(knownKeys),
+    since,
   };
 }
 
@@ -43,12 +62,14 @@ export function pendingMatchesMessage(
   if (message.role === "user") {
     if (pending.modeLabel !== undefined) return false;
     return (
+      message.timestamp > pending.since &&
       contentText(message.content) === pending.text &&
       contentImages(message.content).length === pending.attachments
     );
   }
   if (message.role === "mode") {
     return (
+      message.timestamp > pending.since &&
       pending.modeLabel === message.modeLabel &&
       message.shortText === pending.text &&
       message.images.length === pending.attachments

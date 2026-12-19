@@ -248,6 +248,14 @@
   padding-right: 4px;
 }
 
+/* An optimistic row stands in for the real one until its server message
+ * arrives. The action and time line is kept but not shown: it holds the
+ * height so the swap does not move the rows under it. */
+.msg-user-wrap[data-pending="true"] .msg-action-btn,
+.msg-user-wrap[data-pending="true"] .msg-time {
+  visibility: hidden;
+}
+
 .msg-action-btn {
   display: flex;
   align-items: center;

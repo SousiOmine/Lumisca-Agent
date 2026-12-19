@@ -6,6 +6,7 @@ import { DRAFT_TAB, splitTabKey } from "../tabs.ts";
 import type {
   AskAnswer,
   ImagesChange,
+  InputChange,
   ModePrompt,
   PendingImage,
   SessionView,
@@ -67,7 +68,7 @@ export const SessionPane = memo(function SessionPane({
   onOpenSettings,
 }: SessionPaneProps) {
   const onInputChange = useCallback(
-    (input: string) => updateDraft(tabKey, { input }),
+    (input: InputChange) => updateDraft(tabKey, { input }),
     [updateDraft, tabKey],
   );
   const onImagesChange = useCallback(
@@ -179,7 +180,7 @@ export const DraftPane = memo(function DraftPane({
   onOpenSettings,
 }: DraftPaneProps) {
   const onInputChange = useCallback(
-    (input: string) => updateDraft(DRAFT_TAB, { input }),
+    (input: InputChange) => updateDraft(DRAFT_TAB, { input }),
     [updateDraft],
   );
   const onImagesChange = useCallback(

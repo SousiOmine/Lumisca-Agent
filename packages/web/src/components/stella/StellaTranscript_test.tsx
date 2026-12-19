@@ -7,16 +7,21 @@ import {
   emptyStellaState,
   type StellaConversationState,
 } from "../../stella-state.ts";
+import type { PendingPrompt } from "../../types.ts";
 import { StellaTranscript } from "./StellaTranscript.tsx";
 
 /** Render a conversation. What arrives here is already the conversation —
  * the server's projection never sends the model's rows — so the assertions
  * are about what a conversation looks like, not about filtering. */
-function render(state: Partial<StellaConversationState>): string {
+function render(
+  state: Partial<StellaConversationState>,
+  pending?: PendingPrompt,
+): string {
   initLocale("ja");
   return renderToString(
     createElement(StellaTranscript, {
       conversation: { ...emptyStellaState("Aide"), ...state },
+      ...(pending === undefined ? {} : { pending }),
       visualBase: "/api/sessions/s/visual/",
       attachBase: "/api/sessions/s/attachment/",
       uploadBase: "/api/stella/conversations/a1/upload",
@@ -450,4 +455,32 @@ test("StellaTranscript: a pending question is drawn where the run waits", () => 
   assertStringIncludes(html, "許可");
   // A blocked run is not composing: the card replaces the typing dots.
   assertEquals(html.includes("stella-running"), false, html);
+});
+
+test("StellaTranscript: a pending file-only prompt is drawn, not the empty note", () => {
+  const html = render(
+    { entries: [] },
+    {
+      id: "p1",
+      text: "",
+      images: [],
+      files: [
+        {
+          id: "f1",
+          name: "report.txt",
+          size: 12,
+          file: new File([], "report.txt"),
+          status: "done",
+          uploaded: 12,
+        },
+      ],
+      attachments: 1,
+      knownKeys: new Set(),
+      since: 0,
+    },
+  );
+  assertStringIncludes(html, "report.txt");
+  assertStringIncludes(html, "data-pending");
+  // The empty-conversation note must not sit beside the prompt.
+  assertEquals(html.includes("stella-loading"), false, html);
 });

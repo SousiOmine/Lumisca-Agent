@@ -111,6 +111,10 @@ export interface PendingImage {
   data: string;
   mimeType: string;
   name?: string;
+  /** Where the picture was picked among this composer's pictures: the
+   * composer draws the finished ones and the reads still in flight in this
+   * order, not in the order the reads happened to finish. */
+  order?: number;
 }
 
 /** A prompt this client sent whose server message has not arrived yet.
@@ -121,6 +125,9 @@ export interface PendingPrompt {
   id: string;
   text: string;
   images: PendingImage[];
+  /** Files riding with a stella prompt, drawn under its words like the
+   * server entry's own files. Absent for code mode, which has none. */
+  files?: PendingFile[];
   modeLabel?: string;
   /** Number of attachments the server message will carry: pictures in code
    * mode, files and pictures in stella. */
@@ -128,6 +135,10 @@ export interface PendingPrompt {
   /** Transcript keys already present at send time; a matching message with
    * one of these is history rather than this prompt. */
   knownKeys: ReadonlySet<string>;
+  /** The newest transcript timestamp held at send time. Message stamps
+   * strictly increase, so an older message loaded later cannot satisfy the
+   * prompt even when its words and attachment count are the same. */
+  since: number;
 }
 
 /** How an attachment list is changed: a replacement list, or a function
@@ -136,6 +147,16 @@ export interface PendingPrompt {
  * list's state at that moment rather than on a copy seen at selection. */
 export type ImagesChange =
   PendingImage[] | ((current: PendingImage[]) => PendingImage[]);
+
+/** The same two shapes for the composer's text: a new value, or a function
+ * of the value the draft holds when the change runs. A failed send puts its
+ * words back through this without overwriting what the reader typed while
+ * the request was in flight. */
+export type InputChange = string | ((current: string) => string);
+
+/** The same two shapes for the attached files (stella's). */
+export type FilesChange =
+  PendingFile[] | ((current: PendingFile[]) => PendingFile[]);
 
 /** Where one attached file is in the upload it goes through before the
  * prompt can name it. */

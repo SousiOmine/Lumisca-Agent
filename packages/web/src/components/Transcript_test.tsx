@@ -3,7 +3,11 @@ import { fauxToolCall } from "@lumisca/core";
 import { assert, assertStringIncludes } from "@std/assert";
 import { createElement } from "preact";
 import { renderToString } from "preact-render-to-string";
-import type { AgentMessage, ToolCallBlock } from "../types.ts";
+import type {
+  AgentMessage,
+  PendingPrompt as PendingPromptData,
+  ToolCallBlock,
+} from "../types.ts";
 import { Transcript } from "./Transcript.tsx";
 
 /** A transcript with no loaded history, so what these tests read is exactly
@@ -13,11 +17,14 @@ function render(
     streamingText?: string;
     liveTools?: ToolCallBlock[];
     runningTools?: Map<string, string>;
+    messages?: AgentMessage[];
+    pending?: PendingPromptData;
   } = {},
 ): string {
   return renderToString(
     createElement(Transcript, {
-      messages: [] as AgentMessage[],
+      messages: parts.messages ?? [],
+      ...(parts.pending === undefined ? {} : { pending: parts.pending }),
       onLoadOlder: () => false,
       hasOlder: false,
       loadingOlder: false,
@@ -83,4 +90,23 @@ test("Transcript: the caret still marks text that is arriving", () => {
 
   assertStringIncludes(html, 'class="cursor"');
   assert(!html.includes("tool-line"));
+});
+
+test("Transcript: a prompt sent during a run is drawn in the work log", () => {
+  // The server steers it into the running turn, so the pending row has to
+  // sit where that message will land instead of at the transcript's tail.
+  const html = render({
+    messages: [{ role: "user", content: "最初の依頼", timestamp: 1 }],
+    pending: {
+      id: "p1",
+      text: "ついでに確認",
+      images: [],
+      attachments: 0,
+      knownKeys: new Set(),
+      since: 1,
+    },
+  });
+  const log = html.indexOf("agent-work-log");
+  const pending = html.indexOf('data-pending="true"');
+  assert(log !== -1 && pending > log, html);
 });

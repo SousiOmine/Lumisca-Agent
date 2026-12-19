@@ -16,6 +16,7 @@ import {
 } from "../slashCommands.ts";
 import type {
   ImagesChange,
+  InputChange,
   ModelInfo,
   ModePrompt,
   PendingImage,
@@ -52,7 +53,7 @@ interface NewSessionViewProps {
   /** Draft (unsent) composer content, owned by the App under the draft
    * tab key so it survives switching away and back. */
   input: string;
-  onInputChange: (value: string) => void;
+  onInputChange: (change: InputChange) => void;
   images: PendingImage[];
   onImagesChange: (change: ImagesChange) => void;
   onStart: (

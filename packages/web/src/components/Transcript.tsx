@@ -168,13 +168,21 @@ export function Transcript({
     }
     return map;
   }, [messages]);
+  // While a run is active a prompt sent now is steered into it and lands in
+  // the running turn's work log. Draw the pending row there, where the
+  // server's message will replace it, so it does not jump up on the swap.
+  const pendingInTurn =
+    pending !== undefined &&
+    running &&
+    rows.length > 0 &&
+    rows[rows.length - 1]!.turn.standalone !== true;
 
   return (
     <div className="chat-scroll-wrap">
       <div className="chat-scroll" ref={scrollRef}>
         <div className="chat-column">
           {loadingOlder && (
-            <p className="chat-history-note" role="status">
+            <p className="chat-history-note" role="status" key="loading-older">
               {t("chat.history.loadingOlder")}
             </p>
           )}
@@ -183,7 +191,7 @@ export function Transcript({
             messages.length === 0 &&
             streamingText.length === 0 &&
             liveTools.length === 0 && (
-              <div className="chat-empty">
+              <div className="chat-empty" key="empty">
                 <div className="chat-empty-inner">{empty}</div>
               </div>
             )}
@@ -199,12 +207,16 @@ export function Transcript({
               running={running && index === rows.length - 1}
               thinking={thinking && index === rows.length - 1}
               endedAt={index === rows.length - 1 ? agentEndedAt : undefined}
+              pending={
+                pendingInTurn && index === rows.length - 1 ? pending : undefined
+              }
               onRewind={onRewind}
               onCardSend={onCardSend}
             />
           ))}
-          {pending !== undefined && (
+          {pending !== undefined && !pendingInTurn && (
             <PendingPrompt
+              key="pending"
               text={pending.text}
               images={pending.images}
               {...(pending.modeLabel === undefined
@@ -213,7 +225,7 @@ export function Transcript({
             />
           )}
           {(segments.length > 0 || liveTools.length > 0) && (
-            <div className="msg">
+            <div className="msg" key="streaming">
               <div className="msg-body markdown">
                 {segments.map((segment, index) => (
                   <SegmentView
@@ -244,7 +256,7 @@ export function Transcript({
               </div>
             </div>
           )}
-          {error && <ErrorBanner text={error} />}
+          {error && <ErrorBanner key="error" text={error} />}
         </div>
       </div>
       <ScrollToBottomButton open={scrolledUp} onClick={scrollToBottom} />

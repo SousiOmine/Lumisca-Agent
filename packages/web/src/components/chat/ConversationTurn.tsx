@@ -9,6 +9,7 @@ import { useState } from "preact/hooks";
 import type {
   AgentMessage,
   AssistantMessage,
+  PendingPrompt as PendingPromptData,
   ToolCallBlock,
   ToolResultMessage,
 } from "../../types.ts";
@@ -17,6 +18,7 @@ import { AssistantText } from "./AssistantText.tsx";
 import { AssistantTools } from "./AssistantTools.tsx";
 import { AttachmentCard } from "./AttachmentCard.tsx";
 import { MessageRow } from "./MessageRow.tsx";
+import { PendingPrompt } from "./PendingPrompt.tsx";
 import type { ConversationTurnData, UserMessageImage } from "./types.ts";
 
 export type { ConversationTurnData } from "./types.ts";
@@ -154,6 +156,7 @@ export const ConversationTurn = memo(function ConversationTurn({
   running,
   thinking = false,
   endedAt,
+  pending,
   onRewind,
   onCardSend,
 }: {
@@ -173,6 +176,9 @@ export const ConversationTurn = memo(function ConversationTurn({
   /** True while the turn is awaiting its first token or thinking. */
   thinking?: boolean;
   endedAt?: number;
+  /** The prompt just sent while this turn is running: it will be steered
+   * into the work log, so the optimistic row is drawn at the log's end. */
+  pending?: PendingPromptData;
   onRewind: (
     timestamp: number,
     text: string,
@@ -280,6 +286,15 @@ export const ConversationTurn = memo(function ConversationTurn({
                 onRewind={onRewind}
               />
             ))}
+            {pending !== undefined && (
+              <PendingPrompt
+                text={pending.text}
+                images={pending.images}
+                {...(pending.modeLabel === undefined
+                  ? {}
+                  : { modeLabel: pending.modeLabel })}
+              />
+            )}
             {finalAssistant && finalToolCalls.length > 0 && (
               <AssistantTools
                 assistant={finalAssistant}

@@ -22,6 +22,7 @@ import {
 import { useEffect, useRef, useState } from "preact/hooks";
 import { describeError } from "../i18n.ts";
 import type {
+  FilesChange,
   ImagesChange,
   PendingFile,
   PendingImage,
@@ -63,6 +64,10 @@ export function imageSlotAvailable(
 export interface ReadingImage {
   id: string;
   name: string;
+  /** Where the picture was picked among this composer's pictures: the
+   * composer draws the finished ones and the reads still in flight in this
+   * order. */
+  order: number;
 }
 
 export interface UseAttachmentsOptions {
@@ -72,7 +77,7 @@ export interface UseAttachmentsOptions {
   /** Where the parent keeps the files. Omitting it says the mode has no
    * machine to put them in: a non-image file is then refused with the reason
    * instead of being dropped on the floor (see {@link canAttach}). */
-  onFilesChange?: (files: PendingFile[]) => void;
+  onFilesChange?: (files: FilesChange) => void;
   /** Starts one file's transfer. Required when `onFilesChange` is given. */
   uploadFile?: PromptUploader;
   /** Which agent the files are for. A change of agent cancels the transfers
@@ -121,6 +126,7 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
   const [reading, setReading] = useState<ReadingImage[]>([]);
   const readingRef = useRef<ReadingImage[]>([]);
   const readersRef = useRef(new Map<string, FileReader>());
+  const nextOrderRef = useRef(0);
   const setReadingList = (next: ReadingImage[]): void => {
     readingRef.current = next;
     setReading(next);
@@ -328,7 +334,9 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
       return;
     }
     const id = crypto.randomUUID();
-    setReadingList([...readingRef.current, { id, name: file.name }]);
+    const order = nextOrderRef.current;
+    nextOrderRef.current += 1;
+    setReadingList([...readingRef.current, { id, name: file.name, order }]);
     const reader = new FileReader();
     readersRef.current.set(id, reader);
     const settle = (): void => {
@@ -348,6 +356,7 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
         data: reader.result,
         mimeType: file.type || "image/png",
         name: file.name,
+        order,
       };
       // The parent may have changed the list while the read ran (an image
       // removed, another read finished); building on its current list keeps

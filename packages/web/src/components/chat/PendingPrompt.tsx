@@ -1,9 +1,12 @@
 /** A prompt that has been sent but whose server message has not arrived
- * yet. It uses the same capsule and attachment block as the real user row,
- * so the swap does not move anything on screen; only the actions that need
- * a server timestamp (rewind, copy) are absent until it is confirmed. */
+ * yet. It uses the same capsule, attachment block and meta row as the real
+ * user row, so the swap does not move anything on screen: the controls and
+ * the time are placeholders (hidden, but holding their height) until the
+ * server's row carries the real ones. */
 
-import type { PendingImage } from "../../types.ts";
+import { formatAttachmentSize } from "@lumisca/core/shared";
+import { IconArrowBackUp, IconClipboard, IconFile } from "@tabler/icons-preact";
+import type { PendingFile, PendingImage } from "../../types.ts";
 import {
   type AttachmentView,
   MessageAttachments,
@@ -12,11 +15,17 @@ import {
 export function PendingPrompt({
   text,
   images,
+  files = [],
   modeLabel,
+  variant = "code",
 }: {
   text: string;
   images: readonly PendingImage[];
+  files?: readonly PendingFile[];
   modeLabel?: string;
+  /** Which mode's user row this stands in for: code mode has an action
+   * row, stella has the time row under the bubble. */
+  variant?: "code" | "stella";
 }) {
   const items: AttachmentView[] = images.map((image, index) => ({
     key: String(index),
@@ -34,9 +43,54 @@ export function PendingPrompt({
         </div>
       )}
       {items.length > 0 && <MessageAttachments items={items} />}
-      {modeLabel !== undefined && (
+      {files.length > 0 && (
+        <ul className="msg-attachment-files">
+          {files.map((file) => (
+            <li key={file.id}>
+              <div className="msg-attachment-file">
+                <span className="msg-attachment-file-icon" aria-hidden="true">
+                  <IconFile size={20} stroke={1.5} />
+                </span>
+                <span className="msg-attachment-file-body">
+                  <span className="msg-attachment-file-name">{file.name}</span>
+                  <span className="msg-attachment-file-size">
+                    {formatAttachmentSize(file.size)}
+                  </span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {variant === "stella" ? (
+        <div className="msg-meta">
+          {text.length > 0 && (
+            <span className="msg-action-btn" aria-hidden="true">
+              <IconArrowBackUp size={16} stroke={1.5} />
+            </span>
+          )}
+          {text.length > 0 && (
+            <span className="msg-action-btn" aria-hidden="true">
+              <IconClipboard size={16} stroke={1.5} />
+            </span>
+          )}
+          <span className="msg-time" aria-hidden="true">
+            00:00
+          </span>
+        </div>
+      ) : (
         <div className="msg-user-actions">
-          <div className="msg-mode-badge">{modeLabel}</div>
+          <span className="msg-action-btn" aria-hidden="true">
+            <IconArrowBackUp size={16} stroke={1.5} />
+          </span>
+          {text.length > 0 && (
+            <span className="msg-action-btn" aria-hidden="true">
+              <IconClipboard size={16} stroke={1.5} />
+            </span>
+          )}
+          {modeLabel !== undefined && (
+            <div className="msg-mode-badge">{modeLabel}</div>
+          )}
         </div>
       )}
     </div>

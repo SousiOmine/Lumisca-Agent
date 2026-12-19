@@ -1,7 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import type { StellaHook } from "../hooks/useStella.ts";
 import type {
+  FilesChange,
   ImagesChange,
+  InputChange,
   PendingFile,
   PendingImage,
   StellaAgent,
@@ -42,11 +44,11 @@ export interface StellaModeScreenProps {
   /** The composer's unsent text and attachments, owned by the App so a
    * remount does not throw them away. */
   input: string;
-  onInputChange: (value: string) => void;
+  onInputChange: (change: InputChange) => void;
   images: PendingImage[];
   onImagesChange: (change: ImagesChange) => void;
   files: PendingFile[];
-  onFilesChange: (files: PendingFile[]) => void;
+  onFilesChange: (files: FilesChange) => void;
   onAgentChanged: (agent: StellaAgent) => void;
   /** Open the create dialog. The App owns it (the title bar's create button
    * opens the same one at phone widths). */

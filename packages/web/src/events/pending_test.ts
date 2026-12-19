@@ -3,6 +3,7 @@ import { assertEquals } from "@std/assert";
 import type { AgentMessage, ModePrompt, PendingImage } from "../types.ts";
 import {
   createPendingPrompt,
+  latestTimestamp,
   pendingMatchesMessage,
   pendingSatisfiedBy,
 } from "./pending.ts";
@@ -46,6 +47,35 @@ test("pending prompt: an older identical message is not the echo", () => {
   assertEquals(
     pendingSatisfiedBy(pending, [old, userMessage("hello", 0, 5)]),
     true,
+  );
+});
+
+test("pending prompt: a message at or before the send time is not the echo", () => {
+  const pending = createPendingPrompt("hello", [], undefined, [], 10);
+  assertEquals(pending.since, 10);
+  assertEquals(
+    pendingMatchesMessage(pending, userMessage("hello", 0, 10)),
+    false,
+  );
+  assertEquals(
+    pendingSatisfiedBy(pending, [userMessage("hello", 0, 10)]),
+    false,
+  );
+  assertEquals(
+    pendingMatchesMessage(pending, userMessage("hello", 0, 11)),
+    true,
+  );
+  assertEquals(
+    pendingSatisfiedBy(pending, [userMessage("hello", 0, 11)]),
+    true,
+  );
+});
+
+test("latestTimestamp: the newest stamp of the window, or 0 when empty", () => {
+  assertEquals(latestTimestamp([]), 0);
+  assertEquals(
+    latestTimestamp([{ timestamp: 3 }, { timestamp: 12 }, { timestamp: 7 }]),
+    12,
   );
 });
 

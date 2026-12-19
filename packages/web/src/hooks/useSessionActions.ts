@@ -3,7 +3,11 @@ import type { Dispatch, SetStateAction } from "preact/compat";
 import { useCallback, useRef } from "preact/hooks";
 import { api, sessionApi } from "../api.ts";
 import type { ComposerModel } from "../components/Composer.tsx";
-import { createPendingPrompt } from "../events/pending.ts";
+import {
+  createPendingPrompt,
+  latestTimestamp,
+  PENDING_GIVE_UP_MS,
+} from "../events/pending.ts";
 import { messageKey } from "../events.ts";
 import {
   setModelThinkingLevel,
@@ -112,6 +116,16 @@ export function useSessionActions({
     [setViews],
   );
 
+  /** A prompt the server accepted without ever echoing must not lock the
+   * composer forever: give up on the row after a while. A late message is
+   * still added by the ordinary event handling. */
+  const schedulePendingDrop = useCallback(
+    (key: string, id: string) => {
+      setTimeout(() => clearPending(key, id), PENDING_GIVE_UP_MS);
+    },
+    [clearPending],
+  );
+
   /** Create a session and send the first prompt. The session runs on this
    * server: a remote workspace is not offered on the new session screen any
    * more (the desktop title bar picks the machine, one server at a time). A
@@ -164,13 +178,14 @@ export function useSessionActions({
       // prompt lose the draft.
       try {
         await sessionApi(key).prompt(textTrimmed, images, mode);
+        schedulePendingDrop(key, pending.id);
       } catch (error) {
         clearPending(key, pending.id);
         setViewError(key, error);
         throw error;
       }
     },
-    [setViews, onCreated, clearPending, setViewError],
+    [setViews, onCreated, clearPending, schedulePendingDrop, setViewError],
   );
 
   const prompt = useCallback(
@@ -188,6 +203,7 @@ export function useSessionActions({
         images,
         mode,
         view === undefined ? [] : view.messages.map(messageKey),
+        view === undefined ? 0 : latestTimestamp(view.messages),
       );
       // The prompt is shown at the tail at once; the server's message event
       // replaces it (see events/pending). A failure removes it and is both
@@ -195,13 +211,14 @@ export function useSessionActions({
       if (view !== undefined) putPending(key, pending);
       try {
         await sessionApi(key).prompt(textTrimmed, images, mode);
+        schedulePendingDrop(key, pending.id);
       } catch (error) {
         clearPending(key, pending.id);
         setViewError(key, error);
         throw error;
       }
     },
-    [setViewError, putPending, clearPending],
+    [setViewError, putPending, clearPending, schedulePendingDrop],
   );
 
   /** Abort the running exchange. The failure surfaces on the view (the

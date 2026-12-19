@@ -41,6 +41,20 @@ export function ComposerAttachments({
   onRemoveReading: (id: string) => void;
 }) {
   const t = useT();
+  // Finished pictures and the reads still in flight are one strip in the
+  // order they were picked: `order` is assigned when a file is chosen, so a
+  // slow read keeps its place before a fast one that came after it.
+  type Slot =
+    | { kind: "image"; image: PendingImage; index: number }
+    | { kind: "reading"; item: ReadingImage };
+  const slots: Slot[] = [
+    ...images.map((image, index) => ({ kind: "image" as const, image, index })),
+    ...reading.map((item) => ({ kind: "reading" as const, item })),
+  ].sort((a, b) => {
+    const ao = a.kind === "image" ? (a.image.order ?? -1) : a.item.order;
+    const bo = b.kind === "image" ? (b.image.order ?? -1) : b.item.order;
+    return ao - bo;
+  });
   return (
     <>
       {error !== null && (
@@ -95,52 +109,55 @@ export function ComposerAttachments({
       )}
       {(images.length > 0 || reading.length > 0) && (
         <div className="input-images">
-          {images.map((image, index) => (
-            <div
-              key={`${image.name ?? "image"}-${index}`}
-              className="input-image"
-            >
-              <img
-                src={image.data}
-                alt={image.name ?? t("chat.composer.image.alt")}
-              />
-              <button
-                type="button"
-                className="input-image-remove"
-                title={t("chat.composer.image.remove")}
-                onClick={() =>
-                  onImagesChange?.((current) =>
-                    current.filter((item) => item !== image),
-                  )
-                }
+          {slots.map((slot) =>
+            slot.kind === "image" ? (
+              <div
+                key={`${slot.image.name ?? "image"}-${slot.index}`}
+                className="input-image"
               >
-                <IconX size={14} />
-              </button>
-            </div>
-          ))}
-          {reading.map((item) => (
-            <div
-              key={item.id}
-              className="input-image reading"
-              title={item.name}
-            >
-              <span
-                className="input-image-spinner"
-                role="status"
-                aria-label={`${t("common.loading")}: ${item.name}`}
+                <img
+                  src={slot.image.data}
+                  alt={slot.image.name ?? t("chat.composer.image.alt")}
+                />
+                <button
+                  type="button"
+                  className="input-image-remove"
+                  title={t("chat.composer.image.remove")}
+                  aria-label={t("chat.composer.image.remove")}
+                  onClick={() =>
+                    onImagesChange?.((current) =>
+                      current.filter((item) => item !== slot.image),
+                    )
+                  }
+                >
+                  <IconX size={14} />
+                </button>
+              </div>
+            ) : (
+              <div
+                key={slot.item.id}
+                className="input-image reading"
+                title={slot.item.name}
               >
-                <IconLoader2 size={18} stroke={1.5} className="spin" />
-              </span>
-              <button
-                type="button"
-                className="input-image-remove"
-                title={t("chat.composer.image.remove")}
-                onClick={() => onRemoveReading(item.id)}
-              >
-                <IconX size={14} />
-              </button>
-            </div>
-          ))}
+                <span
+                  className="input-image-spinner"
+                  role="status"
+                  aria-label={`${t("common.loading")}: ${slot.item.name}`}
+                >
+                  <IconLoader2 size={18} stroke={1.5} className="spin" />
+                </span>
+                <button
+                  type="button"
+                  className="input-image-remove"
+                  title={t("chat.composer.image.remove")}
+                  aria-label={t("chat.composer.image.remove")}
+                  onClick={() => onRemoveReading(slot.item.id)}
+                >
+                  <IconX size={14} />
+                </button>
+              </div>
+            ),
+          )}
         </div>
       )}
     </>

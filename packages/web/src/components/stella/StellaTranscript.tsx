@@ -159,14 +159,14 @@ export function StellaTranscript({
       <div className="chat-scroll" ref={scrollRef}>
         <div className="chat-column stella-column">
           {loadingOlder && (
-            <p className="chat-history-note" role="status">
+            <p className="chat-history-note" role="status" key="loading-older">
               {t("chat.history.loadingOlder")}
             </p>
           )}
           {entries.length === 0 &&
             pending === undefined &&
             !conversation.running && (
-              <p className="stella-loading" role="status">
+              <p className="stella-loading" role="status" key="empty">
                 {t("chat.stella.transcript.empty")}
               </p>
             )}
@@ -206,10 +206,17 @@ export function StellaTranscript({
             );
           })}
           {pending !== undefined && (
-            <PendingPrompt text={pending.text} images={pending.images} />
+            <PendingPrompt
+              key="pending"
+              text={pending.text}
+              images={pending.images}
+              files={pending.files ?? []}
+              variant="stella"
+            />
           )}
           {conversation.liveUi !== null && (
             <AppCard
+              key="live-ui"
               json={conversation.liveUi.json}
               streaming
               onSend={onSend}
@@ -219,7 +226,7 @@ export function StellaTranscript({
            * answer belongs. It sits in the message column like a message:
            * the agent is the one asking. ACP permission requests arrive
            * here (the ask tool is not part of a stella session's set). */}
-          <Fold open={conversation.questions.length > 0}>
+          <Fold key="questions" open={conversation.questions.length > 0}>
             {conversation.questions.length > 0 && (
               <div className="stella-msg">
                 <div className="stella-msg-main">
@@ -236,7 +243,7 @@ export function StellaTranscript({
            * the agent is the one asking. */}
           {/* 回答・切断で消える判定は即時に行い、DOM の除去だけは Fold が
            * 高さを畳むまで遅らせる（消えた瞬間に下の行が跳ばないように）。 */}
-          <Fold open={conversation.envRequest !== null}>
+          <Fold key="env-request" open={conversation.envRequest !== null}>
             {conversation.envRequest !== null && (
               <div className="stella-msg">
                 <div className="stella-msg-main">
@@ -265,7 +272,10 @@ export function StellaTranscript({
           {/* The agent wants a folder from this computer. Like the env card it
            * sits in the message column: the agent is the one asking.
            * 消える判定は即時に行い、除去だけを Fold の畳みに遅らせる。 */}
-          <Fold open={conversation.shareRequest?.kind === "lend"}>
+          <Fold
+            key="share-request"
+            open={conversation.shareRequest?.kind === "lend"}
+          >
             {conversation.shareRequest?.kind === "lend" && (
               <div className="stella-msg">
                 <div className="stella-msg-main">
@@ -290,10 +300,13 @@ export function StellaTranscript({
             conversation.questions.length === 0 &&
             conversation.envRequest === null &&
             conversation.shareRequest?.kind !== "lend" && (
-              <RunningIndicator activity={conversation.activity} />
+              <RunningIndicator
+                key="running"
+                activity={conversation.activity}
+              />
             )}
           {conversation.error !== undefined && (
-            <p className="error-text" role="alert">
+            <p className="error-text" role="alert" key="error">
               {conversation.error}
             </p>
           )}

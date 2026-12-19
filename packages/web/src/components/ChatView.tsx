@@ -28,6 +28,7 @@ import {
 import type {
   AskAnswer,
   ImagesChange,
+  InputChange,
   ModePrompt,
   PendingImage,
   ThinkingLevel,
@@ -56,7 +57,7 @@ interface ChatViewProps {
    * App is what knows which tabs are open, and closing one has to discard
    * exactly its draft (see useDrafts). */
   input: string;
-  onInputChange: (value: string) => void;
+  onInputChange: (change: InputChange) => void;
   images: PendingImage[];
   onImagesChange: (change: ImagesChange) => void;
   /** Send the prompt. Rejects when the server did not take it, so the
@@ -230,8 +231,10 @@ export function ChatView({
       } catch {
         // The view already shows why (useSessionActions puts the classified
         // error on the session). Putting the text back is this function's
-        // share: the remark is the same text the reader wrote.
-        onInputChange(message ?? input);
+        // share: the remark is the same text the reader wrote. Words typed
+        // while the request was in flight are a newer draft and stay.
+        const restore = message ?? input;
+        onInputChange((current) => (current === "" ? restore : current));
         onImagesChange((current) => {
           const missing = images.filter((image) => !current.includes(image));
           return missing.length === 0 ? current : [...missing, ...current];

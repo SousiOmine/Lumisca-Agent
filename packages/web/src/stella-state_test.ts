@@ -857,6 +857,7 @@ test("stellaEntryMatchesPending: the words and file count identify the echo", ()
     images: [],
     attachments: 2,
     knownKeys: new Set(),
+    since: 0,
   };
   const file = {
     name: "shot.png",
@@ -881,5 +882,22 @@ test("stellaEntryMatchesPending: the words and file count identify the echo", ()
   assertEquals(
     stellaEntryMatchesPending(pending, { ...base, role: "assistant" }),
     false,
+  );
+});
+
+test("stellaEntryMatchesPending: an older entry is never the echo", () => {
+  const pending: PendingPrompt = {
+    id: "p2",
+    text: "これを見て",
+    images: [],
+    attachments: 0,
+    knownKeys: new Set(),
+    since: 10,
+  };
+  const old = entry("user", "これを見て", 10);
+  assertEquals(stellaEntryMatchesPending(pending, old), false);
+  assertEquals(
+    stellaEntryMatchesPending(pending, { ...old, timestamp: 11 }),
+    true,
   );
 });

@@ -268,6 +268,7 @@ export function stellaEntryMatchesPending(
   return (
     entry.role === "user" &&
     entry.routine === undefined &&
+    entry.timestamp > pending.since &&
     entry.text === pending.text &&
     entry.files.length === pending.attachments
   );

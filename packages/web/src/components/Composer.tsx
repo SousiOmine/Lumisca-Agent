@@ -14,7 +14,9 @@ import { useT } from "../i18n.ts";
 import { useSendShortcut } from "../sendShortcut.ts";
 import type { SlashCommand, SlashCommandItem } from "../slashCommands.ts";
 import type {
+  FilesChange,
   ImagesChange,
+  InputChange,
   ModelInfo,
   PendingFile,
   PendingImage,
@@ -35,7 +37,7 @@ export type { ComposerModel, ContextUsageData, SlashCommand, SlashCommandItem };
 
 interface ComposerProps {
   value: string;
-  onChange: (value: string) => void;
+  onChange: (change: InputChange) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   autoFocus?: boolean;
@@ -96,7 +98,7 @@ interface ComposerProps {
    * is then refused with the reason instead of disappearing (see
    * useAttachments). */
   files?: PendingFile[];
-  onFilesChange?: (files: PendingFile[]) => void;
+  onFilesChange?: (files: FilesChange) => void;
   /** Starts one non-image file's transfer. Required when `onFilesChange` is
    * given: the composer holds the File handle, this function knows where the
    * conversation's machine is. */
@@ -183,18 +185,6 @@ export function Composer({
   /** Message lookup of the app language (the composer's own labels). */
   const t = useT();
   const sendShortcut = useSendShortcut();
-  // The two lists above the caret (an `@` path, a `/` command) and what a pick
-  // does to the text (see hooks/useComposerPalettes).
-  const palettes = useComposerPalettes({
-    textareaRef,
-    value,
-    onChange,
-    mentionWorkspaceId,
-    mentionPeerId,
-    slashCommands,
-    onSlashCommand,
-    large,
-  });
   // Reading attachments (size limits, FileReader, the failure message) lives
   // in the hook: none of it has anything to do with rendering.
   const attachments = useAttachments({
@@ -205,6 +195,28 @@ export function Composer({
     ...(onUploadFile === undefined ? {} : { uploadFile: onUploadFile }),
     ...(fileTarget === undefined ? {} : { fileTarget }),
     t,
+  });
+  // Send waits for every picked picture to be read (see useAttachments): a
+  // prompt that left while a read was in flight would silently miss it.
+  const attachmentsBusy =
+    attachments.overflow || attachments.reading.length > 0;
+  // The two lists above the caret (an `@` path, a `/` command) and what a pick
+  // does to the text (see hooks/useComposerPalettes).
+  const palettes = useComposerPalettes({
+    textareaRef,
+    value,
+    onChange,
+    mentionWorkspaceId,
+    mentionPeerId,
+    slashCommands,
+    // A picked command may submit the prompt itself (a mode command or a
+    // client-side action), so it has to wait for the same reads the send
+    // button and Enter wait for.
+    onSlashCommand: (command, item) => {
+      if (attachmentsBusy) return;
+      onSlashCommand?.(command, item);
+    },
+    large,
   });
 
   /** The picker's input is cleared after every answer so picking the same
@@ -268,10 +280,6 @@ export function Composer({
   // No model line: the composer is one row, and the send and stop buttons
   // sit at the right of the field instead of on a row under it.
   const compact = modelBar === "none";
-  // Send waits for every picked picture to be read (see useAttachments): a
-  // prompt that left while a read was in flight would silently miss it.
-  const attachmentsBusy =
-    attachments.overflow || attachments.reading.length > 0;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // An IME is composing: Enter confirms the conversion and Escape cancels
