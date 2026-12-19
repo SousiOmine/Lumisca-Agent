@@ -141,7 +141,7 @@ export const chat = {
   /** The transfer finished but the machine could not keep the file. The
    * server's own reason travels as the detail. */
   "chat.composer.attach.copyFailed": {
-    ja: "ファイルを機械に保存できませんでした",
+    ja: "ファイルをマシンに保存できませんでした",
     en: "Could not store the file in the machine",
   },
   /** The composer was closed, or another conversation was opened, while a
