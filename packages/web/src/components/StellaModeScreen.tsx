@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { StellaHook } from "../hooks/useStella.ts";
 import type {
+  ImagesChange,
   PendingFile,
   PendingImage,
   StellaAgent,
@@ -43,7 +44,7 @@ export interface StellaModeScreenProps {
   input: string;
   onInputChange: (value: string) => void;
   images: PendingImage[];
-  onImagesChange: (images: PendingImage[]) => void;
+  onImagesChange: (change: ImagesChange) => void;
   files: PendingFile[];
   onFilesChange: (files: PendingFile[]) => void;
   onAgentChanged: (agent: StellaAgent) => void;

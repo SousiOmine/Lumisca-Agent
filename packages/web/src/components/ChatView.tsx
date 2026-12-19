@@ -27,6 +27,7 @@ import {
 } from "../slashCommands.ts";
 import type {
   AskAnswer,
+  ImagesChange,
   ModePrompt,
   PendingImage,
   ThinkingLevel,
@@ -57,7 +58,7 @@ interface ChatViewProps {
   input: string;
   onInputChange: (value: string) => void;
   images: PendingImage[];
-  onImagesChange: (images: PendingImage[]) => void;
+  onImagesChange: (change: ImagesChange) => void;
   /** Send the prompt. Rejects when the server did not take it, so the
    * composer can put the text back (see submit). */
   onPrompt: (
@@ -221,14 +222,19 @@ export function ChatView({
       try {
         await onPrompt(text, images, mode);
         onInputChange("");
-        onImagesChange([]);
+        onImagesChange((current) =>
+          current.filter((image) => !images.includes(image)),
+        );
         setPinToken((token) => token + 1);
       } catch {
         // The view already shows why (useSessionActions puts the classified
         // error on the session). Putting the text back is this function's
         // share: the remark is the same text the reader wrote.
         onInputChange(message ?? input);
-        onImagesChange(images);
+        onImagesChange((current) => {
+          const missing = images.filter((image) => !current.includes(image));
+          return missing.length === 0 ? current : [...missing, ...current];
+        });
       } finally {
         setSending(false);
       }

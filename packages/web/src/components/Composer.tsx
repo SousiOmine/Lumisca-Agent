@@ -14,6 +14,7 @@ import { useT } from "../i18n.ts";
 import { useSendShortcut } from "../sendShortcut.ts";
 import type { SlashCommand, SlashCommandItem } from "../slashCommands.ts";
 import type {
+  ImagesChange,
   ModelInfo,
   PendingFile,
   PendingImage,
@@ -88,7 +89,7 @@ interface ComposerProps {
   /** Images attached for the next send (data URLs). Dropped/pasted files
    * are appended here; the parent clears them after a successful submit. */
   images?: PendingImage[];
-  onImagesChange?: (images: PendingImage[]) => void;
+  onImagesChange?: (change: ImagesChange) => void;
   /** Non-image files attached for the next send. Only a session with a
    * machine to put them in sends them (stella): leaving `onFilesChange` out
    * says this mode has no such machine, and a file dropped or picked for it
@@ -267,6 +268,10 @@ export function Composer({
   // No model line: the composer is one row, and the send and stop buttons
   // sit at the right of the field instead of on a row under it.
   const compact = modelBar === "none";
+  // Send waits for every picked picture to be read (see useAttachments): a
+  // prompt that left while a read was in flight would silently miss it.
+  const attachmentsBusy =
+    attachments.overflow || attachments.reading.length > 0;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // An IME is composing: Enter confirms the conversion and Escape cancels
@@ -290,6 +295,7 @@ export function Composer({
       !e.altKey;
     if (modEnter || plainEnter) {
       e.preventDefault();
+      if (attachmentsBusy) return;
       onSubmit();
       return;
     }
@@ -309,8 +315,10 @@ export function Composer({
         error={attachments.error}
         files={files}
         images={images}
+        reading={attachments.reading}
         onImagesChange={onImagesChange}
         onRemoveFile={attachments.remove}
+        onRemoveReading={attachments.removeReading}
       />
       {value.length > MAX_PROMPT_TEXT_LENGTH * 0.9 && (
         // Only near the cap: a counter that is always on screen is one more
@@ -397,7 +405,7 @@ export function Composer({
               submitLabel={submitLabel}
               submitIcon={SubmitIcon}
               submitIconOnly={submitIconOnly}
-              submitDisabled={submitDisabled || attachments.overflow}
+              submitDisabled={submitDisabled || attachmentsBusy}
             />
           </div>
         )}
@@ -419,7 +427,7 @@ export function Composer({
           submitLabel={submitLabel}
           submitIcon={SubmitIcon}
           submitIconOnly={submitIconOnly}
-          submitDisabled={submitDisabled || attachments.overflow}
+          submitDisabled={submitDisabled || attachmentsBusy}
         />
       )}
     </div>

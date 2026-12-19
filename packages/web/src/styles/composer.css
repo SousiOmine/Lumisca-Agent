@@ -259,6 +259,20 @@
   display: block;
 }
 
+.input-image.reading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.input-image-spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* The scrim sits on a user image, not on a themed surface: it stays dark in
  * both themes so the white icon reads on any photo. */
 .input-image-remove {

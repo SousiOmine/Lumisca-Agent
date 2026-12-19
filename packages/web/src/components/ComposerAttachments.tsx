@@ -1,7 +1,8 @@
 import { formatAttachmentSize } from "@lumisca/core/shared";
-import { IconFile, IconX } from "@tabler/icons-preact";
+import { IconFile, IconLoader2, IconX } from "@tabler/icons-preact";
+import type { ReadingImage } from "../hooks/useAttachments.ts";
 import { useT } from "../i18n.ts";
-import type { PendingFile, PendingImage } from "../types.ts";
+import type { ImagesChange, PendingFile, PendingImage } from "../types.ts";
 
 /**
  * What the composer is about to send besides its text, above the field: the
@@ -20,18 +21,24 @@ export function ComposerAttachments({
   error,
   files,
   images,
+  reading,
   onImagesChange,
   onRemoveFile,
+  onRemoveReading,
 }: {
   /** Why the last pick or drop was refused, or null (see useAttachments). */
   error: string | null;
   files: readonly PendingFile[];
   images: readonly PendingImage[];
+  /** Pictures whose bytes are still being read. */
+  reading: readonly ReadingImage[];
   /** Where the parent keeps the pictures; omitting it says this composer
    * holds none. */
-  onImagesChange?: (images: PendingImage[]) => void;
+  onImagesChange?: (change: ImagesChange) => void;
   /** Drop one file, stopping its transfer when it is still running. */
   onRemoveFile: (file: PendingFile) => void;
+  /** Stop reading one picture and drop its placeholder. */
+  onRemoveReading: (id: string) => void;
 }) {
   const t = useT();
   return (
@@ -86,7 +93,7 @@ export function ComposerAttachments({
           })}
         </div>
       )}
-      {images.length > 0 && (
+      {(images.length > 0 || reading.length > 0) && (
         <div className="input-images">
           {images.map((image, index) => (
             <div
@@ -102,8 +109,33 @@ export function ComposerAttachments({
                 className="input-image-remove"
                 title={t("chat.composer.image.remove")}
                 onClick={() =>
-                  onImagesChange?.(images.filter((_, i) => i !== index))
+                  onImagesChange?.((current) =>
+                    current.filter((item) => item !== image),
+                  )
                 }
+              >
+                <IconX size={14} />
+              </button>
+            </div>
+          ))}
+          {reading.map((item) => (
+            <div
+              key={item.id}
+              className="input-image reading"
+              title={item.name}
+            >
+              <span
+                className="input-image-spinner"
+                role="status"
+                aria-label={`${t("common.loading")}: ${item.name}`}
+              >
+                <IconLoader2 size={18} stroke={1.5} className="spin" />
+              </span>
+              <button
+                type="button"
+                className="input-image-remove"
+                title={t("chat.composer.image.remove")}
+                onClick={() => onRemoveReading(item.id)}
               >
                 <IconX size={14} />
               </button>

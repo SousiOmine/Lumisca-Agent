@@ -2,6 +2,7 @@ import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
+import type { PendingImage } from "../types.ts";
 import {
   type Attachments,
   canAttach,
@@ -72,5 +73,101 @@ test("addAll: a burst of nine pictures starts only eight reads", async () => {
     assertEquals(reads, 8);
   } finally {
     globalThis.FileReader = original;
+  }
+});
+
+test("addAll: every finished read lands in the parent list", async () => {
+  // The parent applies each change to the list it holds now, as useDrafts
+  // does. A read that hands over a list copied at selection would overwrite
+  // a picture that finished before it; the updater composes with all of
+  // them.
+  class FakeReader {
+    result: string | null = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsDataURL(file: File): void {
+      this.result = `data:${file.type};base64,${file.name}`;
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  const original = globalThis.FileReader;
+  globalThis.FileReader = FakeReader as unknown as typeof FileReader;
+  try {
+    let current: PendingImage[] = [];
+    let api: Attachments | undefined;
+    function Probe(): null {
+      api = useAttachments({
+        images: current,
+        files: [],
+        onImagesChange: (change) => {
+          current = typeof change === "function" ? change(current) : change;
+        },
+        t: (key) => key,
+      });
+      return null;
+    }
+    renderToString(h(Probe, {}));
+    const pictures = Array.from({ length: 4 }, (_, index) => {
+      return new File([new Uint8Array([1])], `p${index}.png`, {
+        type: "image/png",
+      });
+    });
+    api?.addAll(pictures);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertEquals(
+      current.map((image) => image.name),
+      ["p0.png", "p1.png", "p2.png", "p3.png"],
+    );
+  } finally {
+    globalThis.FileReader = original;
+  }
+});
+
+test("removeReading: stops the read and never appends its picture", () => {
+  let reader: PendingReader | undefined;
+  class PendingReader {
+    result: string | null = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readyState = 1;
+    aborted = false;
+    constructor() {
+      reader = this;
+    }
+    readAsDataURL(): void {}
+    abort(): void {
+      this.aborted = true;
+      this.readyState = 2;
+    }
+  }
+  const originalReader = globalThis.FileReader;
+  const originalUuid = crypto.randomUUID;
+  globalThis.FileReader = PendingReader as unknown as typeof FileReader;
+  crypto.randomUUID = () => "00000000-0000-4000-8000-000000000001";
+  try {
+    let current: PendingImage[] = [];
+    let api: Attachments | undefined;
+    function Probe(): null {
+      api = useAttachments({
+        images: current,
+        files: [],
+        onImagesChange: (change) => {
+          current = typeof change === "function" ? change(current) : change;
+        },
+        t: (key) => key,
+      });
+      return null;
+    }
+    renderToString(h(Probe, {}));
+    api?.addAll([
+      new File([new Uint8Array([1])], "p.png", { type: "image/png" }),
+    ]);
+    api?.removeReading("00000000-0000-4000-8000-000000000001");
+    assertEquals(reader?.aborted, true);
+    assertEquals(reader?.onload, null);
+    assertEquals(current, []);
+  } finally {
+    globalThis.FileReader = originalReader;
+    crypto.randomUUID = originalUuid;
   }
 });

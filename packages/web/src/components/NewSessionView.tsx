@@ -15,6 +15,7 @@ import {
   slashPrompt,
 } from "../slashCommands.ts";
 import type {
+  ImagesChange,
   ModelInfo,
   ModePrompt,
   PendingImage,
@@ -53,7 +54,7 @@ interface NewSessionViewProps {
   input: string;
   onInputChange: (value: string) => void;
   images: PendingImage[];
-  onImagesChange: (images: PendingImage[]) => void;
+  onImagesChange: (change: ImagesChange) => void;
   onStart: (
     workspace: Workspace,
     model: ComposerModel | null,

@@ -1,10 +1,11 @@
 import { memo } from "preact/compat";
 import { useCallback } from "preact/hooks";
-import type { TabDraft } from "../hooks/useDrafts.ts";
+import type { DraftPatch, TabDraft } from "../hooks/useDrafts.ts";
 import type { SessionActions } from "../hooks/useSessionActions.ts";
 import { DRAFT_TAB, splitTabKey } from "../tabs.ts";
 import type {
   AskAnswer,
+  ImagesChange,
   ModePrompt,
   PendingImage,
   SessionView,
@@ -50,7 +51,7 @@ interface SessionPaneProps {
   actions: SessionActions;
   /** Read the window before the loaded one (returns whether a read started). */
   loadOlder: (key: string) => boolean;
-  updateDraft: (key: string, patch: Partial<TabDraft>) => void;
+  updateDraft: (key: string, patch: DraftPatch) => void;
   onOpenSettings: () => void;
 }
 
@@ -70,7 +71,7 @@ export const SessionPane = memo(function SessionPane({
     [updateDraft, tabKey],
   );
   const onImagesChange = useCallback(
-    (images: PendingImage[]) => updateDraft(tabKey, { images }),
+    (images: ImagesChange) => updateDraft(tabKey, { images }),
     [updateDraft, tabKey],
   );
   const onPrompt = useCallback(
@@ -138,7 +139,7 @@ interface DraftPaneProps {
   workspaces: Workspace[];
   workspacesLoaded: boolean;
   settingsVersion: number;
-  updateDraft: (key: string, patch: Partial<TabDraft>) => void;
+  updateDraft: (key: string, patch: DraftPatch) => void;
   clearDraft: (key: string) => void;
   startSession: (
     workspace: Workspace,
@@ -182,7 +183,7 @@ export const DraftPane = memo(function DraftPane({
     [updateDraft],
   );
   const onImagesChange = useCallback(
-    (images: PendingImage[]) => updateDraft(DRAFT_TAB, { images }),
+    (images: ImagesChange) => updateDraft(DRAFT_TAB, { images }),
     [updateDraft],
   );
   const onStart = useCallback(

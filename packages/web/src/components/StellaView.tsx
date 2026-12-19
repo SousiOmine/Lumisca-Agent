@@ -16,6 +16,7 @@ import { inDesktopShell } from "../shell.ts";
 import type { StellaConversationState } from "../stella-state.ts";
 import type {
   AskAnswer,
+  ImagesChange,
   PendingFile,
   PendingImage,
   PromptUploader,
@@ -69,7 +70,7 @@ interface StellaViewProps {
    * same reason as the text: a remount must not throw away an attachment
    * the user picked. */
   images: PendingImage[];
-  onImagesChange: (images: PendingImage[]) => void;
+  onImagesChange: (change: ImagesChange) => void;
   /** Files to put in the machine (the conversation is the mode that has one). */
   files: PendingFile[];
   onFilesChange: (files: PendingFile[]) => void;
@@ -336,12 +337,19 @@ export function StellaView({
       try {
         await onPrompt(text, pendingImages, pendingFiles);
         onInputChange("");
-        onImagesChange([]);
+        onImagesChange((current) =>
+          current.filter((image) => !pendingImages.includes(image)),
+        );
         onFilesChange([]);
         setPinToken((token) => token + 1);
       } catch {
         onInputChange(pendingInput);
-        onImagesChange(pendingImages);
+        onImagesChange((current) => {
+          const missing = pendingImages.filter(
+            (image) => !current.includes(image),
+          );
+          return missing.length === 0 ? current : [...missing, ...current];
+        });
         onFilesChange(pendingFiles);
       } finally {
         setSending(false);

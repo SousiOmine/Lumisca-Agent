@@ -21,7 +21,12 @@ import {
 } from "@lumisca/core/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { describeError } from "../i18n.ts";
-import type { PendingFile, PendingImage, PromptUploader } from "../types.ts";
+import type {
+  ImagesChange,
+  PendingFile,
+  PendingImage,
+  PromptUploader,
+} from "../types.ts";
 
 /** How many files one composer transfers at once. A phone on a weak link
  * gets a steady pair of streams instead of one file starving the others. */
@@ -52,10 +57,18 @@ export function imageSlotAvailable(
   return committed + inFlight < MAX_PROMPT_FILES;
 }
 
+/** One picture the browser is still reading. It already holds its place in
+ * the message, is drawn as a tile with a spinner, and can be removed like a
+ * finished one; the send waits until none is left. */
+export interface ReadingImage {
+  id: string;
+  name: string;
+}
+
 export interface UseAttachmentsOptions {
   images: PendingImage[];
   files: PendingFile[];
-  onImagesChange?: (images: PendingImage[]) => void;
+  onImagesChange?: (change: ImagesChange) => void;
   /** Where the parent keeps the files. Omitting it says the mode has no
    * machine to put them in: a non-image file is then refused with the reason
    * instead of being dropped on the floor (see {@link canAttach}). */
@@ -79,10 +92,17 @@ export interface Attachments {
   /** More pictures are attached than one prompt may carry. The composer
    * disables send until one is removed; the error says why. */
   overflow: boolean;
+  /** Pictures whose bytes are still being read, in the order they were
+   * picked. The composer shows them and keeps send disabled until the list
+   * is empty, so a prompt can never leave with only the reads that happened
+   * to finish first. */
+  reading: readonly ReadingImage[];
   /** Read a batch of files (a drop, a multi-file pick): an image goes to the
    * image list, anything else to the file list. The single entry point for
    * the picker, the paste and the drop. */
   addAll(files: Iterable<File>): void;
+  /** Stop reading one picture and forget its placeholder. */
+  removeReading(id: string): void;
   /** Forget one file, stopping its transfer when it is still running. */
   remove(file: PendingFile): void;
 }
@@ -98,21 +118,28 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
     t,
   } = options;
   const [error, setError] = useState<string | null>(null);
-  /** Pictures whose bytes are still being read. They are not in the images
-   * list yet, so a burst of drops would otherwise pass the limit check
-   * together. */
-  const reservedImagesRef = useRef(0);
+  const [reading, setReading] = useState<ReadingImage[]>([]);
+  const readingRef = useRef<ReadingImage[]>([]);
+  const readersRef = useRef(new Map<string, FileReader>());
+  const setReadingList = (next: ReadingImage[]): void => {
+    readingRef.current = next;
+    setReading(next);
+  };
+  const cancelReader = (reader: FileReader): void => {
+    reader.onload = null;
+    reader.onerror = null;
+    if (reader.readyState === 1) reader.abort();
+  };
 
-  // Bursts (a drop of ten files) must not each append from the closure's
-  // copy of the list: the ref follows the latest props within the same tick.
-  const imagesRef = useRef(images);
+  // An upload callback runs between renders. The ref has to follow a list
+  // the parent replaced at the render that received it: syncing in an effect
+  // ran one frame late and let the previous list overwrite a progress update.
   const filesRef = useRef(files);
-  useEffect(() => {
-    imagesRef.current = images;
-  }, [images]);
-  useEffect(() => {
+  const filesPropRef = useRef(files);
+  if (files !== filesPropRef.current) {
+    filesPropRef.current = files;
     filesRef.current = files;
-  }, [files]);
+  }
 
   // The queue is not state: starting the next transfer must not wait for a
   // render, and a progress event from one file must not restart another.
@@ -127,6 +154,9 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
       queueRef.current = [];
       for (const handle of handlesRef.current.values()) handle.cancel();
       handlesRef.current.clear();
+      for (const reader of readersRef.current.values()) cancelReader(reader);
+      readersRef.current.clear();
+      readingRef.current = [];
     },
     [],
   );
@@ -252,39 +282,9 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
     }
   }
 
-  /** Read `file` and hand the result to `accept`, or explain why not. Only
-   * pictures take this path now: their bytes ride in the prompt body. */
-  const read = (
-    file: File,
-    accept: (dataUrl: string) => void,
-    onSettled: () => void,
-  ): void => {
-    if (Math.ceil(file.size / 3) * 4 > MAX_PROMPT_IMAGE_BASE64_LENGTH) {
-      onSettled();
-      setError(t("chat.composer.attach.tooLarge", { name: file.name }));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        onSettled();
-        return;
-      }
-      // The failure message belongs to the batch, not to this read: clearing
-      // it here would erase a refusal from a file beside this one (a drop of
-      // a picture and a log), because the read finishes after the refusal
-      // was made.
-      accept(reader.result);
-      onSettled();
-    };
-    // A read can fail (a folder, a file that moved, a revoked permission).
-    // Staying silent left the reader with a button that did nothing.
-    reader.onerror = () => {
-      onSettled();
-      setError(t("chat.composer.attach.readFailed", { name: file.name }));
-    };
-    reader.readAsDataURL(file);
-  };
+  /** Whether this picture's data URL would exceed the prompt's limit. */
+  const imageTooLarge = (file: File): boolean =>
+    Math.ceil(file.size / 3) * 4 > MAX_PROMPT_IMAGE_BASE64_LENGTH;
 
   /** Add a file that is not an image: the browser keeps the handle and the
    * transfer reads it one chunk at a time. */
@@ -317,32 +317,50 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
 
   /** Add a pasted/dropped image to the attachments (inline in the chat). */
   const addImage = (file: File): void => {
-    if (
-      !imageSlotAvailable(imagesRef.current.length, reservedImagesRef.current)
-    ) {
+    if (!imageSlotAvailable(images.length, readingRef.current.length)) {
       setError(
         t("chat.composer.attach.tooManyImages", { count: MAX_PROMPT_FILES }),
       );
       return;
     }
-    reservedImagesRef.current += 1;
-    read(
-      file,
-      (dataUrl) => {
-        imagesRef.current = [
-          ...imagesRef.current,
-          {
-            data: dataUrl,
-            mimeType: file.type || "image/png",
-            name: file.name,
-          },
-        ];
-        onImagesChange?.(imagesRef.current);
-      },
-      () => {
-        reservedImagesRef.current = Math.max(0, reservedImagesRef.current - 1);
-      },
-    );
+    if (imageTooLarge(file)) {
+      setError(t("chat.composer.attach.tooLarge", { name: file.name }));
+      return;
+    }
+    const id = crypto.randomUUID();
+    setReadingList([...readingRef.current, { id, name: file.name }]);
+    const reader = new FileReader();
+    readersRef.current.set(id, reader);
+    const settle = (): void => {
+      readersRef.current.delete(id);
+      if (!mountedRef.current) return;
+      if (readingRef.current.some((item) => item.id === id)) {
+        setReadingList(readingRef.current.filter((item) => item.id !== id));
+      }
+    };
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        settle();
+        return;
+      }
+      settle();
+      const image: PendingImage = {
+        data: reader.result,
+        mimeType: file.type || "image/png",
+        name: file.name,
+      };
+      // The parent may have changed the list while the read ran (an image
+      // removed, another read finished); building on its current list keeps
+      // both changes instead of overwriting the newer one.
+      onImagesChange?.((current) => [...current, image]);
+    };
+    // A read can fail (a folder, a file that moved, a revoked permission).
+    // Staying silent left the reader with a button that did nothing.
+    reader.onerror = () => {
+      settle();
+      setError(t("chat.composer.attach.readFailed", { name: file.name }));
+    };
+    reader.readAsDataURL(file);
   };
 
   /** Read one file into the list it belongs to, or explain why not. */
@@ -377,9 +395,20 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
   return {
     error,
     overflow,
+    reading,
     addAll(files: Iterable<File>): void {
       setError(null);
       for (const file of files) addOne(file);
+    },
+    removeReading(id: string): void {
+      const reader = readersRef.current.get(id);
+      if (reader !== undefined) {
+        readersRef.current.delete(id);
+        cancelReader(reader);
+      }
+      if (readingRef.current.some((item) => item.id === id)) {
+        setReadingList(readingRef.current.filter((item) => item.id !== id));
+      }
     },
     remove(file: PendingFile): void {
       queueRef.current = queueRef.current.filter((item) => item.id !== file.id);

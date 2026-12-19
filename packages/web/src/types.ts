@@ -113,6 +113,13 @@ export interface PendingImage {
   name?: string;
 }
 
+/** How an attachment list is changed: a replacement list, or a function
+ * applied to the list the parent holds when the change runs. Reads finish in
+ * whatever order and at any time, so adding a picture must build on the
+ * list's state at that moment rather than on a copy seen at selection. */
+export type ImagesChange =
+  PendingImage[] | ((current: PendingImage[]) => PendingImage[]);
+
 /** Where one attached file is in the upload it goes through before the
  * prompt can name it. */
 export type PendingFileStatus = "uploading" | "copying" | "done" | "failed";

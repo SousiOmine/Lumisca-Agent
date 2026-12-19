@@ -9,6 +9,23 @@ export interface TabDraft {
   files: PendingFile[];
 }
 
+/** A value to store, or a function applied to the value in the map when the
+ * update runs. Async work (a picture read, an upload) changes the draft this
+ * way, so it composes with changes made while it was in flight. */
+export type DraftPatch = {
+  [K in keyof TabDraft]?: TabDraft[K] | ((current: TabDraft[K]) => TabDraft[K]);
+};
+
+function applyDraftChange<T>(
+  current: T,
+  change: T | ((value: T) => T) | undefined,
+): T {
+  if (change === undefined) return current;
+  return typeof change === "function"
+    ? (change as (value: T) => T)(current)
+    : change;
+}
+
 /** The draft of a tab that has not been typed in. Shared and never
  * mutated: every update in useDrafts creates a fresh draft object. */
 export const EMPTY_DRAFT: TabDraft = { input: "", images: [], files: [] };
@@ -52,10 +69,14 @@ export function useDrafts(openKeys: readonly string[]) {
   /** Update part of a tab's draft (creates the entry on the first edit;
    * keeps the existing map when nothing changed so unrelated renders do
    * not churn it). */
-  const updateDraft = useCallback((key: string, patch: Partial<TabDraft>) => {
+  const updateDraft = useCallback((key: string, patch: DraftPatch) => {
     setDrafts((prev) => {
       const current = prev.get(key) ?? EMPTY_DRAFT;
-      const next = { ...current, ...patch };
+      const next: TabDraft = {
+        input: applyDraftChange(current.input, patch.input),
+        images: applyDraftChange(current.images, patch.images),
+        files: applyDraftChange(current.files, patch.files),
+      };
       if (
         next.input === current.input &&
         next.images === current.images &&
