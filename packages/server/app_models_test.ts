@@ -329,6 +329,17 @@ test("stella API: the conversation carries the conversation, never the model's c
       ),
       fauxAssistantMessage("まだ書くことはある。"),
     ]);
+    // Wait for the whole run: the prompt is accepted before its machine is
+    // prepared, so `running` can still be false right after the POST
+    // returns.
+    const finished = new Promise<void>((resolve) => {
+      const unsubscribe = core.subscribe((event) => {
+        if (event.type === "agent_end" && event.sessionId === sessionId) {
+          unsubscribe();
+          resolve();
+        }
+      });
+    });
     const prompt = await json(
       base,
       `/api/stella/conversations/${agent.id}/prompt`,
@@ -338,16 +349,7 @@ test("stella API: the conversation carries the conversation, never the model's c
       },
     );
     assertEquals(prompt.status, 200);
-    // Wait for the run to finish (the prompt endpoint is fire-and-forget).
-    for (let i = 0; i < 200; i++) {
-      const res = await json(
-        base,
-        `/api/stella/conversations/${agent.id}/messages`,
-      );
-      const body = (await res.json()) as { running: boolean };
-      if (!body.running) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    await finished;
 
     const snapshotRes = await json(
       base,
