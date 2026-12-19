@@ -15,7 +15,7 @@
         "@jellybrick/dbus-next": "0.11.4",
         "@modelcontextprotocol/sdk": "1.32.3",
         "@napi-rs/canvas": "1.2.1",
-        "@noble/hashes": "2.5.0",
+        "@noble/hashes": "2.5.1",
         "@novnc/novnc": "1.7.0",
         "@opencode-ai/models": "0.0.168",
         "@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
@@ -210,7 +210,7 @@
 
     "@napi-rs/canvas-win32-x64-msvc": ["@napi-rs/canvas-win32-x64-msvc@1.2.1", "", { "os": "win32", "cpu": "x64" }, "sha512-oPzPLrFlox/NAcqVVT8mHaXF0FsQ2XXX3nWy/l5yV/NksxBf9V/nnCes+O5fz+xzzwDNVjL5EOk7+siz5HmfCA=="],
 
-    "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
+    "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
     "@nodable/entities": ["@nodable/entities@3.1.0", "", {}, "sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ=="],
 

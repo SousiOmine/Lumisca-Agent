@@ -18,7 +18,7 @@
     "@jellybrick/dbus-next": "0.11.4",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@napi-rs/canvas": "1.2.1",
-    "@noble/hashes": "2.5.0",
+    "@noble/hashes": "2.5.1",
     "@novnc/novnc": "1.7.0",
     "@opencode-ai/models": "0.0.168",
     "@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
