@@ -118,6 +118,7 @@ export const INTEGRATION_SUITE: readonly string[] = [
   "packages/server/app_mcp_test.ts",
   "packages/server/app_models_test.ts",
   "packages/server/app_sessions_test.ts",
+  "packages/server/app_stella_prompt_test.ts",
   "packages/server/app_setup_test.ts",
   "packages/server/app_share_test.ts",
   "packages/server/app_workspaces_test.ts",

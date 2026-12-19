@@ -384,8 +384,8 @@ export function createApp(
         getAgent: (sessionId) => sessions.getAgent(sessionId),
         getStellaAgent: (id) => core.services.stellaAgents.getStellaAgent(id),
         openSession: (sessionId) => sessions.openSession(sessionId),
-        startPrompt: (sessionId, text, images, mode, files) =>
-          sessions.startPrompt(sessionId, text, images, mode, files),
+        startPrompt: (sessionId, text, images, mode, files, prepare) =>
+          sessions.startPrompt(sessionId, text, images, mode, files, prepare),
         planPromptImages: (sessionId, uploads) =>
           sessions.planPromptImages(sessionId, uploads),
         abort: (sessionId) => sessions.abort(sessionId),
