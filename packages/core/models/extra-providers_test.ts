@@ -37,6 +37,13 @@ const ORCAROUTER_GEMINI_BASE_URL = "https://api.orcarouter.ai/v1beta/models";
  * id in the request body. */
 const OPENROUTER_PROVIDER_ID = "openrouter";
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+/** Fireworks AI's OpenAI-compatible endpoint. Model ids carry the
+ * `accounts/fireworks/models/` prefix. */
+const FIREWORKS_PROVIDER_ID = "fireworks-ai";
+const FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1/";
+/** Some Fireworks models are served from the US endpoint (models.dev
+ * publishes it per model instead of the shared base). */
+const FIREWORKS_US_BASE_URL = "https://us.api.fireworks.ai/inference/v1";
 /** OpenCode's gateway publishes one base URL per wire protocol; a model
  * carries the base its transport needs (models.dev's model-level `api`). */
 const OPENCODE_GO_BASE_URLS = new Set([
@@ -252,6 +259,28 @@ test("OpenRouter is registered as an OpenAI-compatible provider", async () => {
   });
   assertEquals(resolved?.auth.apiKey, "sk-or-test");
   assertEquals(resolved?.source, "OPENROUTER_API_KEY");
+});
+
+test("Fireworks AI is registered as an OpenAI-compatible provider", async () => {
+  const provider = builtinProvider(FIREWORKS_PROVIDER_ID)!;
+  assertEquals(provider.id, FIREWORKS_PROVIDER_ID);
+  assertEquals(provider.name, "Fireworks AI");
+  assertEquals(provider.baseUrl, FIREWORKS_BASE_URL);
+  assert(provider.getModels().length > 0, "expected Fireworks AI models");
+  assert(provider.auth.apiKey !== undefined, "expected API-key auth");
+  for (const m of provider.getModels()) {
+    assertEquals(m.api, "openai-completions", m.id);
+    assertEquals(
+      m.baseUrl === FIREWORKS_BASE_URL || m.baseUrl === FIREWORKS_US_BASE_URL,
+      true,
+      m.id,
+    );
+  }
+  const resolved = await provider.auth.apiKey.resolve({
+    env: { FIREWORKS_API_KEY: "fw-test" },
+  });
+  assertEquals(resolved?.auth.apiKey, "fw-test");
+  assertEquals(resolved?.source, "FIREWORKS_API_KEY");
 });
 
 test("DeepInfra models are OpenAI-compatible with documented fields", () => {

@@ -18,6 +18,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import type { Api } from "../domain/model.ts";
+import { applyModelOptionsToBody } from "../shared/model-options.ts";
 import type { Model } from "./catalog.ts";
 import type { StreamOptions } from "./transport.ts";
 
@@ -138,6 +139,14 @@ function compatibleSettings(
     // gateway forwards tool messages to its upstream over gRPC, which
     // carries text parts only (see toolResultTakesImages).
     supportsMultiPartToolContent: true,
+    // Per-model provider options chosen in the settings are written into the
+    // body at each option's declared path (see shared/model-options.ts).
+    ...(model.modelOptions !== undefined
+      ? {
+          transformRequestBody: (body: Record<string, unknown>) =>
+            applyModelOptionsToBody(model.provider, model.modelOptions, body),
+        }
+      : {}),
   });
 }
 

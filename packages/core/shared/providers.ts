@@ -128,6 +128,9 @@ export interface ModelInfo {
   thinkingLevel?: ThinkingLevel;
   /** The thinking levels this model actually supports (at least ["off"]). */
   thinkingLevels?: ThinkingLevel[];
+  /** Stored per-model provider option values, keyed by option key (see
+   * shared/model-options.ts). Absent when none is set. */
+  modelOptions?: Record<string, string>;
 }
 
 /** Where the active built-in model catalog came from. Mirrors the core's

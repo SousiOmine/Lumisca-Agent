@@ -315,6 +315,16 @@ const PROVIDER_CASES: Case[] = [
     body: '{"level":"high"}',
   },
   {
+    name: "setModelOptions (slash in the model id)",
+    method: "PUT",
+    path: "/api/providers/openrouter/models/anthropic%2Fclaude-sonnet-4/options",
+    call: () =>
+      api.setModelOptions("openrouter", "anthropic/claude-sonnet-4", {
+        sort: "throughput",
+      }),
+    body: '{"options":{"sort":"throughput"}}',
+  },
+  {
     name: "providerAuth",
     method: "GET",
     path: "/api/providers/anthropic/auth",

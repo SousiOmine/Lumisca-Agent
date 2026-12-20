@@ -395,6 +395,17 @@ export const api = {
       `/api/providers/${providerId}/models/${encodeURIComponent(modelId)}`,
       { method: "PUT", body: JSON.stringify({ enabled }) },
     ),
+  /** Store a model's provider options (see shared/model-options.ts); the
+   * response carries the values as stored, the default choice omitted. */
+  setModelOptions: (
+    providerId: string,
+    modelId: string,
+    options: Record<string, string>,
+  ) =>
+    request<{ ok: boolean; options: Record<string, string> }>(
+      `/api/providers/${encodeURIComponent(providerId)}/models/${encodeURIComponent(modelId)}/options`,
+      { method: "PUT", body: JSON.stringify({ options }) },
+    ),
   providerAuth: (providerId: string) =>
     request<{
       providerId: string;

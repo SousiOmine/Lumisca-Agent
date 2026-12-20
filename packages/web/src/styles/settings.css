@@ -934,6 +934,18 @@ button.provider-row-body:hover .provider-row-chevron {
   white-space: nowrap;
 }
 
+.model-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+}
+
+.model-option-label {
+  color: var(--text-dim);
+  font-size: var(--type-12);
+}
+
 /* ---- toggle switch ---------------------------------------------------------- */
 
 .toggle-switch {

@@ -39,6 +39,14 @@ export interface ProviderApi {
     modelId: string,
     level: string,
   ): string;
+  /** Store one model's provider options (see shared/model-options.ts).
+   * Validates against the provider's declared options; throws CoreError
+   * ("invalid") on a malformed map. */
+  setModelOptions(
+    providerId: string,
+    modelId: string,
+    options: unknown,
+  ): Record<string, string>;
   /** Resolve a provider's effective auth (env var, stored key, OAuth
    * credential); may involve a network check. `source` distinguishes
    * "stored credential" / "OAuth" from ambient env vars. */
@@ -226,6 +234,16 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
       level,
     );
     return c.json({ ok: true, thinkingLevel });
+  });
+
+  app.put("/providers/:id/models/:modelId/options", async (c) => {
+    const body = await parseBody<{ options?: unknown }>(c);
+    const options = core.setModelOptions(
+      c.req.param("id"),
+      c.req.param("modelId"),
+      requireBody(body).options,
+    );
+    return c.json({ ok: true, options });
   });
 
   app.get("/providers/:id/auth", async (c) => {

@@ -120,6 +120,19 @@ export async function setModelEnabled(
   }
 }
 
+/** Persist a model's provider options (shared/model-options.ts) and apply
+ * the values the server stored to the catalog store, so the settings control
+ * keeps the choice after a remount. */
+export async function setModelOptions(
+  providerId: string,
+  modelId: string,
+  options: Record<string, string>,
+): Promise<Record<string, string>> {
+  const result = await api.setModelOptions(providerId, modelId, options);
+  modelCatalog.applyModelOptions("", providerId, modelId, result.options);
+  return result.options;
+}
+
 /** Set the thinking level of a model on the peer that owns the session
  * ("" = this server) and return the stored level. Shared by every caller
  * (App, the draft tab, the settings panel) so the response is applied the

@@ -73,6 +73,9 @@ export class ModelCatalog {
    * shown by the composer, the settings list and the agent edit dialog, and
    * each of them reads this catalog rather than its own copy. */
   private readonly localThinking = new Map<string, ThinkingLevel>();
+  /** Committed per-model provider options, remembered like the thinking
+   * level so a fetch issued before the change cannot undo it. */
+  private readonly localOptions = new Map<string, Record<string, string>>();
 
   constructor(private readonly load: CatalogLoader = fetchPeerCatalog) {}
 
@@ -131,6 +134,25 @@ export class ModelCatalog {
     }));
   }
 
+  /** Apply the provider options the server accepted to the cached model,
+   * for the same reason as the thinking level: the settings control reads
+   * this store, and the choice must survive a fetch that carries the old
+   * value. An empty map records the cleared state (the defaults). */
+  applyModelOptions(
+    peerId: string,
+    providerId: string,
+    modelId: string,
+    options: Record<string, string>,
+  ): void {
+    this.localOptions.set(modelKey(peerId, providerId, modelId), {
+      ...options,
+    });
+    this.commitModel(peerId, providerId, modelId, (model) => ({
+      ...model,
+      modelOptions: options,
+    }));
+  }
+
   /** Patch one cached model and publish. A model the cache does not have is
    * not an error: the catalog may not be loaded yet, and the remembered
    * commit applies on the next fetch. */
@@ -165,14 +187,17 @@ export class ModelCatalog {
         const key = modelKey(peerId, providerId, model.id);
         const enabled = this.localEnabled.get(key);
         const thinkingLevel = this.localThinking.get(key);
+        const modelOptions = this.localOptions.get(key);
         const next: ModelInfo = {
           ...model,
           ...(enabled === undefined ? {} : { enabled }),
           ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+          ...(modelOptions === undefined ? {} : { modelOptions }),
         };
         if (
           next.enabled === model.enabled &&
-          next.thinkingLevel === model.thinkingLevel
+          next.thinkingLevel === model.thinkingLevel &&
+          sameModelOptions(next.modelOptions, model.modelOptions)
         ) {
           continue;
         }
@@ -240,13 +265,27 @@ function sameCatalog(a: PeerCatalog, b: PeerCatalog): boolean {
         model.enabled !== counterpart.enabled ||
         model.name !== counterpart.name ||
         model.thinkingLevel !== counterpart.thinkingLevel ||
-        !sameLevels(model.thinkingLevels, counterpart.thinkingLevels)
+        !sameLevels(model.thinkingLevels, counterpart.thinkingLevels) ||
+        !sameModelOptions(model.modelOptions, counterpart.modelOptions)
       ) {
         return false;
       }
     }
   }
   return true;
+}
+
+/** Whether two option maps are the same (both may be absent; an empty map
+ * equals an absent one — both mean every option is at its default). */
+function sameModelOptions(
+  a: Record<string, string> | undefined,
+  b: Record<string, string> | undefined,
+): boolean {
+  const aKeys = a === undefined ? [] : Object.keys(a);
+  const bKeys = b === undefined ? [] : Object.keys(b);
+  return (
+    aKeys.length === bKeys.length && aKeys.every((key) => a?.[key] === b?.[key])
+  );
 }
 
 /** Whether two level lists are the same (both may be absent). */

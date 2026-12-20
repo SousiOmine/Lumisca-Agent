@@ -56,6 +56,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "cerebras",
   "huggingface",
   "openrouter",
+  "fireworks-ai",
 ];
 
 /** First-party providers with a native @ai-sdk/* package we install. A

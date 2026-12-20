@@ -109,7 +109,8 @@ export class ModelService {
     return this.models.isModelEnabled(providerId, modelId);
   }
 
-  /** Models of a provider with enablement info, for the settings UI. */
+  /** Models of a provider with enablement and per-model option info, for
+   * the settings UI. */
   listModelsDetailed(providerId: string): Array<{
     id: string;
     name: string;
@@ -120,12 +121,16 @@ export class ModelService {
     enabled: boolean;
     thinkingLevel: ThinkingLevel;
     thinkingLevels: ThinkingLevel[];
+    modelOptions?: Record<string, string>;
   }> {
-    return this.models.getModels(providerId).map((m) => ({
-      ...this.models.describeModel(m),
-      enabled: this.isModelEnabled(providerId, m.id),
-      ...sessionThinking(this.models, providerId, m.id),
-    }));
+    return this.models.getModels(providerId).map((listed) => {
+      const m = this.models.getModel(providerId, listed.id) ?? listed;
+      return {
+        ...this.models.describeModel(m),
+        enabled: this.isModelEnabled(providerId, m.id),
+        ...sessionThinking(this.models, providerId, m.id),
+      };
+    });
   }
 
   /** Every user-defined OpenAI-compatible provider (settings UI list).
@@ -247,6 +252,23 @@ export class ModelService {
     const effective = this.models.setThinkingLevel(providerId, modelId, level);
     this.afterThinkingLevel?.(providerId, modelId, effective);
     return effective;
+  }
+
+  /** Store the provider options of one model (see shared/model-options.ts).
+   * Refuses an unknown model and an option or choice the provider does not
+   * declare. Returns the stored values. */
+  setModelOptions(
+    providerId: string,
+    modelId: string,
+    options: unknown,
+  ): Record<string, string> {
+    if (this.models.getModel(providerId, modelId) === undefined) {
+      throw new CoreError(
+        `Model not found: ${providerId}/${modelId}`,
+        "not_found",
+      );
+    }
+    return this.models.setModelOptions(providerId, modelId, options);
   }
 
   /** The levels `providerId/modelId` offers. Refuses a model the catalog does

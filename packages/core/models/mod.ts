@@ -16,6 +16,7 @@ import { CatalogStore } from "./catalog-store.ts";
 import { type EnvReader, processEnv } from "./custom.ts";
 import { ModelEnablement } from "./model-enablement.ts";
 import { describeModel } from "./model-info.ts";
+import { ModelOptionStore, type ModelOptionValues } from "./model-options.ts";
 import { ModelPreferences } from "./model-preferences.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
 import { ThinkingStore } from "./thinking-store.ts";
@@ -45,6 +46,7 @@ export class ModelManager {
   private readonly credentials: ProviderCredentials;
   private readonly preferences: ModelPreferences;
   private readonly thinking: ThinkingStore;
+  private readonly modelOptions: ModelOptionStore;
   private readonly userProviders: UserProviderAdmin;
 
   constructor(
@@ -66,6 +68,7 @@ export class ModelManager {
     this.thinking = new ThinkingStore(settings, (providerId, modelId) =>
       this.catalog.getModelWithRetired(providerId, modelId),
     );
+    this.modelOptions = new ModelOptionStore(settings);
     this.userProviders = new UserProviderAdmin(this.catalog, this.credentials);
   }
 
@@ -81,7 +84,9 @@ export class ModelManager {
     providerId: string,
     modelId: string,
   ): Model<Api> | undefined {
-    return this.catalog.getModelWithRetired(providerId, modelId);
+    return this.withModelOptions(
+      this.catalog.getModelWithRetired(providerId, modelId),
+    );
   }
 
   /** The configured image-analysis model (the `model_image` setting), or
@@ -192,7 +197,29 @@ export class ModelManager {
   }
 
   getModel(providerId: string, modelId: string): Model<Api> | undefined {
-    return this.models.getModel(providerId, modelId);
+    return this.withModelOptions(this.models.getModel(providerId, modelId));
+  }
+
+  /** The catalog entry with the model's stored provider options attached;
+   * a model without any is returned as-is. */
+  private withModelOptions(
+    model: Model<Api> | undefined,
+  ): Model<Api> | undefined {
+    if (model === undefined) return undefined;
+    const modelOptions = this.modelOptions.get(model.provider, model.id);
+    return Object.keys(modelOptions).length === 0
+      ? model
+      : { ...model, modelOptions };
+  }
+
+  /** Validate and store a model's provider options. Returns the stored
+   * values (the default choice is not stored). */
+  setModelOptions(
+    providerId: string,
+    modelId: string,
+    options: unknown,
+  ): ModelOptionValues {
+    return this.modelOptions.set(providerId, modelId, options);
   }
 
   getProvider(providerId: string): Provider | undefined {

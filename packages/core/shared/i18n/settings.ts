@@ -609,6 +609,16 @@ export const settings = {
     en: "Failed to save: {error}",
   },
 
+  // --- per-model provider options (shared/model-options.ts) -----------------
+  "settings.model.option.sort.label": { ja: "優先", en: "Preference" },
+  "settings.model.option.sort.default": {
+    ja: "指定しない",
+    en: "No preference",
+  },
+  "settings.model.option.sort.price": { ja: "価格", en: "Price" },
+  "settings.model.option.sort.throughput": { ja: "速度", en: "Speed" },
+  "settings.model.option.sort.latency": { ja: "低遅延", en: "Low latency" },
+
   // --- model preference panel -----------------------------------------------
   "settings.model.defaultModel": {
     ja: "既定のモデル",

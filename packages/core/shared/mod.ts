@@ -10,6 +10,7 @@
  * - `./tool-names.ts` — TOOL_* agent-visible contract constants,
  * - `./interaction.ts` — ask / todo / task shapes,
  * - `./providers.ts` — thinking levels, provider/login/model summaries,
+ * - `./model-options.ts` — per-model provider options (choices, request paths),
  * - `./content.ts` — message content helpers,
  * - `./visual.ts` — published visuals (the `visual:` image references),
  * - `./attachments.ts` — files an agent sends to the user, and their limits,
@@ -231,6 +232,11 @@ export {
   withTimeout,
   withTimeoutError,
 } from "./misc.ts";
+export type { ModelOptionChoice, ModelOptionSpec } from "./model-options.ts";
+export {
+  applyModelOptionsToBody,
+  modelOptionsFor,
+} from "./model-options.ts";
 export type {
   CatalogSourceKind,
   CatalogStatus,
@@ -322,6 +328,7 @@ export {
   IMAGE_MODEL_KEY,
   LANGUAGE_KEY,
   MODEL_ENABLED_PREFIX,
+  MODEL_OPTIONS_PREFIX,
   MODEL_THINKING_PREFIX,
   PUSH_SUBSCRIPTIONS_KEY,
   PUSH_VAPID_KEY,

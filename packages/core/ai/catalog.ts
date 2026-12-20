@@ -91,6 +91,11 @@ export interface Model<TApi extends Api = Api> {
   thinkingLevelMap?: ThinkingLevelMap;
   headers?: Record<string, string>;
   compat?: ModelCompat;
+  /** Provider option values chosen per model in the settings (see
+   * shared/model-options.ts). Attached when the model is resolved from the
+   * catalog; the transport writes each value into the request body at its
+   * option's bodyPath. */
+  modelOptions?: Readonly<Record<string, string>>;
 }
 
 export interface Provider<TApi extends Api = Api> {

@@ -1,13 +1,15 @@
-import { errorMessage } from "@lumisca/core/shared";
+import { errorMessage, modelOptionsFor } from "@lumisca/core/shared";
 import { IconChevronRight } from "@tabler/icons-preact";
 import { useMemo, useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import {
   filterByQuery,
   setModelEnabled,
+  setModelOptions,
   useProviderModels,
 } from "../../providers.ts";
 import type { ModelInfo } from "../../types.ts";
+import { Select } from "../Select.tsx";
 import { Toggle } from "../SettingRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
@@ -62,6 +64,25 @@ export function ModelList() {
 
   const toggleExpand = (providerId: string) => {
     setExpanded((prev) => ({ ...prev, [providerId]: !prev[providerId] }));
+  };
+
+  /** Persist one provider option of a model; the server validates the
+   * choice and the catalog store applies the stored values. */
+  const changeOption = async (
+    providerId: string,
+    model: ModelInfo,
+    optionKey: string,
+    value: string,
+  ) => {
+    setSaveError(undefined);
+    try {
+      await setModelOptions(providerId, model.id, {
+        ...(model.modelOptions ?? {}),
+        [optionKey]: value,
+      });
+    } catch (e) {
+      setSaveError(errorMessage(e));
+    }
   };
 
   const filtered = useMemo(() => {
@@ -131,6 +152,29 @@ export function ModelList() {
                       <span className="model-toggle-name">
                         {m.name ?? m.id}
                       </span>
+                      {modelOptionsFor(pm.providerId).map((spec) => (
+                        <div key={spec.key} className="model-option">
+                          <span className="model-option-label">
+                            {t(spec.label)}
+                          </span>
+                          <Select
+                            label={`${t(spec.label)}: ${m.name ?? m.id}`}
+                            value={m.modelOptions?.[spec.key] ?? ""}
+                            options={spec.choices.map((choice) => ({
+                              value: choice.value,
+                              label: t(choice.label),
+                            }))}
+                            onChange={(value) =>
+                              void changeOption(
+                                pm.providerId,
+                                m,
+                                spec.key,
+                                value,
+                              )
+                            }
+                          />
+                        </div>
+                      ))}
                       <Toggle
                         checked={m.enabled !== false}
                         onChange={(next) =>

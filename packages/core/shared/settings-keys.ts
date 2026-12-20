@@ -316,6 +316,11 @@ export const MODEL_ENABLED_PREFIX = "model_enabled:";
  * (`model_thinking:<provider>:<model>`). */
 export const MODEL_THINKING_PREFIX = "model_thinking:";
 
+/** Prefix of the per-model provider option key
+ * (`model_options:<provider>:<model>`), holding a JSON object of option
+ * key to choice value (see shared/model-options.ts). */
+export const MODEL_OPTIONS_PREFIX = "model_options:";
+
 /** Model catalog of the ChatGPT subscription provider, as JSON of the
  * Model[] the authenticated account can use. The backend returns the list
  * per account, so it cannot live in the shared models.dev catalog; it is

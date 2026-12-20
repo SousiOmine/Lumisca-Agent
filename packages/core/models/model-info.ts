@@ -13,5 +13,8 @@ export function describeModel(model: Model<Api>): ModelInfo {
     maxInputTokens: model.maxInputTokens,
     reasoning: model.reasoning,
     input: model.input,
+    ...(model.modelOptions !== undefined
+      ? { modelOptions: { ...model.modelOptions } }
+      : {}),
   };
 }

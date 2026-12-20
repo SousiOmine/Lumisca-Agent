@@ -67,6 +67,19 @@ class FakeProviderApi implements ProviderApi {
   setModelThinkingLevel(): string {
     return "off";
   }
+  modelOptionsCalls: Array<{
+    providerId: string;
+    modelId: string;
+    options: unknown;
+  }> = [];
+  setModelOptions(
+    providerId: string,
+    modelId: string,
+    options: unknown,
+  ): Record<string, string> {
+    this.modelOptionsCalls.push({ providerId, modelId, options });
+    return options as Record<string, string>;
+  }
   checkAuth(providerId: string): Promise<AuthCheck | undefined> {
     if (this.loggedIn.has(providerId)) {
       return Promise.resolve({ type: "oauth" as const, source: "OAuth" });
@@ -520,6 +533,39 @@ test("an import body must be JSON and small", async () => {
     body: JSON.stringify({ value: "x".repeat(70 * 1024) }),
   });
   assertEquals(tooLarge.status, 413);
+});
+
+test("PUT /providers/:id/models/:modelId/options stores the option map", async () => {
+  const fake = new FakeProviderApi();
+  const app = makeApp(fake);
+  const res = await app.request(
+    "/providers/openrouter/models/anthropic%2Fclaude-sonnet-4/options",
+    {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ options: { sort: "throughput" } }),
+    },
+  );
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true, options: { sort: "throughput" } });
+  assertEquals(fake.modelOptionsCalls, [
+    {
+      providerId: "openrouter",
+      modelId: "anthropic/claude-sonnet-4",
+      options: { sort: "throughput" },
+    },
+  ]);
+
+  // A body without the options field passes undefined to the core, which
+  // refuses it: the route never turns a missing field into an empty map that
+  // would clear the stored options.
+  const missing = await app.request("/providers/openrouter/models/m1/options", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  assertEquals(missing.status, 200);
+  assertEquals(fake.modelOptionsCalls[1]?.options, undefined);
 });
 
 test("GET /providers/catalog reports the catalog status", async () => {

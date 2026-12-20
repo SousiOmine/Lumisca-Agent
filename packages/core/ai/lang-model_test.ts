@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@std/assert";
 import type { Api } from "../domain/model.ts";
-import { opencodeGoProvider } from "../models/dev-catalog.ts";
+import { builtinProvider, opencodeGoProvider } from "../models/dev-catalog.ts";
 import type { Model } from "./catalog.ts";
 import {
   languageModelFor,
@@ -96,6 +96,38 @@ test("OpenCode Go chat/anthropic models resolve to their declared transports", (
     modelId?: string;
   };
   assertEquals(anthropicLm.modelId, "minimax-m3");
+});
+
+test("model options are written into the OpenAI-compatible request body", () => {
+  const provider = builtinProvider("openrouter")!;
+  const base = provider.getModels()[0]!;
+  const model: Model<Api> = {
+    ...base,
+    modelOptions: { sort: "throughput" },
+  };
+  const unwrapped = languageModelFor(model, {
+    apiKey: "test-key",
+    source: "test",
+  }) as unknown as {
+    config?: {
+      transformRequestBody?: (
+        body: Record<string, unknown>,
+      ) => Record<string, unknown>;
+    };
+  };
+  const transform = unwrapped.config?.transformRequestBody;
+  assertEquals(typeof transform, "function");
+  assertEquals(transform?.({ model: model.id }), {
+    model: model.id,
+    provider: { sort: "throughput" },
+  });
+
+  // Without options the compatible request body is left untouched.
+  const plain = languageModelFor(base, {
+    apiKey: "test-key",
+    source: "test",
+  }) as unknown as { config?: { transformRequestBody?: unknown } };
+  assertEquals(plain.config?.transformRequestBody, undefined);
 });
 
 test("reasoningForceOption forces unknown Responses-API models into reasoning mode", () => {

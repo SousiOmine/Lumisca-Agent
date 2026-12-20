@@ -285,3 +285,78 @@ test("ModelCatalog: a superseded fetch cannot overwrite the newer one", async ()
   // The stale response (fetched before the newer one) is dropped.
   assertEquals(enabledOf(store), true);
 });
+
+test("ModelCatalog: a committed model option survives a remount and an older fetch", async () => {
+  let serverOptions: Record<string, string> | undefined;
+  const store = new ModelCatalog(() =>
+    Promise.resolve({
+      providers: [{ id: "openrouter", name: "OpenRouter" }],
+      modelsByProvider: new Map([
+        [
+          "openrouter",
+          [
+            {
+              id: "m1",
+              name: "M1",
+              ...(serverOptions === undefined
+                ? {}
+                : { modelOptions: serverOptions }),
+            },
+          ],
+        ],
+      ]),
+    }),
+  );
+  const optionsOf = () =>
+    store.state("").modelsByProvider.get("openrouter")?.[0]?.modelOptions;
+  store.subscribe("", () => {});
+  await waitLoaded(store);
+  assertEquals(optionsOf(), undefined);
+
+  store.applyModelOptions("", "openrouter", "m1", { sort: "throughput" });
+  assertEquals(optionsOf(), { sort: "throughput" });
+
+  // A fetch that still carries the old value cannot undo the commit.
+  await store.reload("");
+  assertEquals(optionsOf(), { sort: "throughput" });
+
+  serverOptions = { sort: "throughput" };
+  await store.reload("");
+  assertEquals(optionsOf(), { sort: "throughput" });
+
+  // The cleared state is remembered as well: the option reads as its default.
+  store.applyModelOptions("", "openrouter", "m1", {});
+  assertEquals(optionsOf(), {});
+});
+
+test("ModelCatalog: a fetch that changes only a model option is published", async () => {
+  let serverOptions: Record<string, string> | undefined;
+  const store = new ModelCatalog(() =>
+    Promise.resolve({
+      providers: [{ id: "openrouter", name: "OpenRouter" }],
+      modelsByProvider: new Map([
+        [
+          "openrouter",
+          [
+            {
+              id: "m1",
+              name: "M1",
+              ...(serverOptions === undefined
+                ? {}
+                : { modelOptions: serverOptions }),
+            },
+          ],
+        ],
+      ]),
+    }),
+  );
+  store.subscribe("", () => {});
+  await waitLoaded(store);
+  const optionsOf = () =>
+    store.state("").modelsByProvider.get("openrouter")?.[0]?.modelOptions;
+  assertEquals(optionsOf(), undefined);
+
+  serverOptions = { sort: "price" };
+  await store.reload("");
+  assertEquals(optionsOf(), { sort: "price" });
+});
