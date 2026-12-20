@@ -17,7 +17,7 @@
         "@napi-rs/canvas": "1.2.1",
         "@noble/hashes": "2.5.1",
         "@novnc/novnc": "1.7.0",
-        "@opencode-ai/models": "0.0.168",
+        "@opencode-ai/models": "0.0.170",
         "@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
         "@std/tar": "npm:@jsr/std__tar@0.1.10",
         "@std/yaml": "npm:@jsr/std__yaml@1.3.0",
@@ -216,7 +216,7 @@
 
     "@novnc/novnc": ["@novnc/novnc@1.7.0", "", {}, "sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA=="],
 
-    "@opencode-ai/models": ["@opencode-ai/models@0.0.168", "", { "peerDependencies": { "effect": "4.0.0-beta.83" }, "optionalPeers": ["effect"] }, "sha512-deyJG7u47pYo2vOeSJJPRIL1u87iM6FwHlbCot6n/Jg0vmfBZ+K0sfytcUqAsVRv/L2I2mHgPdO+KuBskcusdg=="],
+    "@opencode-ai/models": ["@opencode-ai/models@0.0.170", "", { "peerDependencies": { "effect": "4.0.0-beta.83" }, "optionalPeers": ["effect"] }, "sha512-4cqgYb1P/17Uc1hQuazcYWMGAUh7aNHkOIXc49l46M/vcy8UoH//Nt/vIp8t+24w7sP1as6MekMuBWc5xQ12fw=="],
 
     "@smithy/core": ["@smithy/core@3.42.1", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-j+w0qglaXu1XIrNyhKS/rPr4nMghZ0/xmiVMJnNiWMvAV8JYSLaht8xGMUPMM6FMjfb952H8kuGBvfhwm/t4FQ=="],
 
