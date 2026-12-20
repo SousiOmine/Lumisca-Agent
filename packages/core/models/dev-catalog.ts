@@ -16,6 +16,7 @@ import type { Api } from "../domain/model.ts";
 
 import { THINKING_LEVEL_ORDER } from "../shared/providers.ts";
 import { buildProvider, envApiKeyAuth } from "./custom.ts";
+import { directProviders } from "./direct-providers.ts";
 
 /**
  * The built-in provider/model catalog, derived from models.dev (the
@@ -57,6 +58,9 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "huggingface",
   "openrouter",
   "fireworks-ai",
+  "modal",
+  "cheaperinference",
+  "opengateway",
 ];
 
 /** First-party providers with a native @ai-sdk/* package we install. A
@@ -358,15 +362,15 @@ export function builtinProvider(
   source: ProviderMap = snapshot.providers,
 ): Provider | undefined {
   const p: DevProvider | undefined = source[id];
-  if (p === undefined) return undefined;
-  return toLumiscaProvider(id, p);
+  if (p !== undefined) return toLumiscaProvider(id, p);
+  return directProviders().find((provider) => provider.id === id);
 }
 
 /** Every models.dev provider in the allow-list, freshly constructed. */
 export function builtinProviders(
   source: ProviderMap = snapshot.providers,
 ): Provider[] {
-  return buildCatalogProviders(source);
+  return allBuiltinProviders(source);
 }
 
 /** Build Lumisca providers from a models.dev provider map (live, cached,
@@ -382,6 +386,17 @@ export function buildCatalogProviders(source: ProviderMap): Provider[] {
     if (p === undefined) continue;
     const built = toLumiscaProvider(id, p);
     if (built !== undefined) out.push(built);
+  }
+  return out;
+}
+
+/** Converted to Lumisca providers: the models.dev catalog plus the
+ * hand-shipped ones models.dev does not list yet. */
+export function allBuiltinProviders(source: ProviderMap): Provider[] {
+  const out = buildCatalogProviders(source);
+  const seen = new Set(out.map((p) => p.id));
+  for (const provider of directProviders()) {
+    if (!seen.has(provider.id)) out.push(provider);
   }
   return out;
 }

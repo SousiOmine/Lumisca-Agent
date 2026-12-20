@@ -202,7 +202,9 @@ test("saveCachedCatalog is a no-op without a directory", () =>
   }));
 
 test("buildCatalogProviders maps a foreign provider map like the snapshot path", () => {
-  const fromSnapshot = builtinProviders();
+  const fromSnapshot = builtinProviders().filter(
+    (p) => snapshot.providers[p.id] !== undefined,
+  );
   const fromLive = buildCatalogProviders(snapshot.providers);
   assertEquals(
     fromLive.map((p) => p.id),

@@ -13,7 +13,7 @@ import {
 import { chatgptProvider } from "./chatgpt/provider.ts";
 import { type EnvReader, loadCustomProviders } from "./custom.ts";
 import {
-  buildCatalogProviders,
+  allBuiltinProviders,
   builtinProviders,
   DEV_PROVIDER_IDS,
 } from "./dev-catalog.ts";
@@ -188,7 +188,7 @@ export class CatalogStore {
       ...this.userProviderIds,
     ]);
     const rebuilt = new Map(
-      buildCatalogProviders(source.providers).map((p) => [p.id, p] as const),
+      allBuiltinProviders(source.providers).map((p) => [p.id, p] as const),
     );
     for (const id of DEV_PROVIDER_IDS) {
       if (previousCustomIds.has(id)) {

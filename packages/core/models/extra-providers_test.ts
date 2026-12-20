@@ -540,5 +540,78 @@ test("extra providers resolve their env API keys", async () => {
   }
 });
 
+const MODAL_PROVIDER_ID = "modal";
+const MODAL_BASE_URL = "https://inference.us-west.modal.direct/v1";
+const CHEAPER_INFERENCE_PROVIDER_ID = "cheaperinference";
+const CHEAPER_INFERENCE_BASE_URL = "https://api.cheaperinference.com/v1";
+const OPENGATEWAY_PROVIDER_ID = "opengateway";
+const OPENGATEWAY_BASE_URL = "https://apis.opengateway.ai/v1";
+
+test("Modal, Cheaper Inference and OpenGateway are registered", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(MODAL_PROVIDER_ID), true);
+  assertEquals(ids.includes(CHEAPER_INFERENCE_PROVIDER_ID), true);
+  assertEquals(ids.includes(OPENGATEWAY_PROVIDER_ID), true);
+
+  const modal = builtinProvider(MODAL_PROVIDER_ID)!;
+  assertEquals(modal.baseUrl, MODAL_BASE_URL);
+  assert(modal.getModels().length > 0);
+
+  const cheaper = builtinProvider(CHEAPER_INFERENCE_PROVIDER_ID)!;
+  assertEquals(cheaper.baseUrl, CHEAPER_INFERENCE_BASE_URL);
+  assert(cheaper.getModels().length > 0);
+  for (const model of cheaper.getModels()) {
+    assertEquals(model.api, "openai-completions");
+    assertEquals(model.provider, CHEAPER_INFERENCE_PROVIDER_ID);
+  }
+  const haiku = cheaper.getModels().find((m) => m.id === "claude-haiku-4.5")!;
+  assertEquals(haiku.contextWindow, 200000);
+  assertEquals(haiku.maxTokens, 64000);
+  assertEquals(haiku.input, ["text", "image"]);
+  assertEquals(haiku.reasoning, true);
+  assertEquals(haiku.cost?.input, 0.65);
+  assertEquals(haiku.cost?.output, 3.25);
+
+  const gateway = builtinProvider(OPENGATEWAY_PROVIDER_ID)!;
+  assertEquals(gateway.baseUrl, OPENGATEWAY_BASE_URL);
+  assert(gateway.getModels().length > 0);
+  const responses = gateway
+    .getModels()
+    .filter((m) => m.api === "openai-responses");
+  assert(responses.length > 0, "expected Responses-only models");
+  for (const model of responses) {
+    assertEquals(model.compat?.forceReasoning, true, model.id);
+  }
+  for (const model of gateway
+    .getModels()
+    .filter((m) => m.api === "openai-completions")) {
+    assertEquals(model.compat, undefined, model.id);
+  }
+});
+
+test("Modal, Cheaper Inference and OpenGateway resolve their env API keys", async () => {
+  const core = forTestingCore(
+    [],
+    envOf({
+      MODAL_PROXY_TOKEN: "modal-env-key",
+      CHEAPER_INFERENCE_API_KEY: "ci-env-key",
+      OPENGATEWAY_API_KEY: "og-env-key",
+    }),
+  );
+  try {
+    for (const [id, source] of [
+      [MODAL_PROVIDER_ID, "MODAL_PROXY_TOKEN"],
+      [CHEAPER_INFERENCE_PROVIDER_ID, "CHEAPER_INFERENCE_API_KEY"],
+      [OPENGATEWAY_PROVIDER_ID, "OPENGATEWAY_API_KEY"],
+    ] as const) {
+      assertEquals(await core.services.models.hasProviderAuth(id), true);
+      const check = await core.services.models.checkAuth(id);
+      assertEquals(check?.source, source);
+    }
+  } finally {
+    core.close();
+  }
+});
+
 // (completions compat narrowing is exercised in the DeepInfra/ClinePass
 // shape tests above; models.dev models do not carry a compat map.)
