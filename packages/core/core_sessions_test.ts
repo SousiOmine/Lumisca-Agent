@@ -324,6 +324,58 @@ test("model enablement is persisted", () => {
   core.close();
 });
 
+test("a provider's chosen models are enabled and the rest stay disabled", () => {
+  const faux = fauxProvider({
+    models: [
+      { id: "first", input: ["text"] },
+      { id: "second", input: ["text"] },
+      { id: "third", input: ["text"] },
+    ],
+  });
+  const core = forTestingCore([faux.provider]);
+  const providerId = faux.provider.id;
+
+  // Existing providers keep the enabled default until a set is chosen.
+  assertEquals(core.services.models.isModelEnabled(providerId, "first"), true);
+  assertEquals(core.services.models.isModelEnabled(providerId, "second"), true);
+
+  core.services.models.setModelsEnabled(providerId, ["second"]);
+  assertEquals(core.services.models.isModelEnabled(providerId, "first"), false);
+  assertEquals(core.services.models.isModelEnabled(providerId, "second"), true);
+  assertEquals(core.services.models.isModelEnabled(providerId, "third"), false);
+  assertEquals(
+    core.services.models
+      .listModelsDetailed(providerId)
+      .map((m) => [m.id, m.enabled]),
+    [
+      ["first", false],
+      ["second", true],
+      ["third", false],
+    ],
+  );
+
+  // One-off toggles work against the disabled provider default too.
+  core.services.models.setModelEnabled(providerId, "third", true);
+  core.services.models.setModelEnabled(providerId, "second", false);
+  assertEquals(
+    core.services.models.isModelEnabled(providerId, "second"),
+    false,
+  );
+  assertEquals(core.services.models.isModelEnabled(providerId, "third"), true);
+
+  // Replacing the set disables what was enabled before and rejects ids the
+  // provider does not have.
+  core.services.models.setModelsEnabled(providerId, ["first"]);
+  assertEquals(core.services.models.isModelEnabled(providerId, "first"), true);
+  assertEquals(core.services.models.isModelEnabled(providerId, "third"), false);
+  assertThrows(() =>
+    core.services.models.setModelsEnabled(providerId, ["missing"]),
+  );
+  assertEquals(core.services.models.isModelEnabled(providerId, "first"), true);
+
+  core.close();
+});
+
 test("startPrompt steers a prompt sent while streaming", async () => {
   const { core, faux, providerId, modelId } = setup();
   const { ws } = await makeWorkspace(core);

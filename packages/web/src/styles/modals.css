@@ -198,6 +198,19 @@
   accent-color: var(--text-dim);
 }
 
+/* Model selection rows are labels inside the settings dialog. The dialog's
+ * generic label rule stacks its children; a row keeps them on one line. */
+.modal label.model-select-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+}
+
+.model-select-item input[type="checkbox"] {
+  flex: none;
+}
+
 .model-item:hover {
   background: var(--surface-2);
 }

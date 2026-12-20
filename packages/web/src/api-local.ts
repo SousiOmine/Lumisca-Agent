@@ -395,6 +395,12 @@ export const api = {
       `/api/providers/${providerId}/models/${encodeURIComponent(modelId)}`,
       { method: "PUT", body: JSON.stringify({ enabled }) },
     ),
+  /** Replace a provider's enabled models; the rest start disabled. */
+  setModelsEnabled: (providerId: string, models: string[]) =>
+    request<{ ok: boolean }>(
+      `/api/providers/${encodeURIComponent(providerId)}/models/enabled`,
+      { method: "PUT", body: JSON.stringify({ models }) },
+    ),
   /** Store a model's provider options (see shared/model-options.ts); the
    * response carries the values as stored, the default choice omitted. */
   setModelOptions: (

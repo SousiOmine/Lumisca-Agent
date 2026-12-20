@@ -34,6 +34,8 @@ export interface ProviderApi {
   listProviders(): readonly Provider[];
   listModelsDetailed(providerId: string): ModelInfo[];
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): void;
+  /** Replace the provider's enabled set; every other model becomes disabled. */
+  setModelsEnabled(providerId: string, modelIds: string[]): void;
   setModelThinkingLevel(
     providerId: string,
     modelId: string,
@@ -213,6 +215,21 @@ export function providerRoutes(core: ProviderApi): ProviderRoutes {
       status,
       providerCount: core.listProviders().length,
     });
+  });
+
+  // Static segment before `:modelId`: Hono answers the first matching route,
+  // and a model id literally named "enabled" must not shadow the bulk set.
+  app.put("/providers/:id/models/enabled", async (c) => {
+    const body = await parseBody<{ models?: unknown }>(c);
+    const models = body?.models;
+    if (
+      !Array.isArray(models) ||
+      !models.every((id): id is string => typeof id === "string")
+    ) {
+      throw new AppError("models (string[]) is required", 400);
+    }
+    core.setModelsEnabled(c.req.param("id"), models);
+    return c.json({ ok: true });
   });
 
   app.put("/providers/:id/models/:modelId", async (c) => {

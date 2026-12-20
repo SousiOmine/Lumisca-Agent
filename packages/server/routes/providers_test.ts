@@ -64,6 +64,10 @@ class FakeProviderApi implements ProviderApi {
     return [];
   }
   setModelEnabled(): void {}
+  modelsEnabledCalls: Array<{ providerId: string; models: string[] }> = [];
+  setModelsEnabled(providerId: string, models: string[]): void {
+    this.modelsEnabledCalls.push({ providerId, models });
+  }
   setModelThinkingLevel(): string {
     return "off";
   }
@@ -589,4 +593,26 @@ test("POST /providers/catalog/refresh refreshes and reports", async () => {
   assertEquals(fake.refreshCalls, 1);
   assertEquals(body.status.source, "live");
   assertEquals(body.providerCount, 2);
+});
+
+test("PUT /providers/:id/models/enabled replaces the enabled set", async () => {
+  const fake = new FakeProviderApi();
+  const app = makeApp(fake);
+  const res = await app.request("/providers/openai/models/enabled", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ models: ["m1", "m2"] }),
+  });
+  assertEquals(res.status, 200);
+  assertEquals(fake.modelsEnabledCalls, [
+    { providerId: "openai", models: ["m1", "m2"] },
+  ]);
+
+  const invalid = await app.request("/providers/openai/models/enabled", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ models: "m1" }),
+  });
+  assertEquals(invalid.status, 400);
+  assertEquals(fake.modelsEnabledCalls.length, 1);
 });

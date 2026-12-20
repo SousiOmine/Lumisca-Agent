@@ -100,9 +100,31 @@ export class ModelService {
   }
 
   /** Enable or disable a model for the UI. Disabled models are hidden
-   * from model pickers. Enabled is the default (nothing stored). */
+   * from model pickers. A model without a stored flag follows its
+   * provider's default. */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): void {
     this.models.setModelEnabled(providerId, modelId, enabled);
+  }
+
+  /** Replace a provider's enabled set with the given model ids. Every other
+   * model of the provider is disabled, and models added to the catalog
+   * later stay disabled. Unknown ids are rejected so a client typo cannot
+   * persist a dead enablement row. */
+  setModelsEnabled(providerId: string, modelIds: readonly string[]): void {
+    const provider = this.models.getProvider(providerId);
+    if (provider === undefined) {
+      throw new CoreError(`Provider not found: ${providerId}`, "not_found");
+    }
+    const known = new Set(this.models.getModels(providerId).map((m) => m.id));
+    for (const modelId of modelIds) {
+      if (!known.has(modelId)) {
+        throw new CoreError(
+          `Unknown model for ${providerId}: ${modelId}`,
+          "invalid",
+        );
+      }
+    }
+    this.models.setModelsEnabled(providerId, modelIds);
   }
 
   isModelEnabled(providerId: string, modelId: string): boolean {

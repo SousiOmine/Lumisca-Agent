@@ -308,9 +308,16 @@ export const ACP_AGENTS_PREFIX = "acp_agents:agent:";
  * bound to. */
 export const ACP_CONVERSATIONS_PREFIX = "acp_conversations:";
 
-/** Prefix of the per-model enablement key (`model_enabled:<provider>:<model>`);
- * the value is "1" for enabled, absent for the default. */
+/** Prefix of the per-model enablement key (`model_enabled:<provider>:<model>`).
+ * "1" enables the model and "0" disables it; absent follows the provider's
+ * default (see MODEL_ENABLED_DEFAULT_PREFIX). */
 export const MODEL_ENABLED_PREFIX = "model_enabled:";
+
+/** Prefix of the per-provider default enablement key
+ * (`model_enabled_default:<provider>`). "0" means a model of the provider is
+ * disabled unless explicitly enabled; absent means enabled, the legacy
+ * default. Written when a provider's models are chosen for the first time. */
+export const MODEL_ENABLED_DEFAULT_PREFIX = "model_enabled_default:";
 
 /** Prefix of the per-model thinking-level key
  * (`model_thinking:<provider>:<model>`). */

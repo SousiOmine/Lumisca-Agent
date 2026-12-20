@@ -26,6 +26,7 @@ import {
 } from "./settings/categories.ts";
 import { ExperimentalPanel } from "./settings/ExperimentalPanel.tsx";
 import { McpList } from "./settings/McpList.tsx";
+import { ModelSelection } from "./settings/ModelSelection.tsx";
 import { ModelsPage } from "./settings/ModelsPage.tsx";
 import { NotificationsPanel } from "./settings/NotificationsPanel.tsx";
 import { OverviewPanel } from "./settings/OverviewPanel.tsx";
@@ -93,6 +94,7 @@ type ProvidersView =
   | { kind: "list" }
   | { kind: "add" }
   | { kind: "detail"; providerId: string; from: "list" | "add" }
+  | { kind: "modelSelection"; providerId: string }
   | { kind: "addUser" }
   | { kind: "editUser"; providerId: string };
 
@@ -217,6 +219,17 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
               onEditUser={(providerId) =>
                 setProvidersView({ kind: "editUser", providerId })
               }
+              onModelsToSelect={(providerId) =>
+                setProvidersView({ kind: "modelSelection", providerId })
+              }
+            />
+          );
+        case "modelSelection":
+          return (
+            <ModelSelection
+              providerId={providersView.providerId}
+              onBack={() => setProvidersView({ kind: "list" })}
+              onDone={() => setProvidersView({ kind: "list" })}
             />
           );
         case "addUser":
@@ -224,13 +237,13 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
             <AddUserProviderForm
               mode="create"
               onBack={() => setProvidersView({ kind: "list" })}
-              onDone={() => {
+              onDone={(providerId) => {
                 userProviders.reload();
                 // The new provider must become pickable (and its sessions
                 // sendable) without a page reload: the catalog store is what
                 // every picker and the composer's send gate read.
                 reloadCatalog();
-                setProvidersView({ kind: "list" });
+                setProvidersView({ kind: "modelSelection", providerId });
               }}
             />
           );

@@ -52,11 +52,15 @@ export function ProviderDetail({
   onBack,
   onDone,
   onEditUser,
+  onModelsToSelect,
 }: {
   providerId: string;
   onBack: () => void;
   onDone: () => void;
   onEditUser?: (providerId: string) => void;
+  /** Called when this provider becomes configured for the first time, so
+   * the host can open the model selection screen. */
+  onModelsToSelect?: (providerId: string) => void;
 }) {
   const t = useT();
   const { providers, reload: reloadProviders } = useProviderModels("");
@@ -78,6 +82,7 @@ export function ProviderDetail({
   const [loginFlow, setLoginFlow] = useState<LoginFlow | undefined>();
   const [loginBusy, setLoginBusy] = useState(false);
   const [promptValue, setPromptValue] = useState("");
+  const configuredBeforeLogin = useRef(false);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const credentialFile = useRef<HTMLInputElement | null>(null);
@@ -166,6 +171,9 @@ export function ProviderDetail({
     setLoginFlow(undefined);
     load().catch((e) => setError(errorMessage(e)));
     reloadProviders();
+    if (status === "done" && !configuredBeforeLogin.current) {
+      onModelsToSelect?.(providerId);
+    }
   }, [loginFlow?.snapshot?.status]);
 
   const saveKey = async () => {
@@ -173,6 +181,7 @@ export function ProviderDetail({
     setSavingKey(true);
     setError(undefined);
     try {
+      const before = await api.providerAuth(providerId);
       await api.setApiKey(providerId, key.trim());
       setKey("");
       flashSaved();
@@ -182,6 +191,7 @@ export function ProviderDetail({
       // gate, so the change must reach it now (login/logout reload it for
       // the same reason).
       reloadProviders();
+      if (!before.configured) onModelsToSelect?.(providerId);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -194,6 +204,9 @@ export function ProviderDetail({
     setError(undefined);
     setNotice(undefined);
     try {
+      configuredBeforeLogin.current = (
+        await api.providerAuth(providerId)
+      ).configured;
       const { sessionId } = await api.providerLogin(providerId, method);
       setLoginFlow({ sessionId, snapshot: undefined });
     } catch (e) {
@@ -282,10 +295,12 @@ export function ProviderDetail({
       } catch {
         throw new Error(t("settings.provider.importInvalid"));
       }
+      const before = await api.providerAuth(providerId);
       await api.providerCredentialImport(providerId, parsed);
       setNotice(t("settings.provider.importDone"));
       await load();
       reloadProviders();
+      if (!before.configured) onModelsToSelect?.(providerId);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

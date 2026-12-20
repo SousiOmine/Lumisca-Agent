@@ -8,6 +8,7 @@ import {
 } from "../../providers.ts";
 import { AddProviderFlow } from "../settings/AddProviderFlow.tsx";
 import { AddUserProviderForm } from "../settings/AddUserProviderForm.tsx";
+import { ModelSelection } from "../settings/ModelSelection.tsx";
 import { ProviderDetail } from "../settings/ProviderDetail.tsx";
 import { ProviderRow } from "../settings/ProviderRow.tsx";
 
@@ -32,6 +33,7 @@ type View =
   | { kind: "common" }
   | { kind: "catalog" }
   | { kind: "detail"; providerId: string; from: "common" | "catalog" }
+  | { kind: "modelSelection"; providerId: string }
   | { kind: "addUser" };
 
 /**
@@ -60,6 +62,18 @@ export function ProviderStep() {
         providerId={view.providerId}
         onBack={() => setView({ kind: view.from })}
         onDone={() => setView({ kind: view.from })}
+        onModelsToSelect={(providerId) =>
+          setView({ kind: "modelSelection", providerId })
+        }
+      />
+    );
+  }
+  if (view.kind === "modelSelection") {
+    return (
+      <ModelSelection
+        providerId={view.providerId}
+        onBack={() => setView({ kind: "common" })}
+        onDone={() => setView({ kind: "common" })}
       />
     );
   }
@@ -68,13 +82,13 @@ export function ProviderStep() {
       <AddUserProviderForm
         mode="create"
         onBack={() => setView({ kind: "catalog" })}
-        onDone={() => {
+        onDone={(providerId) => {
           // Same reloads as the settings dialog's create flow: the new
           // provider has to reach the catalog store before the list (and the
           // model step after it) reads it.
           reloadUserProviders();
           reloadCatalog();
-          setView({ kind: "common" });
+          setView({ kind: "modelSelection", providerId });
         }}
       />
     );

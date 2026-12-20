@@ -291,9 +291,15 @@ export class ModelManager {
   }
 
   /** Enable or disable a model for the UI. Disabled models are hidden
-   * from model pickers. Enabled is the default (nothing stored). */
+   * from model pickers. A model without a stored flag follows its
+   * provider's default (see ModelEnablement). */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): void {
     this.enablement.set(providerId, modelId, enabled);
+  }
+
+  /** Replace a provider's enabled set; the remaining models start disabled. */
+  setModelsEnabled(providerId: string, modelIds: readonly string[]): void {
+    this.enablement.setEnabledModels(providerId, modelIds);
   }
 
   isModelEnabled(providerId: string, modelId: string): boolean {

@@ -609,6 +609,32 @@ export const settings = {
     en: "Failed to save: {error}",
   },
 
+  // --- choose models after a provider is connected -------------------------
+  "settings.modelSelect.title": {
+    ja: "有効にするモデルを選択",
+    en: "Choose models to enable",
+  },
+  "settings.modelSelect.description": {
+    ja: "「{provider}」で使うモデルを選んでください。選んだモデルだけが、セッションの切り替え候補に表示されます。",
+    en: "Choose the models to use with {provider}. Only the selected models appear in session model pickers.",
+  },
+  "settings.modelSelect.save": {
+    ja: "{count}件を有効にする",
+    en: "Enable selected ({count})",
+  },
+  "settings.modelSelect.later": {
+    ja: "後で選ぶ",
+    en: "Choose later",
+  },
+  "settings.modelSelect.hint": {
+    ja: "後から設定の「モデル設定」で変更できます。",
+    en: "You can change this later in Models settings.",
+  },
+  "settings.modelSelect.noModels": {
+    ja: "選択できるモデルがありません",
+    en: "No models are available to choose",
+  },
+
   // --- per-model provider options (shared/model-options.ts) -----------------
   "settings.model.option.sort.label": {
     ja: "優先オプション",

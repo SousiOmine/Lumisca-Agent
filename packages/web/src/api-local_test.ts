@@ -304,6 +304,13 @@ const PROVIDER_CASES: Case[] = [
     body: '{"enabled":true}',
   },
   {
+    name: "setModelsEnabled",
+    method: "PUT",
+    path: "/api/providers/anthropic/models/enabled",
+    call: () => api.setModelsEnabled("anthropic", ["claude-3-5"]),
+    body: '{"models":["claude-3-5"]}',
+  },
+  {
     // Model ids of OpenAI-compatible providers contain "/" (openrouter's
     // "anthropic/claude-sonnet-4"), so the segment must be escaped to stay
     // one segment.
