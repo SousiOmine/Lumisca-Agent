@@ -242,15 +242,14 @@ export class LumiscaModels {
       this.providers.get(providerId) ?? retiredProviderFor?.(providerId);
     if (provider === undefined) return undefined;
     const credential = await this.credentials?.read(providerId);
-    const result = await provider.resolveCredential({
-      credential,
-      env: this.env(),
-    });
+    const env = this.env();
+    const result = await provider.resolveCredential({ credential, env });
     if (result === undefined) return undefined;
     return {
       apiKey: result.auth.apiKey,
       source: result.source ?? "stored",
       ...(result.headers !== undefined ? { headers: result.headers } : {}),
+      env,
     };
   }
 }

@@ -29,6 +29,10 @@ export interface ResolvedApiKey {
    * account id). They win over the model's static headers: a catalog entry
    * cannot know which account is signed in. */
   headers?: Record<string, string>;
+  /** Environment the provider resolved its credential against, used to
+   * fill `${VAR}` placeholders in the model's base URL (Cloudflare's
+   * account-scoped endpoints). */
+  env?: Record<string, string | undefined>;
 }
 
 /** Build the Vercel provider settings common to every factory from a model's
@@ -51,10 +55,28 @@ function settingsFor(
   }
   return {
     apiKey: key.apiKey,
-    baseURL: model.baseUrl,
+    baseURL: expandBaseUrl(model.baseUrl, key.env),
     headers: Object.keys(headers).length > 0 ? headers : undefined,
     name: `${model.provider}:${model.id}`,
   };
+}
+
+/** Fill `${NAME}` placeholders in a catalog base URL from the provider's
+ * environment. A missing value leaves the placeholder so the request fails
+ * with the unresolved URL rather than hitting a guessed account. */
+export function expandBaseUrl(
+  baseUrl: string | undefined,
+  env: Record<string, string | undefined> | undefined,
+): string | undefined {
+  if (baseUrl === undefined || env === undefined) return baseUrl;
+  return baseUrl.replace(
+    /\${([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}/g,
+    (match, name: string, fallback: string | undefined) => {
+      const value = env[name];
+      if (value !== undefined && value.length > 0) return value;
+      return fallback ?? match;
+    },
+  );
 }
 
 /**
@@ -124,7 +146,7 @@ function compatibleSettings(
 ) {
   return createOpenAICompatible({
     name: settings.name,
-    baseURL: model.baseUrl ?? "https://api.openai.com/v1",
+    baseURL: settings.baseURL ?? "https://api.openai.com/v1",
     apiKey: settings.apiKey,
     headers: settings.headers,
     // Tool results keep their image blocks as image parts of the tool

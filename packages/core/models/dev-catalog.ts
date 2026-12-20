@@ -61,6 +61,13 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "modal",
   "cheaperinference",
   "opengateway",
+  "baseten",
+  "crusoe",
+  "prime",
+  "morph",
+  "vercel",
+  "cloudflare-workers-ai",
+  "cloudflare-ai-gateway",
 ];
 
 /** First-party providers with a native @ai-sdk/* package we install. A
@@ -126,6 +133,21 @@ const KNOWN_BASE_URLS: Record<string, string> = {
   groq: "https://api.groq.com/openai/v1",
   xai: "https://api.x.ai/v1",
   cerebras: "https://api.cerebras.ai/v1",
+  vercel: "https://ai-gateway.vercel.sh/v1",
+  "cloudflare-ai-gateway":
+    "https://gateway.ai.cloudflare.com/v1/${CLOUDFLARE_ACCOUNT_ID}/${CLOUDFLARE_GATEWAY_ID:-default}/compat",
+};
+
+/** Providers whose models all take the gateway's OpenAI-compatible surface,
+ * whatever transport models.dev names per model. Cloudflare AI Gateway's
+ * unified endpoint accepts every model as provider/model. */
+const OPENAI_COMPATIBLE_GATEWAYS = new Set(["cloudflare-ai-gateway"]);
+
+/** Providers whose models.dev env list names a non-secret configuration
+ * variable beside the key; only the key may resolve as the API key. */
+const API_KEY_ENV_VARS: Record<string, readonly string[]> = {
+  "cloudflare-workers-ai": ["CLOUDFLARE_API_KEY"],
+  "cloudflare-ai-gateway": ["CLOUDFLARE_API_TOKEN"],
 };
 
 /** Map a models.dev provider/model to a Lumisca api string. */
@@ -239,6 +261,7 @@ function thinkingLevelMapFor(
  * on top: an image/audio-only model has no reply to render. */
 function isAgentModel(m: DevModel): boolean {
   if (m.tool_call !== true) return false;
+  if (m.type === "realtime") return false;
   // The output rule is unchanged from before the tool-calling gate: a
   // model whose output modalities models.dev does not publish stays
   // eligible, one known to lack text does not.
@@ -264,14 +287,21 @@ function toLumiscaModel(
           cacheWrite: (m.cost as { cache_write?: number }).cache_write ?? 0,
         }
       : undefined;
-  const route = geminiNativeRoute(providerId, m.id);
-  const api = route?.api ?? apiFor(providerId, providerNpm, m);
+  const compatibleGateway = OPENAI_COMPATIBLE_GATEWAYS.has(providerId);
+  const route = compatibleGateway
+    ? undefined
+    : geminiNativeRoute(providerId, m.id);
+  const api = compatibleGateway
+    ? "openai-completions"
+    : (route?.api ?? apiFor(providerId, providerNpm, m));
   return {
     id: m.id,
     name: m.name,
     api,
     provider: providerId,
-    baseUrl: route?.baseUrl ?? m.provider?.api ?? providerBaseUrl,
+    baseUrl: compatibleGateway
+      ? providerBaseUrl
+      : (route?.baseUrl ?? m.provider?.api ?? providerBaseUrl),
     reasoning: m.reasoning,
     input: input.length > 0 ? input : ["text"],
     cost,
@@ -345,11 +375,12 @@ function toLumiscaProvider(id: string, p: DevProvider): Provider | undefined {
   const env = Array.isArray(p.env)
     ? p.env.filter((e): e is string => typeof e === "string")
     : [];
+  const authEnv = API_KEY_ENV_VARS[id] ?? env;
   return buildProvider({
     id,
     name,
     baseUrl,
-    auth: envApiKeyAuth(`${name} API key`, env),
+    auth: envApiKeyAuth(`${name} API key`, [...authEnv]),
     models,
   });
 }

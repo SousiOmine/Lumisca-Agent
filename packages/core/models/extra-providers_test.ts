@@ -613,5 +613,110 @@ test("Modal, Cheaper Inference and OpenGateway resolve their env API keys", asyn
   }
 });
 
+const BASETEN_PROVIDER_ID = "baseten";
+const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
+const CRUSOE_PROVIDER_ID = "crusoe";
+const CRUSOE_BASE_URL = "https://api.inference.crusoecloud.com/v1";
+const PRIME_PROVIDER_ID = "prime";
+const PRIME_BASE_URL = "https://api.pinference.ai/api/v1";
+const MORPH_PROVIDER_ID = "morph";
+const MORPH_BASE_URL = "https://api.morphllm.com/v1";
+const VERCEL_PROVIDER_ID = "vercel";
+const VERCEL_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+const CLOUDFLARE_WORKERS_AI_PROVIDER_ID = "cloudflare-workers-ai";
+const CLOUDFLARE_WORKERS_AI_BASE_URL =
+  "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1";
+const CLOUDFLARE_AI_GATEWAY_PROVIDER_ID = "cloudflare-ai-gateway";
+const CLOUDFLARE_AI_GATEWAY_BASE_URL =
+  "https://gateway.ai.cloudflare.com/v1/${CLOUDFLARE_ACCOUNT_ID}/${CLOUDFLARE_GATEWAY_ID:-default}/compat";
+
+test("Baseten, Crusoe, Prime Inference, Morph, Vercel and Cloudflare are registered", () => {
+  const providers = builtinProviders();
+  const ids = new Set(providers.map((p) => p.id));
+  for (const id of [
+    BASETEN_PROVIDER_ID,
+    CRUSOE_PROVIDER_ID,
+    PRIME_PROVIDER_ID,
+    MORPH_PROVIDER_ID,
+    VERCEL_PROVIDER_ID,
+    CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+    CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
+  ]) {
+    assertEquals(ids.has(id), true, id);
+  }
+
+  for (const [id, baseUrl] of [
+    [BASETEN_PROVIDER_ID, BASETEN_BASE_URL],
+    [CRUSOE_PROVIDER_ID, CRUSOE_BASE_URL],
+    [PRIME_PROVIDER_ID, PRIME_BASE_URL],
+    [MORPH_PROVIDER_ID, MORPH_BASE_URL],
+    [VERCEL_PROVIDER_ID, VERCEL_BASE_URL],
+    [CLOUDFLARE_WORKERS_AI_PROVIDER_ID, CLOUDFLARE_WORKERS_AI_BASE_URL],
+    [CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, CLOUDFLARE_AI_GATEWAY_BASE_URL],
+  ] as const) {
+    const provider = builtinProvider(id)!;
+    assertEquals(provider.baseUrl, baseUrl, id);
+    assert(provider.getModels().length > 0, id);
+    assertEquals(provider.auth.apiKey !== undefined, true, id);
+  }
+
+  // Vercel's live/realtime models need the Realtime API, not chat
+  // completions, so the agent catalog leaves them out.
+  const vercel = builtinProvider(VERCEL_PROVIDER_ID)!;
+  for (const model of vercel.getModels()) {
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.baseUrl, VERCEL_BASE_URL, model.id);
+  }
+  assertEquals(
+    vercel.getModels().some((m) => m.id.includes("realtime")),
+    false,
+  );
+
+  // Cloudflare AI Gateway's unified endpoint takes provider/model ids on
+  // the OpenAI-compatible surface for every model.
+  const gateway = builtinProvider(CLOUDFLARE_AI_GATEWAY_PROVIDER_ID)!;
+  for (const model of gateway.getModels()) {
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.baseUrl, CLOUDFLARE_AI_GATEWAY_BASE_URL, model.id);
+  }
+  const workers = builtinProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)!;
+  for (const model of workers.getModels()) {
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.baseUrl, CLOUDFLARE_WORKERS_AI_BASE_URL, model.id);
+  }
+});
+
+test("Baseten, Crusoe, Prime Inference, Morph, Vercel and Cloudflare resolve their env API keys", async () => {
+  const core = forTestingCore(
+    [],
+    envOf({
+      BASETEN_API_KEY: "baseten-key",
+      CRUSOE_API_KEY: "crusoe-key",
+      PRIME_API_KEY: "prime-key",
+      MORPH_API_KEY: "morph-key",
+      AI_GATEWAY_API_KEY: "vercel-key",
+      CLOUDFLARE_API_KEY: "cf-workers-key",
+      CLOUDFLARE_API_TOKEN: "cf-gateway-key",
+    }),
+  );
+  try {
+    for (const [id, source] of [
+      [BASETEN_PROVIDER_ID, "BASETEN_API_KEY"],
+      [CRUSOE_PROVIDER_ID, "CRUSOE_API_KEY"],
+      [PRIME_PROVIDER_ID, "PRIME_API_KEY"],
+      [MORPH_PROVIDER_ID, "MORPH_API_KEY"],
+      [VERCEL_PROVIDER_ID, "AI_GATEWAY_API_KEY"],
+      [CLOUDFLARE_WORKERS_AI_PROVIDER_ID, "CLOUDFLARE_API_KEY"],
+      [CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, "CLOUDFLARE_API_TOKEN"],
+    ] as const) {
+      assertEquals(await core.services.models.hasProviderAuth(id), true, id);
+      const check = await core.services.models.checkAuth(id);
+      assertEquals(check?.source, source, id);
+    }
+  } finally {
+    core.close();
+  }
+});
+
 // (completions compat narrowing is exercised in the DeepInfra/ClinePass
 // shape tests above; models.dev models do not carry a compat map.)

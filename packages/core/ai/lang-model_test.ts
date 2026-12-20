@@ -4,6 +4,7 @@ import type { Api } from "../domain/model.ts";
 import { builtinProvider, opencodeGoProvider } from "../models/dev-catalog.ts";
 import type { Model } from "./catalog.ts";
 import {
+  expandBaseUrl,
   languageModelFor,
   sessionHeadersFor,
   toolResultTakesImages,
@@ -17,6 +18,39 @@ const openaiModel: Model<Api> = {
   api: "openai-completions",
   provider: "openai",
 };
+
+test("base URL environment placeholders resolve from the provider env", () => {
+  assertEquals(
+    expandBaseUrl("https://api.example/accounts/${ACCOUNT_ID}/ai/v1", {
+      ACCOUNT_ID: "acct-1",
+    }),
+    "https://api.example/accounts/acct-1/ai/v1",
+  );
+  // An unresolved placeholder stays as written instead of hitting a guessed
+  // account.
+  assertEquals(
+    expandBaseUrl("https://api.example/accounts/${ACCOUNT_ID}/ai/v1", {}),
+    "https://api.example/accounts/${ACCOUNT_ID}/ai/v1",
+  );
+  assertEquals(
+    expandBaseUrl("https://api.example/${GATEWAY:-default}/v1", {}),
+    "https://api.example/default/v1",
+  );
+  assertEquals(expandBaseUrl(undefined, {}), undefined);
+});
+
+test("Cloudflare Workers AI builds its account URL from the resolved env", () => {
+  const model = builtinProvider("cloudflare-workers-ai")!.getModels()[0]!;
+  const lm = languageModelFor(model, {
+    apiKey: "test-key",
+    source: "test",
+    env: { CLOUDFLARE_ACCOUNT_ID: "acct-1" },
+  }) as unknown as { config?: { url?: (p: { path: string }) => string } };
+  assertEquals(
+    lm.config?.url?.({ path: "/chat/completions" }),
+    "https://api.cloudflare.com/client/v4/accounts/acct-1/ai/v1/chat/completions",
+  );
+});
 
 test("sessionHeadersFor sends the conversation id as x-opencode-session for OpenCode Go", () => {
   // The model comes from the real models.dev catalog so the test also
