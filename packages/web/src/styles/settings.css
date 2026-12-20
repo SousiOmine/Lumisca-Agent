@@ -1277,12 +1277,26 @@ button.provider-row-body:hover .provider-row-chevron {
   color: var(--text-faint);
 }
 
+/* Every label shares one cell: the hidden ones hold the trigger at the
+ * width of the widest option, so changing the choice moves nothing beside
+ * the control. */
 .select-value {
   flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.select-value > span {
+  grid-area: 1 / 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.select-value-probe {
+  visibility: hidden;
 }
 
 .select-chevron {

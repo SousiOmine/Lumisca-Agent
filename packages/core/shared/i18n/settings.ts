@@ -610,7 +610,10 @@ export const settings = {
   },
 
   // --- per-model provider options (shared/model-options.ts) -----------------
-  "settings.model.option.sort.label": { ja: "優先", en: "Preference" },
+  "settings.model.option.sort.label": {
+    ja: "優先オプション",
+    en: "Priority option",
+  },
   "settings.model.option.sort.default": {
     ja: "指定しない",
     en: "No preference",

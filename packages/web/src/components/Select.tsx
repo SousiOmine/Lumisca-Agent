@@ -134,7 +134,18 @@ export function Select<T extends string>({
         disabled={disabled}
       >
         {icon !== undefined && <span className="select-icon">{icon}</span>}
-        <span className="select-value">{current?.label ?? value}</span>
+        <span className="select-value">
+          <span className="select-value-label">{current?.label ?? value}</span>
+          {options.map((option) => (
+            <span
+              key={option.value}
+              className="select-value-probe"
+              aria-hidden="true"
+            >
+              {option.label}
+            </span>
+          ))}
+        </span>
         <span className={`select-chevron${open ? " open" : ""}`}>
           <IconChevronDown size={14} />
         </span>
