@@ -32,6 +32,11 @@ const COMMANDCODE_ENV_VAR = "CMD_API_KEY";
 const ORCAROUTER_PROVIDER_ID = "orcarouter";
 const ORCAROUTER_BASE_URL = "https://api.orcarouter.ai/v1";
 const ORCAROUTER_GEMINI_BASE_URL = "https://api.orcarouter.ai/v1beta/models";
+/** OpenRouter's OpenAI-compatible endpoint. Its model ids carry the vendor
+ * prefix (anthropic/claude-sonnet-4.5); the compatible transport sends the
+ * id in the request body. */
+const OPENROUTER_PROVIDER_ID = "openrouter";
+const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 /** OpenCode's gateway publishes one base URL per wire protocol; a model
  * carries the base its transport needs (models.dev's model-level `api`). */
 const OPENCODE_GO_BASE_URLS = new Set([
@@ -222,6 +227,31 @@ test("CommandCode serves Claude over Anthropic messages and the rest over chat",
     assertEquals(m.provider, COMMANDCODE_PROVIDER_ID);
     assertEquals(m.baseUrl, COMMANDCODE_BASE_URL, m.id);
   }
+});
+
+test("OpenRouter is registered as an OpenAI-compatible provider", async () => {
+  const provider = builtinProvider(OPENROUTER_PROVIDER_ID)!;
+  assertEquals(provider.id, OPENROUTER_PROVIDER_ID);
+  assertEquals(provider.name, "OpenRouter");
+  assertEquals(provider.baseUrl, OPENROUTER_BASE_URL);
+  assert(provider.getModels().length > 0, "expected OpenRouter models");
+  assert(provider.auth.apiKey !== undefined, "expected API-key auth");
+
+  const models = provider.getModels();
+  assert(
+    models.some((m) => m.id.includes("/")),
+    "expected vendor-prefixed model ids",
+  );
+  for (const m of models) {
+    assertEquals(m.api, "openai-completions", m.id);
+    assertEquals(m.baseUrl, OPENROUTER_BASE_URL, m.id);
+  }
+
+  const resolved = await provider.auth.apiKey.resolve({
+    env: { OPENROUTER_API_KEY: "sk-or-test" },
+  });
+  assertEquals(resolved?.auth.apiKey, "sk-or-test");
+  assertEquals(resolved?.source, "OPENROUTER_API_KEY");
 });
 
 test("DeepInfra models are OpenAI-compatible with documented fields", () => {

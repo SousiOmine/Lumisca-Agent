@@ -55,6 +55,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "xai",
   "cerebras",
   "huggingface",
+  "openrouter",
 ];
 
 /** First-party providers with a native @ai-sdk/* package we install. A
