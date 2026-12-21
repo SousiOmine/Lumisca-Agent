@@ -273,8 +273,18 @@ export function StellaView({
       if (node.dataset.entryKey !== key) continue;
       // ジャンプ先までの距離を移すことで、ヒットがどの辺りの会話にあったか
       // が分かる。reduced-motion では従来通りの瞬間移動。
-      node.scrollIntoView({
-        block: "center",
+      const scroller = node.closest<HTMLElement>(".chat-scroll");
+      if (scroller === null) return false;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      scroller.scrollTo({
+        top: Math.max(
+          0,
+          scroller.scrollTop +
+            nodeRect.top -
+            scrollerRect.top -
+            (scroller.clientHeight - nodeRect.height) / 2,
+        ),
         behavior: reduceMotion ? "auto" : "smooth",
       });
       setHighlightedKey(key);

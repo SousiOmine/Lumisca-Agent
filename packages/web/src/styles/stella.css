@@ -629,7 +629,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-panel);
-  overflow: hidden;
+  /* clip, not hidden: an overflow-hidden box is still a scroll container,
+   * and scrollIntoView from the transcript scrolled this sheet past the
+   * search bar and composer. */
+  overflow: clip;
 }
 
 /* stella mode's strip inside the title bar: the conversation's own header,

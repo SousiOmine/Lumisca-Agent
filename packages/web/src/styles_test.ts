@@ -1146,6 +1146,18 @@ test("the pane's width follows its box, never the conversation", async () => {
   );
 });
 
+test("the conversation sheet clips instead of becoming a scroll container", async () => {
+  // overflow: hidden still accepts programmatic scrolling: scrollIntoView from
+  // the transcript scrolled .stella-main, hiding the search bar and leaving a
+  // blank strip under the composer. clip does not make a scroll container.
+  const css = await fsp.readFile(
+    new URL("./styles/stella.css", import.meta.url),
+    "utf8",
+  );
+  const main = declarations(cssRules(css), ".stella-main");
+  assertEquals(main.get("overflow"), "clip");
+});
+
 test("stella draws no conversation until an agent is picked", async () => {
   // With nobody picked the window holds one thing: the list. The sheet is not
   // drawn at all — an empty transcript, a placeholder above it and a disabled
