@@ -1,5 +1,12 @@
-import type { Model, ModelCost, Provider } from "../ai/catalog.ts";
+import type {
+  Model,
+  ModelCost,
+  ModelThinkingLevel,
+  Provider,
+  ThinkingLevelMap,
+} from "../ai/catalog.ts";
 import type { Api } from "../domain/model.ts";
+import { THINKING_LEVEL_ORDER } from "../shared/providers.ts";
 import { buildProvider, envApiKeyAuth } from "./custom.ts";
 
 type Tier = 0 | 1;
@@ -37,6 +44,7 @@ type GatewayRow = [
 
 const CHEAPER_INFERENCE_BASE_URL = "https://api.cheaperinference.com/v1";
 const OPENGATEWAY_BASE_URL = "https://apis.opengateway.ai/v1";
+const OPENKODO_BASE_URL = "https://api.openkodo.ai/v1";
 
 // Visible text models with tool calling and a chat-completions endpoint, from
 // GET https://api.cheaperinference.com/public/models (2026-12-20).
@@ -1592,8 +1600,427 @@ export function openGatewayProvider(): Provider {
   });
 }
 
+type OpenKodoRow = [
+  id: string,
+  name: string,
+  surface: "chat" | "responses",
+  contextWindow: number,
+  maxTokens: number,
+  vision: Tier,
+  efforts: readonly string[],
+  input: number,
+  output: number,
+  cacheRead: number,
+  cacheWrite: number,
+];
+
+// Chat models from GET https://api.openkodo.ai/api/public/models (2026-12-21).
+const OPENKODO_MODELS: readonly OpenKodoRow[] = [
+  [
+    "claude-fable-5-2",
+    "Claude Fable 5.2",
+    "chat",
+    1000000,
+    128000,
+    1,
+    ["low", "medium", "high"],
+    8,
+    40,
+    0.2,
+    10,
+  ],
+  [
+    "claude-sonnet-5-5",
+    "Claude Sonnet 5.5",
+    "chat",
+    1000000,
+    64000,
+    1,
+    ["low", "medium", "high"],
+    2,
+    10,
+    0.1,
+    2.5,
+  ],
+  [
+    "muse-ember-1.1",
+    "Muse Ember 1.1",
+    "responses",
+    1048576,
+    524288,
+    1,
+    ["minimal", "low", "medium", "high", "xhigh", "max"],
+    0.056,
+    0.28,
+    0.0016,
+    0,
+  ],
+  [
+    "claude-opus-5-5",
+    "Claude Opus 5.5",
+    "chat",
+    1000000,
+    64000,
+    1,
+    ["low", "medium", "high"],
+    4,
+    20,
+    0.2,
+    5,
+  ],
+  [
+    "subq-savant-1.4",
+    "SubQ Savant 1.4",
+    "responses",
+    4194304,
+    4194304,
+    1,
+    ["low", "high", "max"],
+    0.1,
+    0.5,
+    0.01,
+    0,
+  ],
+  [
+    "beam-1.0-contributor",
+    "Beam 1.0 Contributor",
+    "responses",
+    1048576,
+    131072,
+    0,
+    ["low", "medium", "high"],
+    0.125,
+    0.4,
+    0.015,
+    0,
+  ],
+  [
+    "deepseek-v4.1-flash-1017",
+    "DeepSeek V4.1 Flash 1017",
+    "responses",
+    1000000,
+    65536,
+    1,
+    ["none", "low", "high", "max"],
+    0.3,
+    1.2,
+    0.006,
+    0,
+  ],
+  [
+    "deepseek-v4.1-flash-1214",
+    "DeepSeek V4.1 Flash 1214",
+    "responses",
+    1000000,
+    65536,
+    1,
+    ["none", "low", "high", "max"],
+    0.3,
+    1.2,
+    0.006,
+    0,
+  ],
+  [
+    "deepseek-v4.1-flash-economy",
+    "DeepSeek V4.1 Flash Eco",
+    "responses",
+    1000000,
+    65536,
+    1,
+    ["none", "low", "high", "max"],
+    0.3,
+    1.2,
+    0.006,
+    0,
+  ],
+  [
+    "claude-haiku-5-5",
+    "Claude Haiku 5.5",
+    "chat",
+    1000000,
+    64000,
+    1,
+    ["low", "medium", "high"],
+    0.1,
+    0.5,
+    0.01,
+    0.125,
+  ],
+  [
+    "deepseek-v4-pro-0813",
+    "DeepSeek V4 Pro 0813",
+    "responses",
+    1000000,
+    131072,
+    0,
+    ["none", "low", "high", "max"],
+    1.32,
+    3.96,
+    0.044,
+    0,
+  ],
+  [
+    "gpt-6.2-sol",
+    "GPT 6.2 Sol",
+    "responses",
+    1052672,
+    128000,
+    1,
+    ["low", "medium", "high", "xhigh", "max"],
+    2,
+    10,
+    0.1,
+    2.5,
+  ],
+  [
+    "gpt-6.3-astra",
+    "GPT 6.3 Astra",
+    "responses",
+    1052672,
+    128000,
+    1,
+    ["low", "medium", "high", "xhigh", "max"],
+    8,
+    40,
+    0.4,
+    10,
+  ],
+  [
+    "gpt-6.2-astra",
+    "GPT 6.2 Astra",
+    "responses",
+    1052672,
+    128000,
+    1,
+    ["low", "medium", "high", "xhigh", "max"],
+    8,
+    40,
+    0.4,
+    10,
+  ],
+  [
+    "glm-5.3",
+    "GLM-5.3",
+    "chat",
+    1000000,
+    131072,
+    1,
+    ["low", "medium", "high"],
+    1.4,
+    4.4,
+    0.26,
+    0,
+  ],
+  [
+    "MiniMax-M4",
+    "MiniMax M4",
+    "chat",
+    1000000,
+    131072,
+    1,
+    ["low", "medium", "high", "max"],
+    0.8,
+    3.1,
+    0.05,
+    0,
+  ],
+  [
+    "glm-5.3-flash",
+    "GLM-5.3 Flash",
+    "chat",
+    1000000,
+    131072,
+    1,
+    ["low", "medium", "high"],
+    0.15,
+    0.5,
+    0.03,
+    0,
+  ],
+  [
+    "meta-llama/muse-glimmer-1.5",
+    "Muse Glimmer 1.5",
+    "responses",
+    1048576,
+    524288,
+    1,
+    ["minimal", "low", "medium", "high", "xhigh", "max"],
+    0.24,
+    0.96,
+    0.032,
+    0,
+  ],
+  [
+    "hy4-flash",
+    "Hunyuan 4 Flash",
+    "chat",
+    1000000,
+    131072,
+    1,
+    ["low", "medium", "high"],
+    0.07,
+    0.281,
+    0.003,
+    0,
+  ],
+  [
+    "hy4",
+    "Hunyuan 4",
+    "chat",
+    1000000,
+    65536,
+    0,
+    ["low", "medium", "high"],
+    0.834,
+    2.501,
+    0.042,
+    0,
+  ],
+  [
+    "gpt-6.1-terra",
+    "GPT 6.1 Terra",
+    "responses",
+    1050000,
+    128000,
+    1,
+    ["low", "medium", "high", "xhigh", "max"],
+    1,
+    5,
+    0.05,
+    1.25,
+  ],
+  [
+    "gpt-6-luna",
+    "GPT 6 Luna",
+    "responses",
+    1050000,
+    128000,
+    1,
+    ["low", "medium", "high", "xhigh", "max"],
+    0.1,
+    0.5,
+    0.01,
+    0.125,
+  ],
+  [
+    "amazon/ergo-1.0",
+    "Ergo 1.0",
+    "chat",
+    1048576,
+    131072,
+    0,
+    ["low", "medium", "high"],
+    0.78,
+    2.4,
+    0.02341,
+    0,
+  ],
+  [
+    "mistral/mistral-5-nano",
+    "Mistral 5 Nano",
+    "chat",
+    1048576,
+    262144,
+    1,
+    ["low", "medium", "high"],
+    0.0336,
+    0.096,
+    0.004,
+    0,
+  ],
+  [
+    "mistral/mistral-5-flash",
+    "Mistral 5 Flash",
+    "chat",
+    1048576,
+    262144,
+    1,
+    ["low", "medium", "high"],
+    0.0672,
+    0.192,
+    0.008,
+    0,
+  ],
+];
+
+const OPENKODO_EFFORT_LEVEL: Record<string, ModelThinkingLevel> = {
+  none: "off",
+  minimal: "minimal",
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+};
+
+function openKodoThinkingMap(efforts: readonly string[]): ThinkingLevelMap {
+  const accepted = new Map<ModelThinkingLevel, string>();
+  for (const effort of efforts) {
+    const level = OPENKODO_EFFORT_LEVEL[effort];
+    if (level !== undefined) accepted.set(level, effort);
+  }
+  const map: ThinkingLevelMap = {};
+  for (const level of ["off", ...THINKING_LEVEL_ORDER] as const) {
+    map[level] = accepted.get(level) ?? null;
+  }
+  return map;
+}
+
+/** OpenKodo: one key for OpenAI, Anthropic, DeepSeek, GLM, MiniMax and
+ * Hunyuan models. A model that advertises the Responses surface is called
+ * there; the rest use chat completions. */
+export function openKodoProvider(): Provider {
+  const models: Model<Api>[] = OPENKODO_MODELS.map((row) => {
+    const [
+      id,
+      name,
+      surface,
+      contextWindow,
+      maxTokens,
+      vision,
+      efforts,
+      input,
+      output,
+      cacheRead,
+      cacheWrite,
+    ] = row;
+    const api =
+      surface === "responses" ? "openai-responses" : "openai-completions";
+    return {
+      id,
+      name,
+      api,
+      provider: "openkodo",
+      baseUrl: OPENKODO_BASE_URL,
+      reasoning: efforts.length > 0,
+      input: vision === 1 ? ["text", "image"] : ["text"],
+      cost: costOf(input, output, cacheRead, cacheWrite),
+      contextWindow,
+      maxTokens,
+      thinkingLevelMap: openKodoThinkingMap(efforts),
+      ...(api === "openai-responses"
+        ? { compat: { forceReasoning: true } }
+        : {}),
+    };
+  });
+  return buildProvider({
+    id: "openkodo",
+    name: "OpenKodo",
+    baseUrl: OPENKODO_BASE_URL,
+    auth: envApiKeyAuth("OpenKodo API key", [
+      "OPENKODO_API_KEY",
+      "OPENKODO_KEY",
+    ]),
+    models,
+  });
+}
+
 /** The built-in providers whose catalogs Lumisca ships itself because
  * models.dev does not list them yet. */
 export function directProviders(): Provider[] {
-  return [cheaperInferenceProvider(), openGatewayProvider()];
+  return [
+    cheaperInferenceProvider(),
+    openGatewayProvider(),
+    openKodoProvider(),
+  ];
 }

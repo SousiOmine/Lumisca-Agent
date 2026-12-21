@@ -613,6 +613,79 @@ test("Modal, Cheaper Inference and OpenGateway resolve their env API keys", asyn
   }
 });
 
+const OPENKODO_PROVIDER_ID = "openkodo";
+const OPENKODO_BASE_URL = "https://api.openkodo.ai/v1";
+
+test("OpenKodo is registered with the transport each model advertises", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(OPENKODO_PROVIDER_ID), true);
+
+  const provider = builtinProvider(OPENKODO_PROVIDER_ID)!;
+  assertEquals(provider.id, OPENKODO_PROVIDER_ID);
+  assertEquals(provider.name, "OpenKodo");
+  assertEquals(provider.baseUrl, OPENKODO_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+  const models = provider.getModels();
+  assert(models.length > 0, "expected OpenKodo chat models");
+
+  // GPT models need the Responses API for function calling with reasoning.
+  const astra = models.find((m) => m.id === "gpt-6.3-astra")!;
+  assertEquals(astra.api, "openai-responses");
+  assertEquals(astra.baseUrl, OPENKODO_BASE_URL);
+  assertEquals(astra.compat?.forceReasoning, true);
+  assertEquals(astra.contextWindow, 1052672);
+  assertEquals(astra.maxTokens, 128000);
+  assertEquals(astra.input, ["text", "image"]);
+  assertEquals(astra.cost?.input, 8);
+  assertEquals(astra.cost?.output, 40);
+  assertEquals(astra.thinkingLevelMap?.high, "high");
+  assertEquals(astra.thinkingLevelMap?.off, null);
+
+  // Models without a Responses surface stay on chat completions.
+  for (const id of ["claude-sonnet-5-5", "glm-5.3", "MiniMax-M4"]) {
+    const model = models.find((m) => m.id === id)!;
+    assertEquals(model.api, "openai-completions", id);
+    assertEquals(model.baseUrl, OPENKODO_BASE_URL, id);
+    assertEquals(model.compat, undefined, id);
+  }
+
+  // DeepSeek accepts "none" as reasoning_effort: choosing off must send it
+  // instead of falling back to the provider's default.
+  const deepseek = models.find((m) => m.id === "deepseek-v4.1-flash-1017")!;
+  assertEquals(deepseek.thinkingLevelMap?.off, "none");
+  assertEquals(deepseek.thinkingLevelMap?.low, "low");
+  assertEquals(deepseek.thinkingLevelMap?.medium, null);
+  assertEquals(deepseek.thinkingLevelMap?.max, "max");
+  assertEquals(deepseek.input, ["text", "image"]);
+  assertEquals(deepseek.cost?.input, 0.3);
+  assertEquals(deepseek.cost?.output, 1.2);
+
+  // Video and image models are not session models.
+  assertEquals(
+    models.some((m) => m.id.includes("kling") || m.id.includes("viduq")),
+    false,
+  );
+});
+
+test("OpenKodo resolves its env API keys", async () => {
+  for (const [source, value] of [
+    ["OPENKODO_API_KEY", "ok-env-key"],
+    ["OPENKODO_KEY", "ok-short-key"],
+  ] as const) {
+    const core = forTestingCore([], envOf({ [source]: value }));
+    try {
+      assertEquals(
+        await core.services.models.hasProviderAuth(OPENKODO_PROVIDER_ID),
+        true,
+      );
+      const check = await core.services.models.checkAuth(OPENKODO_PROVIDER_ID);
+      assertEquals(check?.source, source);
+    } finally {
+      core.close();
+    }
+  }
+});
+
 const BASETEN_PROVIDER_ID = "baseten";
 const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
 const CRUSOE_PROVIDER_ID = "crusoe";

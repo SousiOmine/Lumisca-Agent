@@ -61,6 +61,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "modal",
   "cheaperinference",
   "opengateway",
+  "openkodo",
   "baseten",
   "crusoe",
   "prime",
