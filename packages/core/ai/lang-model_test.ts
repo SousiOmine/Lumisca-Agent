@@ -164,6 +164,64 @@ test("model options are written into the OpenAI-compatible request body", () => 
   assertEquals(plain.config?.transformRequestBody, undefined);
 });
 
+test("Sarashina's request rewrite renames the cap and replays reasoning", () => {
+  const sarashina = builtinProvider("sarashina")!;
+  const key = { apiKey: "test-key", source: "test" };
+  const transformOf = (id: string) => {
+    const model = sarashina.getModels().find((m) => m.id === id)!;
+    const lm = languageModelFor(model, key) as unknown as {
+      config?: {
+        transformRequestBody?: (
+          body: Record<string, unknown>,
+        ) => Record<string, unknown>;
+      };
+    };
+    const transform = lm.config?.transformRequestBody;
+    assertEquals(typeof transform, "function", id);
+    return transform!;
+  };
+
+  const out = transformOf("sarashina3.2-mini-thinking")({
+    model: "sarashina3.2-mini-thinking",
+    max_tokens: 1234,
+    messages: [
+      { role: "user", content: "hi" },
+      {
+        role: "assistant",
+        content: null,
+        reasoning_content: "encrypted-thinking",
+        tool_calls: [
+          {
+            id: "call-1",
+            type: "function",
+            function: { name: "read", arguments: "{}" },
+          },
+        ],
+      },
+      { role: "tool", content: "ok", tool_call_id: "call-1" },
+    ],
+  });
+  assertEquals(out.max_completion_tokens, 1234);
+  assertEquals("max_tokens" in out, false);
+  const assistant = (out.messages as Array<Record<string, unknown>>)[1]!;
+  assertEquals(assistant.reasoning, "encrypted-thinking");
+  assertEquals("reasoning_content" in assistant, false);
+  assertEquals(assistant.content, null);
+
+  // The non-thinking model gets the cap rename without a reasoning field.
+  const nano = transformOf("sarashina3-nano")({
+    model: "sarashina3-nano",
+    max_tokens: 500,
+    messages: [{ role: "assistant", reasoning_content: "kept-as-is" }],
+  });
+  assertEquals(nano.max_completion_tokens, 500);
+  assertEquals("max_tokens" in nano, false);
+  assertEquals(
+    (nano.messages as Array<Record<string, unknown>>)[0]?.reasoning_content,
+    "kept-as-is",
+  );
+});
+
 test("reasoningForceOption forces unknown Responses-API models into reasoning mode", () => {
   const go = opencodeGoProvider();
   const muse = go

@@ -67,6 +67,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "prime",
   "morph",
   "vercel",
+  "vercel-token-pass",
   "cloudflare-workers-ai",
   "cloudflare-ai-gateway",
 ];
@@ -135,6 +136,7 @@ const KNOWN_BASE_URLS: Record<string, string> = {
   xai: "https://api.x.ai/v1",
   cerebras: "https://api.cerebras.ai/v1",
   vercel: "https://ai-gateway.vercel.sh/v1",
+  "vercel-token-pass": "https://ai-gateway.vercel.sh/v1",
   "cloudflare-ai-gateway":
     "https://gateway.ai.cloudflare.com/v1/${CLOUDFLARE_ACCOUNT_ID}/${CLOUDFLARE_GATEWAY_ID:-default}/compat",
 };
@@ -393,6 +395,9 @@ export function builtinProvider(
   id: string,
   source: ProviderMap = snapshot.providers,
 ): Provider | undefined {
+  if (id === VERCEL_TOKEN_PASS_PROVIDER_ID) {
+    return vercelTokenPassProvider(source);
+  }
   const p: DevProvider | undefined = source[id];
   if (p !== undefined) return toLumiscaProvider(id, p);
   return directProviders().find((provider) => provider.id === id);
@@ -405,6 +410,39 @@ export function builtinProviders(
   return allBuiltinProviders(source);
 }
 
+/** Vercel Token Pass: the featured models of Vercel's AI Gateway
+ * subscription, served through the same gateway with an AI Gateway
+ * credential. Only the featured set is listed so a Token Pass-scoped key,
+ * which rejects every other model with 403, never offers them. */
+const VERCEL_TOKEN_PASS_PROVIDER_ID = "vercel-token-pass";
+const VERCEL_TOKEN_PASS_MODEL_IDS: readonly string[] = [
+  "moonshotai/kimi-k3",
+  "moonshotai/kimi-k3.1-pro",
+  "zai/glm-5.3",
+  "zai/glm-5.3-flash",
+  "deepseek/deepseek-v4.1-flash",
+  "deepseek/deepseek-v4.1-flash-1017",
+  "deepseek/deepseek-v4.1-flash-1214",
+  "amazon/ergo-1.0",
+];
+
+function vercelTokenPassProvider(source: ProviderMap): Provider | undefined {
+  const vercel = source.vercel;
+  if (vercel === undefined) return undefined;
+  const models: Record<string, DevModel> = {};
+  for (const id of VERCEL_TOKEN_PASS_MODEL_IDS) {
+    const model = vercel.models[id];
+    if (model !== undefined) models[id] = model;
+  }
+  if (Object.keys(models).length === 0) return undefined;
+  return toLumiscaProvider(VERCEL_TOKEN_PASS_PROVIDER_ID, {
+    ...vercel,
+    id: VERCEL_TOKEN_PASS_PROVIDER_ID,
+    name: "Vercel Token Pass",
+    models,
+  });
+}
+
 /** Build Lumisca providers from a models.dev provider map (live, cached,
  * or the bundled snapshot). Only allow-listed providers are exposed, and
  * only their agent models (`isAgentModel`); the mapping (api/transport
@@ -414,6 +452,11 @@ export function builtinProviders(
 export function buildCatalogProviders(source: ProviderMap): Provider[] {
   const out: Provider[] = [];
   for (const id of DEV_PROVIDER_IDS) {
+    if (id === VERCEL_TOKEN_PASS_PROVIDER_ID) {
+      const tokenPass = vercelTokenPassProvider(source);
+      if (tokenPass !== undefined) out.push(tokenPass);
+      continue;
+    }
     const p: DevProvider | undefined = source[id];
     if (p === undefined) continue;
     const built = toLumiscaProvider(id, p);

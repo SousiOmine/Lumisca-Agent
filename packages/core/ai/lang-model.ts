@@ -134,6 +134,45 @@ export function languageModelFor(
   }
 }
 
+/** Body rewrite for compatible providers whose request shape differs from
+ * the factory's defaults (see ModelCompat). */
+function compatibleBodyTransform(
+  model: Model<Api>,
+): ((body: Record<string, unknown>) => Record<string, unknown>) | undefined {
+  const compat = model.compat;
+  const options = model.modelOptions;
+  const renamesCap = compat?.maxCompletionTokens === true;
+  const reasoningField = compat?.assistantReasoningField;
+  if (options === undefined && !renamesCap && reasoningField === undefined) {
+    return undefined;
+  }
+  return (body) => {
+    const next =
+      options === undefined
+        ? body
+        : applyModelOptionsToBody(model.provider, options, body);
+    if (renamesCap && "max_tokens" in next) {
+      next.max_completion_tokens = next.max_tokens;
+      delete next.max_tokens;
+    }
+    if (reasoningField !== undefined && Array.isArray(next.messages)) {
+      for (const message of next.messages) {
+        if (typeof message !== "object" || message === null) continue;
+        const entry = message as Record<string, unknown>;
+        if (entry.role !== "assistant" || !("reasoning_content" in entry)) {
+          continue;
+        }
+        const reasoning = entry.reasoning_content;
+        delete entry.reasoning_content;
+        if (typeof reasoning === "string" && reasoning.length > 0) {
+          entry[reasoningField] = reasoning;
+        }
+      }
+    }
+    return next;
+  };
+}
+
 /** build a compatible provider (baseURL + name required). */
 function compatibleSettings(
   model: Model<Api>,
@@ -144,6 +183,7 @@ function compatibleSettings(
     name: string;
   },
 ) {
+  const transformRequestBody = compatibleBodyTransform(model);
   return createOpenAICompatible({
     name: settings.name,
     baseURL: settings.baseURL ?? "https://api.openai.com/v1",
@@ -162,13 +202,9 @@ function compatibleSettings(
     // carries text parts only (see toolResultTakesImages).
     supportsMultiPartToolContent: true,
     // Per-model provider options chosen in the settings are written into the
-    // body at each option's declared path (see shared/model-options.ts).
-    ...(model.modelOptions !== undefined
-      ? {
-          transformRequestBody: (body: Record<string, unknown>) =>
-            applyModelOptionsToBody(model.provider, model.modelOptions, body),
-        }
-      : {}),
+    // body at each option's declared path (see shared/model-options.ts), and
+    // a provider's declared compat fields rewrite the request shape.
+    ...(transformRequestBody !== undefined ? { transformRequestBody } : {}),
   });
 }
 

@@ -203,7 +203,8 @@ test("saveCachedCatalog is a no-op without a directory", () =>
 
 test("buildCatalogProviders maps a foreign provider map like the snapshot path", () => {
   const fromSnapshot = builtinProviders().filter(
-    (p) => snapshot.providers[p.id] !== undefined,
+    (p) =>
+      snapshot.providers[p.id] !== undefined || p.id === "vercel-token-pass",
   );
   const fromLive = buildCatalogProviders(snapshot.providers);
   assertEquals(

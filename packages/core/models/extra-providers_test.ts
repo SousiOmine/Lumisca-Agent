@@ -686,6 +686,137 @@ test("OpenKodo resolves its env API keys", async () => {
   }
 });
 
+const VERCEL_TOKEN_PASS_PROVIDER_ID = "vercel-token-pass";
+const VERCEL_TOKEN_PASS_BASE_URL = "https://ai-gateway.vercel.sh/v1";
+const SARASHINA_PROVIDER_ID = "sarashina";
+const SARASHINA_BASE_URL = "https://api.sarashina.ai/v1";
+
+test("Vercel Token Pass is registered with only its featured models", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(VERCEL_TOKEN_PASS_PROVIDER_ID), true);
+
+  const provider = builtinProvider(VERCEL_TOKEN_PASS_PROVIDER_ID)!;
+  assertEquals(provider.id, VERCEL_TOKEN_PASS_PROVIDER_ID);
+  assertEquals(provider.name, "Vercel Token Pass");
+  assertEquals(provider.baseUrl, VERCEL_TOKEN_PASS_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+  const models = provider.getModels();
+  assertEquals(
+    new Set(models.map((m) => m.id)),
+    new Set([
+      "amazon/ergo-1.0",
+      "deepseek/deepseek-v4.1-flash",
+      "deepseek/deepseek-v4.1-flash-1017",
+      "deepseek/deepseek-v4.1-flash-1214",
+      "moonshotai/kimi-k3",
+      "moonshotai/kimi-k3.1-pro",
+      "zai/glm-5.3",
+      "zai/glm-5.3-flash",
+    ]),
+  );
+  for (const model of models) {
+    assertEquals(model.provider, VERCEL_TOKEN_PASS_PROVIDER_ID, model.id);
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.baseUrl, VERCEL_TOKEN_PASS_BASE_URL, model.id);
+    assertEquals(model.reasoning, true, model.id);
+  }
+  const glm = models.find((m) => m.id === "zai/glm-5.3")!;
+  assertEquals(glm.contextWindow, 1000000);
+  assertEquals(glm.cost?.input, 1.4);
+  assertEquals(glm.cost?.output, 4.4);
+});
+
+test("Sarashina is registered with its chat models and request compat", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(SARASHINA_PROVIDER_ID), true);
+
+  const provider = builtinProvider(SARASHINA_PROVIDER_ID)!;
+  assertEquals(provider.name, "Sarashina");
+  assertEquals(provider.baseUrl, SARASHINA_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+  const models = provider.getModels();
+  assertEquals(models.map((m) => m.id).sort(), [
+    "sarashina3-nano",
+    "sarashina3.2-mini-thinking",
+    "sarashina3.2v-nano-thinking",
+  ]);
+  // Moderation, embedding, rerank, audio and translation models are not
+  // session models.
+  for (const id of [
+    "sarashina3-guard",
+    "sarashina3-embedding",
+    "sarashina3-rerank",
+    "sarashina3.2-asr",
+    "sarashina3.2-tts",
+    "sarashina3.2-translate",
+  ]) {
+    assertEquals(
+      models.some((m) => m.id === id),
+      false,
+      id,
+    );
+  }
+
+  const mini = models.find((m) => m.id === "sarashina3.2-mini-thinking")!;
+  assertEquals(mini.api, "openai-completions");
+  assertEquals(mini.baseUrl, SARASHINA_BASE_URL);
+  assertEquals(mini.reasoning, true);
+  assertEquals(mini.input, ["text"]);
+  assertEquals(mini.contextWindow, 128000);
+  assertEquals(mini.maxTokens, 32768);
+  assertEquals(mini.cost?.input, 0);
+  assertEquals(mini.thinkingLevelMap, {
+    off: null,
+    minimal: null,
+    low: "low",
+    medium: "medium",
+    high: "high",
+    xhigh: null,
+    max: null,
+  });
+  assertEquals(mini.compat, {
+    maxCompletionTokens: true,
+    assistantReasoningField: "reasoning",
+  });
+
+  const vision = models.find((m) => m.id === "sarashina3.2v-nano-thinking")!;
+  assertEquals(vision.reasoning, true);
+  assertEquals(vision.input, ["text", "image"]);
+  assertEquals(vision.contextWindow, 32768);
+  assertEquals(vision.maxTokens, 32768);
+  assertEquals(vision.compat, {
+    maxCompletionTokens: true,
+    assistantReasoningField: "reasoning",
+  });
+
+  const nano = models.find((m) => m.id === "sarashina3-nano")!;
+  assertEquals(nano.reasoning, false);
+  assertEquals(nano.maxTokens, 8000);
+  assertEquals(nano.compat, { maxCompletionTokens: true });
+});
+
+test("Vercel Token Pass and Sarashina resolve their env API keys", async () => {
+  const core = forTestingCore(
+    [],
+    envOf({
+      AI_GATEWAY_API_KEY: "gateway-key",
+      SARASHINA_API_KEY: "sarashina-key",
+    }),
+  );
+  try {
+    for (const [id, source] of [
+      [VERCEL_TOKEN_PASS_PROVIDER_ID, "AI_GATEWAY_API_KEY"],
+      [SARASHINA_PROVIDER_ID, "SARASHINA_API_KEY"],
+    ] as const) {
+      assertEquals(await core.services.models.hasProviderAuth(id), true, id);
+      const check = await core.services.models.checkAuth(id);
+      assertEquals(check?.source, source, id);
+    }
+  } finally {
+    core.close();
+  }
+});
+
 const BASETEN_PROVIDER_ID = "baseten";
 const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
 const CRUSOE_PROVIDER_ID = "crusoe";

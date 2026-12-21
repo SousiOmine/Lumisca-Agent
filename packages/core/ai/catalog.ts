@@ -44,6 +44,13 @@ export interface ModelCompat {
    * a reasoning hint is not dropped silently (see ai/stream.ts
    * reasoningForceOption). */
   forceReasoning?: boolean;
+  /** The provider ignores `max_tokens` and reads the completion cap from
+   * `max_completion_tokens`; the compatible transport renames the field. */
+  maxCompletionTokens?: boolean;
+  /** The field an assistant message replays its reasoning under when it is
+   * not the compatible transport's `reasoning_content` (Sarashina calls it
+   * `reasoning`). */
+  assistantReasoningField?: string;
   /** The backend requires a top-level `instructions` value: the transport
    * sends the system prompt there (removed from `input`) and falls back to
    * this text when the call carries no system prompt. Setting it also means

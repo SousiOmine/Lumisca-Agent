@@ -45,6 +45,7 @@ type GatewayRow = [
 const CHEAPER_INFERENCE_BASE_URL = "https://api.cheaperinference.com/v1";
 const OPENGATEWAY_BASE_URL = "https://apis.opengateway.ai/v1";
 const OPENKODO_BASE_URL = "https://api.openkodo.ai/v1";
+const SARASHINA_BASE_URL = "https://api.sarashina.ai/v1";
 
 // Visible text models with tool calling and a chat-completions endpoint, from
 // GET https://api.cheaperinference.com/public/models (2026-12-20).
@@ -2015,6 +2016,78 @@ export function openKodoProvider(): Provider {
   });
 }
 
+const SARASHINA_THINKING: ThinkingLevelMap = {
+  off: null,
+  minimal: null,
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: null,
+  max: null,
+};
+
+/** Sarashina (SB Intuitions): Japanese chat models on an OpenAI-compatible
+ * surface. The beta API ignores max_tokens and replays a thinking model's
+ * encrypted reasoning under `reasoning` rather than `reasoning_content`. */
+export function sarashinaProvider(): Provider {
+  const models: Model<Api>[] = [
+    {
+      id: "sarashina3.2-mini-thinking",
+      name: "Sarashina3.2 mini thinking",
+      api: "openai-completions",
+      provider: "sarashina",
+      baseUrl: SARASHINA_BASE_URL,
+      reasoning: true,
+      input: ["text"],
+      cost: costOf(0, 0, 0, 0),
+      contextWindow: 128000,
+      maxTokens: 32768,
+      thinkingLevelMap: SARASHINA_THINKING,
+      compat: {
+        maxCompletionTokens: true,
+        assistantReasoningField: "reasoning",
+      },
+    },
+    {
+      id: "sarashina3.2v-nano-thinking",
+      name: "Sarashina3.2v nano thinking",
+      api: "openai-completions",
+      provider: "sarashina",
+      baseUrl: SARASHINA_BASE_URL,
+      reasoning: true,
+      input: ["text", "image"],
+      cost: costOf(0, 0, 0, 0),
+      contextWindow: 32768,
+      maxTokens: 32768,
+      thinkingLevelMap: SARASHINA_THINKING,
+      compat: {
+        maxCompletionTokens: true,
+        assistantReasoningField: "reasoning",
+      },
+    },
+    {
+      id: "sarashina3-nano",
+      name: "Sarashina3 nano",
+      api: "openai-completions",
+      provider: "sarashina",
+      baseUrl: SARASHINA_BASE_URL,
+      reasoning: false,
+      input: ["text"],
+      cost: costOf(0, 0, 0, 0),
+      contextWindow: 128000,
+      maxTokens: 8000,
+      compat: { maxCompletionTokens: true },
+    },
+  ];
+  return buildProvider({
+    id: "sarashina",
+    name: "Sarashina",
+    baseUrl: SARASHINA_BASE_URL,
+    auth: envApiKeyAuth("Sarashina API key", ["SARASHINA_API_KEY"]),
+    models,
+  });
+}
+
 /** The built-in providers whose catalogs Lumisca ships itself because
  * models.dev does not list them yet. */
 export function directProviders(): Provider[] {
@@ -2022,5 +2095,6 @@ export function directProviders(): Provider[] {
     cheaperInferenceProvider(),
     openGatewayProvider(),
     openKodoProvider(),
+    sarashinaProvider(),
   ];
 }
