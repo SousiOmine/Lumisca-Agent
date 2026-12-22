@@ -32,6 +32,7 @@ import {
   type RoutineTrigger,
   type WatchCheck,
 } from "./routine/scheduler.ts";
+import { BashApprovalRules } from "./safety/bash-approval.ts";
 import { CommandSafety } from "./safety/command-safety.ts";
 import { SavedPromptsService } from "./saved-prompts.ts";
 import { AcpService } from "./services/acp.ts";
@@ -296,6 +297,7 @@ export interface CoreGraph {
   requestShapes: RequestShapeRepo;
   codeStore: CodeStoreRepo;
   commandSafety: CommandSafety;
+  bashApproval: BashApprovalRules;
   webSearch: WebSearchService;
   mcpOAuth: McpOAuthStore;
   visuals: SessionVisualStore;
@@ -371,6 +373,7 @@ export interface CoreOverrides {
   requestShapes?: RequestShapeRepo;
   codeStore?: CodeStoreRepo;
   commandSafety?: CommandSafety;
+  bashApproval?: BashApprovalRules;
   pool?: SessionPool;
   mcp?: McpService;
   workspaces?: WorkspaceService;
@@ -497,6 +500,9 @@ export function createCoreGraph(
       getFastModel: () => graph.models.getFastModel(),
       streamFn,
     });
+  graph.bashApproval =
+    overrides.bashApproval ??
+    new BashApprovalRules((key) => graph.settings.get(key));
   // The web-search configuration lives in the settings file (one JSON
   // entry, see websearch/settings.ts) and the manager turns it into the
   // provider the tools use. Read through the getter on every session open
@@ -583,6 +589,7 @@ export function createCoreGraph(
       requestShapeRepo: graph.requestShapes,
       codeStore: graph.codeStore,
       commandSafety: graph.commandSafety,
+      bashApproval: graph.bashApproval,
       visuals: graph.visuals,
       attachments: graph.attachments,
       // Resolved lazily (open) so the circular wiring stays one-way:

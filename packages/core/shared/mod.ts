@@ -93,6 +93,18 @@ export {
   promptFileNotice,
   textWithFileNotice,
 } from "./attachments.ts";
+export {
+  BASH_RULES_MAX_CHARS,
+  type BashDecision,
+  type BashRule,
+  type BashRuleProblem,
+  type BashRules,
+  type BashVerdict,
+  bashSimpleCommands,
+  DEFAULT_BASH_RULES,
+  decideBashCommand,
+  parseBashRules,
+} from "./bash-rules.ts";
 export { formatBytes } from "./bytes-format.ts";
 export type { ChatMessage } from "./chat-message.ts";
 export { chatMessageOfDetails } from "./chat-message.ts";
@@ -308,6 +320,7 @@ export {
   agentMcpSettingsKey,
   appUiInSystemPrompt,
   askToolEnabled,
+  BASH_APPROVAL_RULES_KEY,
   CHATGPT_HOST_ID_KEY,
   CHATGPT_MODELS_KEY,
   CODE_EXECUTION_ENABLED_KEY,

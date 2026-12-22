@@ -450,6 +450,36 @@
   color: var(--error);
 }
 
+/* The bash approval card: the command, the rule that asked for it, and the
+ * working folder, then the two answers. The command keeps its line breaks and
+ * scrolls rather than widening the card. */
+.bash-approval-command {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--type-12-5);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.bash-approval-rule,
+.bash-approval-cwd {
+  font-size: var(--type-12);
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.bash-approval-rule {
+  color: var(--text-dim);
+}
+
 /* ---- narrow windows ------------------------------------------------------- */
 
 /* Phone: the rows lose the desktop cap's room. The stack keeps its 45dvh

@@ -86,9 +86,16 @@ export function assertSchemaBounds(
 ): void {
   if (parameters.type !== "object" || params === null) return;
   if (typeof params !== "object" || Array.isArray(params)) return;
-  const properties = (parameters as SchemaObject).properties;
+  const properties =
+    typeof (parameters as SchemaObject).properties === "object" &&
+    (parameters as SchemaObject).properties !== null
+      ? (parameters as SchemaObject).properties
+      : {};
+  const required = Array.isArray((parameters as SchemaObject).required)
+    ? (parameters as SchemaObject).required
+    : [];
   const sent = params as Record<string, unknown>;
-  for (const name of (parameters as SchemaObject).required) {
+  for (const name of required) {
     // `null` counts as missing: it is what a model sends for a field it chose
     // not to fill, and it reaches the tool as a value no argument parser
     // accepts (path resolution sees a non-string and says "Path must be a

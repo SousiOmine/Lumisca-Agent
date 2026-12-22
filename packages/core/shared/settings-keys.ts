@@ -46,6 +46,11 @@ export const COMMAND_SAFETY_ENABLED_KEY = "command_safety_enabled";
  * approval entries that were judged safe once and now skip the check. */
 export const COMMAND_SAFETY_APPROVALS_KEY = "command_safety_approvals";
 
+/** Settings-table key for the bash approval rules: a text of allow / ask /
+ * deny patterns, one rule per line (see shared/bash-rules.ts). Unset or
+ * blank = no approval gate: every command runs as before. */
+export const BASH_APPROVAL_RULES_KEY = "bash_approval_rules";
+
 /** Settings-table key holding the web-search configuration: a JSON object
  * naming the default provider and, per provider, its API key. It contains
  * secrets, so it is protected from the generic settings surface (the

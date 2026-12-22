@@ -963,6 +963,28 @@ export const settings = {
     en: "Remove approval",
   },
 
+  // --- bash approval rules panel ---------------------------------------------
+  "settings.bashRules.title": {
+    ja: "コマンド確認ルール",
+    en: "Command approval rules",
+  },
+  "settings.bashRules.description": {
+    ja: "エージェントがコマンドを実行する前に、自動で実行するか、確認するか、拒否するかを決めます。",
+    en: "Decide whether a command the agent wants to run is allowed, asks you, or is refused.",
+  },
+  "settings.bashRules.inactive": {
+    ja: "空欄のときは確認しません。1行に1ルールを書き、先頭にallow・ask・denyのどれかを置きます。*は任意の文字列に一致し、otherwiseで一致しないコマンドの扱いを決めます。",
+    en: "While this is blank no check runs. One rule per line: start with allow, ask or deny, then a pattern; * matches any text, and otherwise sets the verdict for commands no rule matches.",
+  },
+  "settings.bashRules.problems": {
+    ja: "読めない行は無視されます: {lines}",
+    en: "Lines that are not a rule are skipped: {lines}",
+  },
+  "settings.bashRules.defaults": {
+    ja: "既定のルールを入れる",
+    en: "Insert the default rules",
+  },
+
   // --- web search panel ------------------------------------------------------
   /** A section heading under the プロバイダー category (not a category of its
    * own: the nav key `settings.nav.providers` names the category). */

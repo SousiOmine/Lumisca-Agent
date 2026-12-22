@@ -12,6 +12,7 @@ import type { McpConfig } from "../mcp/config.ts";
 import type { MachineRunner } from "../mcp/machine.ts";
 import type { McpAdmin } from "../mcp/manage-tools.ts";
 import type { McpOAuthStore } from "../mcp/oauth.ts";
+import type { BashApprovalRules } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { AgentRepo } from "../session/agents.ts";
 import type { SessionAttachmentStore } from "../session/attachments.ts";
@@ -120,6 +121,9 @@ export interface AgentRuntime {
    * (the fast model judges commands before they run). Always present; the
    * check itself is a no-op while the feature is disabled. */
   commandSafety: CommandSafety;
+  /** The bash approval rules (allow / ask / deny, see
+   * shared/bash-rules.ts). Omitted → no approval gate (a hand-built pool). */
+  bashApproval?: BashApprovalRules;
   /** Merged MCP config (app-level + workspace .mcp.json + plugins) for a
    * workspace, with collected config errors. */
   loadMergedMcp(workspace: Workspace): { config: McpConfig; errors: string[] };

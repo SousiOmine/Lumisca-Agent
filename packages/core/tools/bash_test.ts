@@ -750,3 +750,94 @@ test("bash result carries the note for a /lend path outside the loan", async () 
     await removeDirRetry(root);
   }
 });
+
+test("bash tool refuses a command the approval rules deny", async () => {
+  const root = fsSync.mkdtempSync(pathJoin(osTmpdir(), "lumisca-bash-"));
+  const asked: string[] = [];
+  const tool = createBashTool({
+    files: new HostFileBackend(new Sandbox([root])),
+    runner: new HostCommandRunner(),
+    approval: {
+      decide: () => ({ verdict: "deny", because: "deny echo *" }),
+      ask: async () => {
+        asked.push("asked");
+        return true;
+      },
+    },
+  });
+  try {
+    const result = await tool.execute(
+      "1",
+      { cwd: root, command: "echo blocked" },
+      undefined,
+    );
+    const text = toolText(result);
+    assertEquals(result.details?.blocked, true);
+    assertEquals(result.details?.reason, "deny echo *");
+    assertEquals(text.includes("[blocked by bash rules]"), true);
+    assertEquals(text.includes("deny echo *"), true);
+    assertEquals(text.includes("[exit code:"), false);
+    assertEquals(asked, []);
+  } finally {
+    await removeDirRetry(root);
+  }
+});
+
+test("bash tool asks before a command the approval rules ask about", async () => {
+  const root = fsSync.mkdtempSync(pathJoin(osTmpdir(), "lumisca-bash-"));
+  let allow = false;
+  let askedFor = "";
+  const tool = createBashTool({
+    files: new HostFileBackend(new Sandbox([root])),
+    runner: new HostCommandRunner(),
+    approval: {
+      decide: () => ({ verdict: "ask", because: "ask echo *" }),
+      ask: async (request) => {
+        askedFor = request.command;
+        return allow;
+      },
+    },
+  });
+  try {
+    const declined = await tool.execute(
+      "1",
+      { cwd: root, command: "echo maybe" },
+      undefined,
+    );
+    assertEquals(askedFor, "echo maybe");
+    assertEquals(declined.details?.blocked, true);
+    assertEquals(toolText(declined).includes("[exit code:"), false);
+
+    allow = true;
+    const approved = await tool.execute(
+      "2",
+      { cwd: root, command: "echo maybe" },
+      undefined,
+    );
+    assertEquals(approved.details?.exitCode, 0);
+    assertEquals(toolText(approved).includes("maybe"), true);
+  } finally {
+    await removeDirRetry(root);
+  }
+});
+
+test("bash tool refuses an ask rule when the caller cannot ask", async () => {
+  const root = fsSync.mkdtempSync(pathJoin(osTmpdir(), "lumisca-bash-"));
+  const tool = createBashTool({
+    files: new HostFileBackend(new Sandbox([root])),
+    runner: new HostCommandRunner(),
+    approval: { decide: () => ({ verdict: "ask", because: "ask echo *" }) },
+  });
+  try {
+    const result = await tool.execute(
+      "1",
+      { cwd: root, command: "echo sub" },
+      undefined,
+    );
+    assertEquals(result.details?.blocked, true);
+    assertEquals(toolText(result).includes("sub-agent"), true);
+    assertEquals(toolText(result).includes("[exit code:"), false);
+  } finally {
+    await removeDirRetry(root);
+  }
+});

@@ -20,10 +20,12 @@ import type { Model } from "../ai/catalog.ts";
 import { contextMessage } from "../ai/context-providers.ts";
 import type { StreamFn } from "../ai/transport.ts";
 import type { ClientEvent } from "../domain/event.ts";
+import type { ToolCall } from "../domain/message.ts";
 import type { Api } from "../domain/model.ts";
 import { CoreError } from "../errors.ts";
 import { withOnDemandToolsNote } from "../mcp/context.ts";
 import type { Tool } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { AgentRepo } from "../session/agents.ts";
 import type { MessageRepo } from "../session/messages.ts";
@@ -46,6 +48,11 @@ import type {
   SubagentHub,
   SubagentRegistry,
 } from "./subagent-registry.ts";
+import {
+  createSubagentReplyTool,
+  SUBAGENT_REPLY_TOOL,
+  type SubagentReplySlot,
+} from "./subagent-reply.ts";
 import type { SubagentRunner } from "./subagent-run.ts";
 import { exploreTools, generalTools } from "./subagent-tools.ts";
 import { createTaskFamilyTools } from "./task.ts";
@@ -87,6 +94,11 @@ export interface SubagentRuntime {
    * read must be loadable without reopening the conversation. Omitted → the
    * getter is the only source. */
   reloadSkills?: () => Promise<SkillDef[]>;
+  /** The bash approval gate for the sub-agent's bash tool: the same rules,
+   * without an asker (a sub-agent cannot put a question to the user, so an
+   * ask verdict is refused — see tools/bash-approval.ts). Omitted → the
+   * rules do not apply to sub-agents. */
+  approval?: BashApprovalGate;
 }
 
 /**
@@ -135,6 +147,12 @@ export interface SubagentSpawnRequest {
   type: SubagentType;
   description: string;
   prompt: string;
+  /** Archive the sub-agent once it settles (the task tool's `once`). */
+  once?: boolean;
+  /** A JSON Schema of an object: the sub-agent gets a `reply` tool whose
+   * arguments are the result, and the spawn's caller reads it through
+   * TaskInfo.result. */
+  schema?: Record<string, unknown>;
 }
 
 /** What a spawn needs from the hub that owns the session. The mutable parts
@@ -179,6 +197,8 @@ export function spawnSubagent(
   if (host.isClosed()) {
     throw new CoreError("The session is closed", "unavailable");
   }
+  const replySlot: SubagentReplySlot | undefined =
+    request.schema === undefined ? undefined : {};
   const running = [...host.roster.all()].filter(
     (sub) => sub.status === "running",
   ).length;
@@ -207,14 +227,19 @@ export function spawnSubagent(
           host.settings.webSearch,
           runtime.skills,
           runtime.reloadSkills,
+          runtime.approval,
         )
       : exploreTools(
           runtime.backends,
           host.safety,
           runtime.skills,
           runtime.reloadSkills,
+          runtime.approval,
         )),
     ...searchable,
+    ...(request.schema !== undefined && replySlot !== undefined
+      ? [createSubagentReplyTool(request.schema, replySlot)]
+      : []),
     ...createTaskFamilyTools(host.hub, id, depth, canDelegate),
   ];
   const basePrompt = subagentSystemPrompt(
@@ -223,8 +248,15 @@ export function spawnSubagent(
     type,
     host.settings.language,
   );
+  const replyPrompt =
+    request.schema === undefined
+      ? ""
+      : "\nThis task asks for a structured result: call the " +
+        `${SUBAGENT_REPLY_TOOL} tool with the result object before you ` +
+        "finish. The task ends when that call is accepted.";
   const systemPrompt =
-    searchable.length > 0 ? withOnDemandToolsNote(basePrompt) : basePrompt;
+    (searchable.length > 0 ? withOnDemandToolsNote(basePrompt) : basePrompt) +
+    replyPrompt;
   // A sub-agent has no context providers and nothing republishes its context,
   // so the skill catalog is seeded once, at spawn, in the same shape the main
   // agent publishes. Without it the `skill` tool points at a listing the
@@ -255,6 +287,13 @@ export function spawnSubagent(
       tools: tools.map(toAgentTool),
       thinkingLevel: runtime.thinkingLevel,
       streamFn: host.streamFn,
+      ...(replySlot === undefined
+        ? {}
+        : {
+            endAfterToolCalls: (calls: readonly ToolCall[]) =>
+              calls.some((call) => call.name === SUBAGENT_REPLY_TOOL) &&
+              replySlot.value !== undefined,
+          }),
     },
     {
       beforeStep: (signal) => host.compactBeforeStep(id, signal),
@@ -291,6 +330,9 @@ export function spawnSubagent(
     startedAt,
     tail: "",
     resultText: "",
+    once: request.once === true,
+    expectsReply: request.schema !== undefined,
+    ...(replySlot === undefined ? {} : { replySlot }),
     unsubscribe: agent.subscribe((event) =>
       host.runner.handleEvent(sub, event),
     ),

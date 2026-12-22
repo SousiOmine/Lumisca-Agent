@@ -9,6 +9,7 @@ import {
   AGENT_IDENTITY_EDIT_KEY,
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
+  BASH_APPROVAL_RULES_KEY,
   CODE_EXECUTION_ENABLED_KEY,
   CODE_MODE_ENABLED_KEY,
   COMPACTION_ENABLED_KEY,
@@ -99,6 +100,10 @@ test("the experimental rows of the settings dialog are writable", () => {
   ]) {
     assertMutableKey(key);
   }
+});
+
+test("the bash approval rules setting is writable", () => {
+  assertMutableKey(BASH_APPROVAL_RULES_KEY);
 });
 
 test("a key the client invented is refused", () => {

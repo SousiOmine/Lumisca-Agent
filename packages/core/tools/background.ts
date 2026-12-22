@@ -15,6 +15,7 @@ import {
   stringMap,
   type Tool,
 } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import {
   TOOL_ASYNC_BASH,
@@ -22,6 +23,7 @@ import {
   TOOL_ASYNC_BASH_STATUS,
 } from "../shared/mod.ts";
 import { defaultCwdArguments, WORKDIR_DESCRIPTION } from "./arguments.ts";
+import { applyBashApproval } from "./bash-approval.ts";
 import { decodeOutput, detectOemLabel, trimIncompleteUtf8 } from "./decode.ts";
 import { formatDuration } from "./duration.ts";
 import { HostBackgroundSpawner } from "./host/background.ts";
@@ -482,6 +484,9 @@ export interface AsyncBashToolOptions {
    * command before it runs; a blocked command returns the reason as the
    * tool result). Omitted → the command runs unchecked. */
   safety?: CommandSafety;
+  /** The bash approval rules gate (see tools/bash-approval.ts). Omitted →
+   * the rules do not apply. */
+  approval?: BashApprovalGate;
   /** The working directory used when the caller omits `cwd` (a session with
    * one place to work; see BashToolOptions.defaultCwd). */
   defaultCwd?: string;
@@ -543,7 +548,7 @@ function formatListLine(info: BackgroundCommandInfo): string {
  * it, kill it. Completion notifications are injected by the session agent
  * (which subscribes to the manager's onExit), not by the tools. */
 export function createAsyncBashTools(options: AsyncBashToolOptions): Tool[] {
-  const { manager, files, safety } = options;
+  const { manager, files, safety, approval: approvalGate } = options;
   const prepare = defaultCwdArguments(options.defaultCwd);
 
   const startTool: Tool<typeof startSchema> = {
@@ -559,7 +564,7 @@ export function createAsyncBashTools(options: AsyncBashToolOptions): Tool[] {
     // supplies it instead of making the model repeat it (see
     // BashToolOptions.defaultCwd).
     ...(prepare === undefined ? {} : { prepareArguments: prepare }),
-    execute: async (_id, params) => {
+    execute: async (_id, params, signal) => {
       const cwd = await requireResolved(files, params.cwd);
       const blocked = await safetyBlockResult(
         safety,
@@ -568,6 +573,18 @@ export function createAsyncBashTools(options: AsyncBashToolOptions): Tool[] {
         cwd,
       );
       if (blocked !== undefined) return blocked;
+      const approval = await applyBashApproval(
+        approvalGate,
+        params.command,
+        cwd,
+        signal,
+      );
+      if (!approval.allowed) {
+        return {
+          content: [{ type: "text", text: approval.text }],
+          details: { blocked: true, reason: approval.because ?? "" },
+        };
+      }
       const { commandId, pid } = await manager.start({
         cwd,
         command: params.command,

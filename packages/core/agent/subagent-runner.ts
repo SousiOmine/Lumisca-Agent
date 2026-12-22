@@ -19,7 +19,7 @@ import { WORK_COMPACTION_STYLE } from "../ai/compaction-style.ts";
 import { ContextCompactor } from "../ai/context-compaction.ts";
 import { toLlmMessages } from "../ai/llm-view.ts";
 import type { StreamFn } from "../ai/transport.ts";
-import type { AgentMessage } from "../domain/message.ts";
+import type { AgentMessage, ToolCall } from "../domain/message.ts";
 import type { Api } from "../domain/model.ts";
 
 import type { ThinkingLevel } from "../shared/mod.ts";
@@ -40,6 +40,10 @@ export interface SubagentAgentInit {
   tools: AgentTool[];
   thinkingLevel: ThinkingLevel;
   streamFn: StreamFn;
+  /** Ends the run after the turn in which a one-shot sub-agent's reply tool
+   * accepted its result (see ai/agent.ts). Omitted → the model decides when
+   * the run ends. */
+  endAfterToolCalls?: (calls: readonly ToolCall[]) => boolean;
 }
 
 /** A built sub-agent agent, plus the pieces the hub has to hold on to. */
@@ -88,6 +92,9 @@ export function createSubagentAgent(
     // Sub-agents run their own long tool chains, so they condense their
     // history like the main agent: same seam, same budgets.
     beforeStep: hooks.beforeStep,
+    ...(init.endAfterToolCalls === undefined
+      ? {}
+      : { endAfterToolCalls: init.endAfterToolCalls }),
   });
   const compactor = new ContextCompactor({
     model: init.model,

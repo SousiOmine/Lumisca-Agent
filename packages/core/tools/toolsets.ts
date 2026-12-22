@@ -1,5 +1,6 @@
 import type { Workspace } from "../domain/workspace.ts";
 import type { Tool } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { SkillDef } from "../skills/discover.ts";
 import { createSkillTool } from "../skills/tool.ts";
@@ -51,6 +52,9 @@ export interface ToolFactoryOptions {
   /** Command safety check (the fast model judges bash / eval / async_bash
    * commands before they run). Omitted → the command tools run unchecked. */
   safety?: CommandSafety;
+  /** The bash approval rules gate (allow / ask / deny). Omitted → the rules
+   * do not apply. */
+  approval?: BashApprovalGate;
   /** Whether the session has a browser backend attached (the browser-lab
    * tools are seeded into the session's tool registry). Gates the
    * built-in web-browser skill: it is only advertised when true.
@@ -138,12 +142,19 @@ export function createCodingTools(
   // Each row: the tool(s), or nothing when the option it needs is absent.
   const rows: Array<Tool | Tool[] | undefined> = [
     fileTools(files),
-    createBashTool({ files, runner, env: options.env, safety: options.safety }),
+    createBashTool({
+      files,
+      runner,
+      env: options.env,
+      safety: options.safety,
+      approval: options.approval,
+    }),
     options.background !== undefined
       ? createAsyncBashTools({
           manager: options.background,
           files,
           safety: options.safety,
+          approval: options.approval,
         })
       : undefined,
     createEvalTool({ safety: options.safety }),
@@ -261,6 +272,9 @@ export function createStellaTools(options: {
   background?: BackgroundProcessManager;
   task?: TaskHub;
   safety?: CommandSafety;
+  /** The bash approval rules gate (allow / ask / deny). Omitted → the rules
+   * do not apply. */
+  approval?: BashApprovalGate;
 }): Tool[] {
   const { files, runner } = options.backends;
   const rows: Array<Tool | Tool[] | undefined> = [
@@ -271,6 +285,7 @@ export function createStellaTools(options: {
       files,
       runner,
       safety: options.safety,
+      approval: options.approval,
       defaultCwd: options.cwd,
     }),
     options.background !== undefined
@@ -278,6 +293,7 @@ export function createStellaTools(options: {
           manager: options.background,
           files,
           safety: options.safety,
+          approval: options.approval,
           defaultCwd: options.cwd,
         })
       : undefined,

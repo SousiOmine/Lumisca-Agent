@@ -1,3 +1,4 @@
+import { CoreError } from "../errors.ts";
 import {
   boolean,
   integer,
@@ -22,6 +23,11 @@ import type { SubagentHub } from "./subagent-registry.ts";
 /** Sub-agent kinds the task tool accepts, in the order it documents them. */
 const SUBAGENT_TYPES: readonly SubagentType[] = ["general", "explore"];
 
+/** The longest reply schema accepted, in JSON characters: a schema is sent
+ * to the sub-agent as a tool definition, so an enormous one would crowd
+ * every request of its run. */
+export const MAX_REPLY_SCHEMA_CHARS = 16_000;
+
 const taskSchema = object({
   subagent_type: string(
     'The kind of sub-agent to launch: "general" (full coding agent) or "explore" (read-only research)',
@@ -32,6 +38,30 @@ const taskSchema = object({
   prompt: string(
     "Complete, self-contained instructions for the sub-agent. It starts " +
       "with no context, so include every fact it needs.",
+  ),
+  wait: optional(
+    boolean(
+      "Wait until the sub-agent finishes and return its report in this " +
+        "result instead of a background notification (default false)",
+    ),
+  ),
+  once: optional(
+    boolean(
+      "With wait: archive the sub-agent once it settles, so the task list " +
+        "no longer shows it (default false)",
+    ),
+  ),
+  schema: optional(
+    object(
+      {},
+      {
+        additionalProperties: true,
+        description:
+          'With wait or once: a JSON Schema of an object (type: "object"). ' +
+          "The sub-agent gets a reply tool and answers with an object " +
+          "matching this schema; the call returns { result }.",
+      },
+    ),
   ),
 });
 
@@ -52,35 +82,107 @@ export function createTaskTool(
       "once; it runs in the background and cannot see this conversation, so " +
       "the prompt carries every fact it needs. The outcome arrives as a " +
       "`[Task <id> ...]` notification or through `task_output`. Call it once " +
-      "per part in the same turn to run independent parts in parallel.",
+      "per part in the same turn to run independent parts in parallel. " +
+      "With `wait: true` the call itself returns the finished report instead " +
+      "(nothing is notified); `once: true` waits too and archives the " +
+      "sub-agent; `schema` (with wait or once) gives it a reply tool and " +
+      "returns its structured `{ result }`.",
     parameters: taskSchema,
-    execute: (_toolCallId, params): Promise<ToolResult> => {
+    execute: (_toolCallId, params, signal): Promise<ToolResult> => {
       const subagentType = requireOneOf(
         "subagent_type",
         params.subagent_type,
         SUBAGENT_TYPES,
       );
+      const waits = params.wait === true || params.once === true;
+      const schema = params.schema as Record<string, unknown> | undefined;
+      if (schema !== undefined) {
+        if (!waits) {
+          throw new CoreError(
+            "schema needs wait or once: set wait: true (or once: true) " +
+              "to receive the structured result",
+            "invalid",
+          );
+        }
+        if (schema.type !== "object") {
+          throw new CoreError(
+            'schema must be a JSON Schema of an object (type: "object")',
+            "invalid",
+          );
+        }
+        const size = JSON.stringify(schema).length;
+        if (size > MAX_REPLY_SCHEMA_CHARS) {
+          throw new CoreError(
+            `schema is ${size} characters; the limit is ` +
+              `${MAX_REPLY_SCHEMA_CHARS}. Shorten it.`,
+            "invalid",
+          );
+        }
+      }
       const info = hub.spawn(
         agentId,
         depth,
         subagentType,
         params.description,
         params.prompt,
+        {
+          ...(params.once === true ? { once: true } : {}),
+          ...(schema === undefined ? {} : { schema }),
+        },
       );
-      return Promise.resolve({
-        content: [
-          {
-            type: "text",
-            text:
-              `Task started: ${info.agentId} (${info.subagentType}) — ${info.description}\n` +
-              `It runs in the background: continue with other work. Its ` +
-              `completion arrives as a "[Task ${info.agentId} ...]" ` +
-              `notification; check progress with task_output or reach it with ` +
-              `send_message.`,
-          },
-        ],
-        details: { ...info },
-      });
+      if (!waits) {
+        return Promise.resolve({
+          content: [
+            {
+              type: "text",
+              text:
+                `Task started: ${info.agentId} (${info.subagentType}) — ${info.description}\n` +
+                `It runs in the background: continue with other work. Its ` +
+                `completion arrives as a "[Task ${info.agentId} ...]" ` +
+                `notification; check progress with task_output or reach it with ` +
+                `send_message.`,
+            },
+          ],
+          details: { ...info },
+        });
+      }
+      return (async () => {
+        // Waiting with timeout 0: until it settles or this run aborts (the
+        // registry cancels the waiter on abort).
+        const settled = await hub.wait(info.agentId, agentId, 0, signal);
+        if (schema === undefined) {
+          return {
+            content: [{ type: "text", text: formatTaskOutput(settled) }],
+            details: { ...settled },
+          };
+        }
+        if (settled.result === undefined) {
+          return {
+            content: [
+              {
+                type: "text",
+                text:
+                  `Task ${info.agentId} (${info.description}) settled as ` +
+                  `${settled.status} without calling the reply tool: no ` +
+                  "structured result.\n" +
+                  formatTaskOutput(settled),
+              },
+            ],
+            details: { ...settled },
+          };
+        }
+        return {
+          content: [
+            {
+              type: "text",
+              text:
+                `Task ${info.agentId} (${info.description}) finished.\n` +
+                `Result:\n${JSON.stringify(settled.result, null, 2)}`,
+            },
+          ],
+          details: { ...settled },
+        };
+      })();
     },
   };
 }

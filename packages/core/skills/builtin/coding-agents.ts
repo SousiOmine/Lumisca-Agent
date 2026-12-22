@@ -79,6 +79,15 @@ that is still running.
 
 - \`task_output\` with \`wait: true\` when you have nothing else to do;
   otherwise keep working and read the \`[Task <id> ...]\` notification.
+- Pass \`wait: true\` to \`task\` itself when the call is the only thing you
+  will do with the result: it returns the finished report inline and no
+  notification is sent. \`once: true\` waits the same and archives the
+  sub-agent, so it drops out of the task list for a fan-out of one-shot
+  helpers.
+- Pass \`schema\` (a JSON Schema of an object, with wait or once) when you
+  want data back instead of prose: the sub-agent gets a \`reply\` tool and
+  the call returns \`{ result }\` — for example a list of findings from a
+  few parallel explore agents.
 - Treat the report as work to review, not as a result to trust: open the
   diff before accepting it.
 

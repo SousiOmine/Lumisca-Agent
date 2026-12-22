@@ -144,6 +144,7 @@ export function buildSessionTools(
       // run does not have to wait inside one bash call.
       background: hubs.background,
       safety: deps.commandSafety,
+      approval: hubs.approval,
       webSearch: where.webSearch,
     });
   }
@@ -165,6 +166,7 @@ export function buildSessionTools(
     todo: hubs.todo,
     task: hubs.tasks,
     safety: deps.commandSafety,
+    approval: hubs.approval,
     browserAvailable,
     computerAvailable: where.computerAvailable,
     mcpAdmin: where.mcpAdmin !== undefined,

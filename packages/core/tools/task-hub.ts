@@ -222,6 +222,7 @@ export class TaskHub {
     type: SubagentType,
     description: string,
     prompt: string,
+    options?: { once?: boolean; schema?: Record<string, unknown> },
   ): TaskInfo {
     return spawnSubagent(this.spawnHost, {
       parentId,
@@ -229,6 +230,8 @@ export class TaskHub {
       type,
       description,
       prompt,
+      ...(options?.once === true ? { once: true } : {}),
+      ...(options?.schema === undefined ? {} : { schema: options.schema }),
     });
   }
 

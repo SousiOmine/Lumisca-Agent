@@ -18,6 +18,15 @@ export interface AskQuestion {
   header?: string;
   multi?: boolean;
   recommended?: number;
+  /** Set on a command approval request: the card shows the command and asks
+   * for a yes or no instead of the generic options. The answer values are
+   * "allow" or "deny". Created by the bash approval gate, not by the model. */
+  approval?: {
+    command: string;
+    cwd: string;
+    /** The rule that made the command ask (for example `ask git push *`). */
+    because: string;
+  };
 }
 
 /** The user's answer to one question: the selected option labels and/or
@@ -106,4 +115,7 @@ export interface TaskInfo {
   /** The final response text (finished states) or the tail of the live
    * response (running). */
   text: string;
+  /** The structured result a one-shot sub-agent returned through its reply
+   * tool (the task tool's `schema`). Absent when it gave none. */
+  result?: unknown;
 }

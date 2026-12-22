@@ -32,6 +32,11 @@ import type { Subagent, SubagentRegistry } from "./subagent-registry.ts";
 /** Live-response tail reported while a sub-agent runs. */
 const TASK_TAIL_LIMIT = 8 * 1024;
 
+/** The one reminder sent to a one-shot sub-agent whose run ended without
+ * calling its reply tool (see subagent-reply.ts). */
+const ASK_FOR_REPLY =
+  "Call the reply tool with your result; your answer must be its arguments.";
+
 /** Module logger (debug-gated): a failed sub-agent compaction is a
  * best-effort miss, not a session failure. */
 const log = createLogger("task");
@@ -123,6 +128,10 @@ export class SubagentRunner {
     sub.status = status;
     sub.finishedAt = Date.now();
     sub.resultText = lastAssistantText(sub.agent!.state.messages);
+    if (sub.expectsReply && sub.replySlot?.value !== undefined) {
+      sub.replyValue = sub.replySlot.value;
+    }
+    if (sub.once) sub.archived = true;
     // The tail of the run may hold messages no event announced (a steered
     // notification the loop appended), so the last write happens here,
     // before the agent is released.
@@ -256,6 +265,21 @@ export class SubagentRunner {
       return;
     }
 
+    // A one-shot sub-agent that ended without calling reply is asked once
+    // more: the schema's reply is the whole point of the task, and a model
+    // that wrote its result as prose can still pass it through the tool.
+    if (
+      this.lastAssistant(sub)?.stopReason !== "error" &&
+      sub.expectsReply &&
+      sub.replySlot?.value === undefined
+    ) {
+      try {
+        await agent.prompt(ASK_FOR_REPLY);
+      } catch {
+        // A rejected prompt leaves the run finished with no reply: the
+        // waiting caller learns it answered without one.
+      }
+    }
     const last = this.lastAssistant(sub);
     this.finalize(
       sub,

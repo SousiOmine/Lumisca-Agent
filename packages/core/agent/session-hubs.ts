@@ -12,10 +12,15 @@ import { AcpHub } from "../acp/manager.ts";
 import type { ClientEvent } from "../domain/event.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import type { McpAttachment } from "../mcp/attachment.ts";
+import {
+  type BashApprovalGate,
+  rulesOnlyGate,
+} from "../safety/bash-approval.ts";
 import type { SkillDef } from "../skills/discover.ts";
 import { ACP_TOOL_NAMES } from "../tools/acp.ts";
 import { AskHub } from "../tools/ask.ts";
 import { BackgroundProcessManager } from "../tools/background.ts";
+import { sessionBashApprovalGate } from "../tools/bash-approval.ts";
 import type { SessionToolRegistries } from "../tools/registries.ts";
 import { TaskHub } from "../tools/task-hub.ts";
 import { TodoHub } from "../tools/todo.ts";
@@ -35,6 +40,10 @@ export interface SessionHubs {
   /** The ACP hub of a stella session (its tasks and agents persist).
    * Undefined everywhere else: the acp_* tools are not seeded then. */
   acp: AcpHub | undefined;
+  /** The bash approval gate of this session (rules + the ask hub that
+   * puts an ask verdict to the user). Undefined when no rules source was
+   * supplied to the pool. */
+  approval: BashApprovalGate | undefined;
 }
 
 /**
@@ -69,6 +78,11 @@ export function buildSessionHubs(
   // One hub per open agent: it holds the questions of the live run, so a
   // rebuild (which closes the old agent first) starts with a clean slate.
   const ask = new AskHub(session.id, (event) => deps.emit(event));
+  // The bash approval gate: the session's main agent asks through the ask
+  // hub; sub-agents get the same rules without an asker (see
+  // tools/bash-approval.ts).
+  const approval = sessionBashApprovalGate(deps.bashApproval, ask);
+  const subagentApproval = rulesOnlyGate(deps.bashApproval);
   // The plan is the session's progress, not the agent's, so it survives a
   // rebuild. A stella conversation has no progress panel to render it, but
   // the plan is not FOR the panel: it is how a run remembers what the user
@@ -132,6 +146,9 @@ export function buildSessionHubs(
           eval: evalTool,
           skills,
           ...(reloadSkills !== undefined ? { reloadSkills } : {}),
+          ...(subagentApproval !== undefined
+            ? { approval: subagentApproval }
+            : {}),
         };
       }
       return {
@@ -144,6 +161,9 @@ export function buildSessionHubs(
         eval: evalTool,
         skills,
         ...(reloadSkills !== undefined ? { reloadSkills } : {}),
+        ...(subagentApproval !== undefined
+          ? { approval: subagentApproval }
+          : {}),
       };
     };
     if (tasks === undefined) {
@@ -217,5 +237,5 @@ export function buildSessionHubs(
   } else {
     registries.main.removeTools(ACP_TOOL_NAMES);
   }
-  return { background, ask, todo, tasks, acp };
+  return { background, ask, todo, tasks, acp, approval };
 }

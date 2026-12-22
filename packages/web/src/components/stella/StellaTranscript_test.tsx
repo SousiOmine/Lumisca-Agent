@@ -457,6 +457,36 @@ test("StellaTranscript: a pending question is drawn where the run waits", () => 
   assertEquals(html.includes("stella-running"), false, html);
 });
 
+test("StellaTranscript: a bash approval request is drawn as an approval card", () => {
+  const html = render({
+    running: true,
+    questions: [
+      {
+        toolCallId: "bash-approval:1",
+        questions: [
+          {
+            id: "bash-approval",
+            question: "rm -rf tmp",
+            options: [{ label: "Allow" }, { label: "Deny" }],
+            approval: {
+              command: "rm -rf tmp",
+              cwd: "/work",
+              because: "ask rm *",
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  assertStringIncludes(html, "bash-approval-card");
+  assertStringIncludes(html, "rm -rf tmp");
+  assertStringIncludes(html, "ask rm *");
+  assertStringIncludes(html, "実行する");
+  assertStringIncludes(html, "実行しない");
+  assertEquals(html.includes("question-free-input"), false);
+});
+
 test("StellaTranscript: a pending file-only prompt is drawn, not the empty note", () => {
   const html = render(
     { entries: [] },

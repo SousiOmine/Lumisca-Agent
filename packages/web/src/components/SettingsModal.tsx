@@ -14,6 +14,7 @@ import { Modal } from "./Modal.tsx";
 import { AddProviderFlow } from "./settings/AddProviderFlow.tsx";
 import { AddUserProviderForm } from "./settings/AddUserProviderForm.tsx";
 import { AppPanel } from "./settings/AppPanel.tsx";
+import { BashRulesPanel } from "./settings/BashRulesPanel.tsx";
 import { CommandSafetyPanel } from "./settings/CommandSafetyPanel.tsx";
 import { ComputerUsePanel } from "./settings/ComputerUsePanel.tsx";
 import { ConnectionsPanel } from "./settings/ConnectionsPanel.tsx";
@@ -299,7 +300,12 @@ const CATEGORIES: readonly SettingsCategoryEntry[] = [
     owner: "server",
     labelKey: "settings.nav.security",
     // The command check guards every bash / eval call, so both modes have it.
-    render: () => <CommandSafetyPanel />,
+    render: () => (
+      <>
+        <CommandSafetyPanel />
+        <BashRulesPanel />
+      </>
+    ),
   },
   {
     id: "screen",

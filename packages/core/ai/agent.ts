@@ -73,6 +73,11 @@ export interface AgentInit {
    * cache. The session agent records the shape; sub-agents leave it unset
    * (their transcript is memory-only). */
   onRequest?: (shape: RequestShape) => void;
+  /** Called once per turn after all of the turn's tool results landed.
+   * Return true to end the run at this boundary instead of asking the model
+   * for another turn: a one-shot sub-agent ends after its reply tool
+   * accepted a structured result. */
+  endAfterToolCalls?: (calls: readonly ToolCall[]) => boolean;
 }
 
 /**
@@ -121,6 +126,9 @@ export class Agent {
    * a mid-run level change never leaks into the in-flight exchange. */
   private runThinkingLevel: ModelThinkingLevel = "off";
   private readonly onRequest: ((shape: RequestShape) => void) | undefined;
+  private readonly endAfterToolCalls:
+    | ((calls: readonly ToolCall[]) => boolean)
+    | undefined;
   /** The shapes of the requests this agent has sent (see
    * ai/request-shape.ts): every step reports its request here, and the record
    * is what classifies the next one as an append-extension or a rewrite. */
@@ -149,6 +157,7 @@ export class Agent {
     this.convertToLlm = init.convertToLlm ?? ((m) => m as unknown[]);
     this.beforeStep = init.beforeStep;
     this.onRequest = init.onRequest;
+    this.endAfterToolCalls = init.endAfterToolCalls;
     this.state = {
       systemPrompt: init.initialState.systemPrompt,
       model: init.initialState.model,
@@ -500,6 +509,7 @@ export class Agent {
       // reminder is the last thing the model reads before the next request).
       this.noteToolCalls(pending);
       if (this.abortRequested || this.isStaleRun(runId)) return;
+      if (this.endAfterToolCalls?.(pending) === true) return;
     }
   }
 

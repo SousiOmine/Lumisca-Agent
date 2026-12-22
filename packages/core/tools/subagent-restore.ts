@@ -49,6 +49,8 @@ export function restoreSubagents(options: {
         : {}),
       tail: "",
       resultText: record.resultText,
+      once: false,
+      expectsReply: false,
       unsubscribe: () => {},
       waiters: new Set(),
       abort: new AbortController(),

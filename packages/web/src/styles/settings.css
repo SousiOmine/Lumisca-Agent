@@ -224,6 +224,26 @@
   white-space: pre-wrap;
 }
 
+/* The bash approval rules: a plain multi-line text edited beside its Save.
+ * The mono face keeps one rule per line readable; the height is a starting
+ * point the reader may drag. */
+.bash-rules-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.bash-rules-text {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: var(--type-12-5);
+  line-height: 1.5;
+  white-space: pre;
+}
+
 .settings-actions {
   display: flex;
   align-items: center;

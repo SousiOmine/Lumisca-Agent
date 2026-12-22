@@ -6,6 +6,7 @@ import {
   IconSend,
   IconSquare,
   IconSquareCheck,
+  IconTerminal2,
 } from "@tabler/icons-preact";
 import { useState } from "preact/hooks";
 import { useT } from "../i18n.ts";
@@ -220,6 +221,72 @@ function QuestionCard({
   );
 }
 
+/** A command approval request (the bash approval gate): the command and the
+ * rule that asked for it, with Allow and Deny. The answer values are the
+ * stable "allow" / "deny", never the label the button shows. */
+function ApprovalCard({
+  toolCallId,
+  questionId,
+  approval,
+  onAnswer,
+}: {
+  toolCallId: string;
+  questionId: string;
+  approval: NonNullable<AskQuestion["approval"]>;
+  onAnswer: (toolCallId: string, answers: AskAnswer[]) => Promise<void>;
+}) {
+  const t = useT();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const decide = async (allow: boolean) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onAnswer(toolCallId, [
+        { id: questionId, values: [allow ? "allow" : "deny"] },
+      ]);
+      // The card disappears once question_end arrives.
+    } catch (e) {
+      setError(errorMessage(e));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="question-card bash-approval-card">
+      <div className="question-card-header">
+        <IconTerminal2 size={14} />
+        <span>{t("panels.approval.header")}</span>
+      </div>
+      <pre className="bash-approval-command">{approval.command}</pre>
+      <div className="bash-approval-rule">
+        {t("panels.approval.rule", { rule: approval.because })}
+      </div>
+      <div className="bash-approval-cwd">{approval.cwd}</div>
+      <div className="question-card-footer">
+        {error && <span className="question-error">{error}</span>}
+        <button
+          type="button"
+          className="btn"
+          disabled={submitting}
+          onClick={() => void decide(false)}
+        >
+          {t("panels.approval.deny")}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={submitting}
+          onClick={() => void decide(true)}
+        >
+          {t("panels.approval.allow")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** The agent's pending questions (ask tool), shown above the composer.
  * One card per tool call; each card submits its answers independently. */
 export function QuestionPanel({
@@ -236,9 +303,28 @@ export function QuestionPanel({
     <Fold open={open}>
       {open && (
         <div className="question-panel">
-          {pending.map((p) => (
-            <QuestionCard key={p.toolCallId} pending={p} onAnswer={onAnswer} />
-          ))}
+          {pending.map((p) => {
+            const question =
+              p.questions.length === 1 ? p.questions[0] : undefined;
+            if (question?.approval !== undefined) {
+              return (
+                <ApprovalCard
+                  key={p.toolCallId}
+                  toolCallId={p.toolCallId}
+                  questionId={question.id}
+                  approval={question.approval}
+                  onAnswer={onAnswer}
+                />
+              );
+            }
+            return (
+              <QuestionCard
+                key={p.toolCallId}
+                pending={p}
+                onAnswer={onAnswer}
+              />
+            );
+          })}
         </div>
       )}
     </Fold>

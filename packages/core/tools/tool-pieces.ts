@@ -15,6 +15,7 @@ import { discoverPlugins } from "../plugins/discover.ts";
 import type { CommandRunner } from "../ports/command-backend.ts";
 import type { FileBackend } from "../ports/file-backend.ts";
 import type { Tool } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import { appSkillDirs as defaultAppSkillDirs } from "../settings/path.ts";
 import { builtinSkills } from "../skills/builtin/mod.ts";
@@ -159,11 +160,12 @@ export function readOnlyInvestigationTools(
   files: FileBackend,
   runner: CommandRunner,
   safety: CommandSafety | undefined,
+  approval?: BashApprovalGate,
 ): Tool[] {
   return [
     createReadFileTool({ files }),
     createListDirTool({ files }),
-    createBashTool({ files, runner, safety }),
+    createBashTool({ files, runner, safety, approval }),
   ];
 }
 

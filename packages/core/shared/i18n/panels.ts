@@ -169,6 +169,17 @@ export const panels = {
   },
   "panels.ui.flow": { ja: "フローチャート", en: "Flowchart" },
 
+  "panels.approval.header": {
+    ja: "コマンドの実行確認",
+    en: "Confirm command",
+  },
+  "panels.approval.rule": {
+    ja: "適用ルール: {rule}",
+    en: "Rule: {rule}",
+  },
+  "panels.approval.allow": { ja: "実行する", en: "Run" },
+  "panels.approval.deny": { ja: "実行しない", en: "Don't run" },
+
   "panels.question.header": { ja: "質問", en: "Question" },
   "panels.question.placeholder": {
     ja: "自由回答を入力",

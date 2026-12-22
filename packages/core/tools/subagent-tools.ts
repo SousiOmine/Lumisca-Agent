@@ -21,6 +21,7 @@ import type { McpAttachment } from "../mcp/attachment.ts";
 import { withOnDemandToolsNote } from "../mcp/context.ts";
 import { addToolsToAgent, registryToolPair } from "../mcp/tools.ts";
 import type { Tool } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { SkillDef } from "../skills/discover.ts";
 import { createSkillTool } from "../skills/tool.ts";
@@ -42,9 +43,15 @@ export function exploreTools(
   safety: CommandSafety | undefined,
   skills: () => SkillDef[],
   reloadSkills?: () => Promise<SkillDef[]>,
+  approval?: BashApprovalGate,
 ): Tool[] {
   return [
-    ...readOnlyInvestigationTools(backends.files, backends.runner, safety),
+    ...readOnlyInvestigationTools(
+      backends.files,
+      backends.runner,
+      safety,
+      approval,
+    ),
     createSkillTool({
       skills,
       ...(reloadSkills !== undefined ? { reload: reloadSkills } : {}),
@@ -72,6 +79,7 @@ export function generalTools(
   webSearch: SearchProvider | undefined,
   skills: () => SkillDef[],
   reloadSkills?: () => Promise<SkillDef[]>,
+  approval?: BashApprovalGate,
 ): Tool[] {
   return [
     ...fileTools(backends.files),
@@ -79,6 +87,7 @@ export function generalTools(
       files: backends.files,
       runner: backends.runner,
       safety,
+      approval,
     }),
     ...(evalTool ? [createEvalTool({ safety })] : []),
     ...(webSearch === undefined ? [] : createWebSearchTools(webSearch)),

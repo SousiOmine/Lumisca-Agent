@@ -3,6 +3,7 @@ import type { Agent } from "../ai/agent.ts";
 import type { ContextCompactor } from "../ai/context-compaction.ts";
 import { CoreError } from "../errors.ts";
 import type { SubagentStatus, SubagentType, TaskInfo } from "../shared/mod.ts";
+import type { SubagentReplySlot } from "./subagent-reply.ts";
 
 /** Settled sub-agents kept queryable (task_output / resync) per session;
  * older entries are dropped so a long session's metadata stays bounded. The
@@ -37,6 +38,17 @@ export interface Subagent {
   tail: string;
   /** Final response text once the run settled. */
   resultText: string;
+  /** Started with the task tool's `once`: archived as soon as it settles,
+   * so the task list no longer shows it (task_output still finds it). */
+  once: boolean;
+  /** Archived: hidden from the task list snapshots. */
+  archived?: boolean;
+  /** Started with a reply schema: its reply tool fills `replySlot`, and a
+   * finished run without a reply is asked once more. */
+  expectsReply: boolean;
+  replySlot?: SubagentReplySlot;
+  /** The reply value once the schema's reply tool accepted it. */
+  replyValue?: unknown;
   unsubscribe: () => void;
   waiters: Set<Waiter>;
   /** Aborts the backoff sleep of a rate-limit retry when the sub-agent is
@@ -115,13 +127,17 @@ export class SubagentRegistry {
       startedAt: sub.startedAt,
       ...(sub.finishedAt !== undefined ? { finishedAt: sub.finishedAt } : {}),
       text: sub.status === "running" ? sub.tail : sub.resultText,
+      ...(sub.replyValue !== undefined ? { result: sub.replyValue } : {}),
     };
   }
 
   /** Snapshots of every sub-agent, newest first (the tasks resync
    * endpoint; mirrors the todo plan snapshot). */
   list(): TaskInfo[] {
-    return [...this.subs.values()].map((sub) => this.infoOf(sub)).reverse();
+    return [...this.subs.values()]
+      .filter((sub) => sub.archived !== true)
+      .map((sub) => this.infoOf(sub))
+      .reverse();
   }
 
   private knownIds(): string {
@@ -215,6 +231,7 @@ export interface SubagentHub {
     type: SubagentType,
     description: string,
     prompt: string,
+    options?: { once?: boolean; schema?: Record<string, unknown> },
   ): TaskInfo;
   info(agentId: string): TaskInfo;
   wait(

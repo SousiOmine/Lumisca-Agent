@@ -1635,3 +1635,244 @@ test("a stale attachment's discovery cannot overwrite the current registry", asy
   slow.shutdown();
   fast.shutdown();
 });
+
+test("a waiting task returns the report inline and suppresses the notification", async () => {
+  const faux = fauxProvider();
+  const core = forTestingCore([faux.provider]);
+  const root = await fsp.mkdtemp(pathJoin(osTmpdir(), "lumisca-task-inline-"));
+  try {
+    const ws = await core.services.workspaces.create("ws", [root]);
+    const session = await core.services.sessions.createSession({
+      workspaceId: ws.id,
+      modelProvider: faux.provider.id,
+      modelId: faux.getModel().id,
+    });
+    faux.setResponses([
+      fauxAssistantMessage([
+        fauxText("Delegating."),
+        fauxToolCall("task", {
+          subagent_type: "general",
+          description: "調査",
+          prompt: "Find the answer",
+          wait: true,
+        }),
+      ]),
+      fauxAssistantMessage("inline answer 7"),
+      fauxAssistantMessage("Got the inline result."),
+    ]);
+    await promptSession(core, session.id, "Do the research and wait for it");
+
+    const agent = core.services.sessions.getAgent(session.id)!;
+    await waitFor(
+      () =>
+        agent.messages.some((m) => messageText(m) === "Got the inline result."),
+      "the parent's reaction to the inline result",
+    );
+    const transcript = agent.messages.map(messageText);
+    assert(
+      transcript.some((t) => t.includes("inline answer 7")),
+      `the inline report is missing: ${JSON.stringify(transcript)}`,
+    );
+    assert(
+      !transcript.some((t) => t.startsWith("[Task agent_1")),
+      `the completion notification was not suppressed: ${JSON.stringify(
+        transcript,
+      )}`,
+    );
+  } finally {
+    core.close();
+    await removeDirRetry(root);
+  }
+});
+
+const ITEMS_SCHEMA = {
+  type: "object",
+  properties: { items: { type: "array", items: { type: "string" } } },
+  required: ["items"],
+};
+
+test("task with a reply schema returns the structured result", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall("reply", { items: ["a", "b"] })]),
+    ]);
+    const tool = createTaskTool(hub, "main-1", 0);
+    const result = await tool.execute(
+      "1",
+      {
+        subagent_type: "explore",
+        description: "dead code",
+        prompt: "List it",
+        wait: true,
+        schema: ITEMS_SCHEMA,
+      },
+      undefined,
+    );
+    const text = contentText(result.content as never);
+    assert(text.includes('"items"'), text);
+    assert(text.includes('"a"'), text);
+    assertEquals((result.details as { result?: unknown }).result, {
+      items: ["a", "b"],
+    });
+  } finally {
+    hub.close();
+  }
+});
+
+test("a reply that does not fit the schema is refused and can be retried", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall("reply", { items: "nope" })]),
+      fauxAssistantMessage([fauxToolCall("reply", { items: ["fixed"] })]),
+    ]);
+    const tool = createTaskTool(hub, "main-1", 0);
+    const result = await tool.execute(
+      "1",
+      {
+        subagent_type: "explore",
+        description: "dead code",
+        prompt: "List it",
+        wait: true,
+        schema: ITEMS_SCHEMA,
+      },
+      undefined,
+    );
+    assertEquals((result.details as { result?: unknown }).result, {
+      items: ["fixed"],
+    });
+  } finally {
+    hub.close();
+  }
+});
+
+test("a one-shot sub-agent is asked once more when its run ends without reply", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([
+      fauxAssistantMessage("I forgot the tool."),
+      fauxAssistantMessage([fauxToolCall("reply", { items: ["late"] })]),
+    ]);
+    const tool = createTaskTool(hub, "main-1", 0);
+    const result = await tool.execute(
+      "1",
+      {
+        subagent_type: "explore",
+        description: "dead code",
+        prompt: "List it",
+        wait: true,
+        schema: ITEMS_SCHEMA,
+      },
+      undefined,
+    );
+    assertEquals((result.details as { result?: unknown }).result, {
+      items: ["late"],
+    });
+  } finally {
+    hub.close();
+  }
+});
+
+test("a one-shot sub-agent that never replies settles without a result", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([
+      fauxAssistantMessage("No tool."),
+      fauxAssistantMessage("Still no tool."),
+    ]);
+    const tool = createTaskTool(hub, "main-1", 0);
+    const result = await tool.execute(
+      "1",
+      {
+        subagent_type: "explore",
+        description: "dead code",
+        prompt: "List it",
+        wait: true,
+        schema: ITEMS_SCHEMA,
+      },
+      undefined,
+    );
+    const text = contentText(result.content as never);
+    assert(text.includes("without calling the reply tool"), text);
+    assertEquals((result.details as { result?: unknown }).result, undefined);
+  } finally {
+    hub.close();
+  }
+});
+
+test("schema without wait or once is refused", async () => {
+  const { hub } = makeScriptedHub();
+  try {
+    const tool = createTaskTool(hub, "main-1", 0);
+    let thrown: unknown;
+    try {
+      await tool.execute(
+        "1",
+        {
+          subagent_type: "explore",
+          description: "dead code",
+          prompt: "List it",
+          schema: ITEMS_SCHEMA,
+        },
+        undefined,
+      );
+    } catch (error) {
+      thrown = error;
+    }
+    assert(thrown instanceof CoreError, String(thrown));
+    assert(
+      thrown.message.includes("schema needs wait or once"),
+      thrown.message,
+    );
+  } finally {
+    hub.close();
+  }
+});
+
+test("once archives the sub-agent out of the task list", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([fauxAssistantMessage("done once")]);
+    const info = hub.spawn("main-1", 0, "explore", "desc", "prompt", {
+      once: true,
+    });
+    await waitFor(
+      () => hub.info(info.agentId).status === "finished",
+      "task finish",
+    );
+    assertEquals(hub.info(info.agentId).status, "finished");
+    assertEquals(
+      hub.list().some((task) => task.agentId === info.agentId),
+      false,
+    );
+  } finally {
+    hub.close();
+  }
+});
+
+test("a reply schema without required fields still accepts a reply", async () => {
+  const { faux, hub } = makeScriptedHub();
+  try {
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall("reply", { answer: "ok" })]),
+    ]);
+    const tool = createTaskTool(hub, "main-1", 0);
+    const result = await tool.execute(
+      "1",
+      {
+        subagent_type: "explore",
+        description: "answer",
+        prompt: "Answer",
+        wait: true,
+        schema: { type: "object", properties: { answer: { type: "string" } } },
+      },
+      undefined,
+    );
+    assertEquals((result.details as { result?: unknown }).result, {
+      answer: "ok",
+    });
+  } finally {
+    hub.close();
+  }
+});

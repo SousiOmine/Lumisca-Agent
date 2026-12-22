@@ -11,10 +11,12 @@ import {
   stringMap,
   type Tool,
 } from "../ports/tool.ts";
+import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import { isSharePath } from "../share/grant.ts";
 import { TOOL_BASH } from "../shared/mod.ts";
 import { defaultCwdArguments, WORKDIR_DESCRIPTION } from "./arguments.ts";
+import { applyBashApproval } from "./bash-approval.ts";
 import { formatDuration } from "./duration.ts";
 import { requireResolved } from "./resolve.ts";
 import { safetyBlockResult } from "./safety.ts";
@@ -109,6 +111,10 @@ export interface BashToolOptions {
    * runs; a blocked command returns the reason as the tool result).
    * Omitted → the command runs unchecked. */
   safety?: CommandSafety;
+  /** The bash approval rules gate (allow / ask / deny): a denied command
+   * returns its refusal, an asked one waits for the user's yes. Omitted →
+   * the rules do not apply. */
+  approval?: BashApprovalGate;
   /** Where a truncated stream spills its complete output. Defaults to a
    * directory under the file backend's first root, so the spill is readable
    * where the command ran; tests point it at a per-test directory. */
@@ -184,6 +190,18 @@ export function createBashTool(
         cwd,
       );
       if (blocked !== undefined) return blocked;
+      const approval = await applyBashApproval(
+        options.approval,
+        params.command,
+        cwd,
+        signal,
+      );
+      if (!approval.allowed) {
+        return {
+          content: [{ type: "text", text: approval.text }],
+          details: { blocked: true, reason: approval.because ?? "" },
+        };
+      }
       const timeoutSec = params.timeout ?? DEFAULT_BASH_TIMEOUT_SEC;
 
       const result = await runner.run(params.command, {
