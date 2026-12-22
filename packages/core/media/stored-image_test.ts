@@ -8,7 +8,7 @@
  */
 
 import { test } from "bun:test";
-import { loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { assert, assertEquals } from "@std/assert";
 import { MINI_PNG, noisyPng } from "../test-utils.ts";
 import {
@@ -38,6 +38,30 @@ test("stored image: a type this module cannot decode is untouched", async () => 
   const stored = await prepareStoredImage(svg, "image/svg+xml");
   assert(!stored.changed);
   assertEquals(stored.bytes, svg);
+});
+
+test("stored image: a small WebP becomes PNG", async () => {
+  const canvas = createCanvas(8, 8);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#cc3300";
+  context.fillRect(0, 0, 8, 8);
+  const webp = new Uint8Array(canvas.toBuffer("image/webp", 80));
+  assert(webp.byteLength <= STORED_IMAGE_BYTES);
+  const stored = await prepareStoredImage(webp, "image/webp");
+  assert(stored.changed);
+  assertEquals(stored.mimeType, "image/png");
+  assertEquals(stored.size, { width: 8, height: 8 });
+  assertEquals(stored.bytes[0], 0x89);
+});
+
+test("stored image: a small GIF becomes PNG", async () => {
+  const gif = Uint8Array.from(
+    atob("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="),
+    (char) => char.charCodeAt(0),
+  );
+  const stored = await prepareStoredImage(gif, "image/gif");
+  assert(stored.changed);
+  assertEquals(stored.mimeType, "image/png");
 });
 
 test("stored image: bytes no decoder reads are kept, not refused", async () => {

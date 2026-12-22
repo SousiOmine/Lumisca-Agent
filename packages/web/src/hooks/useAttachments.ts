@@ -18,6 +18,7 @@ import {
   MAX_PROMPT_FILE_BYTES,
   MAX_PROMPT_FILES,
   MAX_PROMPT_IMAGE_BASE64_LENGTH,
+  rasterExtensionOfMimeType,
 } from "@lumisca/core/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { describeError } from "../i18n.ts";
@@ -33,6 +34,12 @@ import type {
  * gets a steady pair of streams instead of one file starving the others. */
 const MAX_CONCURRENT_UPLOADS = 2;
 
+/** Whether a file's type is an inline picture: a raster format the
+ * conversation can show and the store keeps, never SVG or another document. */
+export function isInlineImageMime(mimeType: string): boolean {
+  return rasterExtensionOfMimeType(mimeType) !== undefined;
+}
+
 /**
  * Whether the composer can hold this file at all.
  *
@@ -46,7 +53,7 @@ export function canAttach(
   file: { type: string },
   canSendFiles: boolean,
 ): boolean {
-  return canSendFiles || file.type.startsWith("image/");
+  return canSendFiles || isInlineImageMime(file.type);
 }
 
 /** Whether one more picture fits in the message: the committed images plus
@@ -375,12 +382,19 @@ export function useAttachments(options: UseAttachmentsOptions): Attachments {
   /** Read one file into the list it belongs to, or explain why not. */
   const addOne = (file: File): void => {
     if (!canAttach(file, onFilesChange !== undefined)) {
-      setError(t("chat.composer.attach.imageOnly", { name: file.name }));
+      setError(
+        t(
+          file.type.startsWith("image/")
+            ? "chat.composer.attach.unsupportedImage"
+            : "chat.composer.attach.imageOnly",
+          { name: file.name },
+        ),
+      );
       return;
     }
     // An image is also a file: it is shown inline by the chat, so it takes
     // the image path. Everything else has no preview and is sent by name.
-    if (file.type.startsWith("image/")) addImage(file);
+    if (isInlineImageMime(file.type)) addImage(file);
     else addFile(file);
   };
 

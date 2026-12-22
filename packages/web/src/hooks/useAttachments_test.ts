@@ -7,12 +7,20 @@ import {
   type Attachments,
   canAttach,
   imageSlotAvailable,
+  isInlineImageMime,
   useAttachments,
 } from "./useAttachments.ts";
 
 test("canAttach: a picture rides in the message, so every mode takes one", () => {
   assertEquals(canAttach({ type: "image/png" }, false), true);
   assertEquals(canAttach({ type: "image/jpeg" }, true), true);
+  assertEquals(canAttach({ type: "image/webp" }, false), true);
+});
+
+test("canAttach: an SVG is not an inline picture", () => {
+  assertEquals(isInlineImageMime("image/svg+xml"), false);
+  assertEquals(canAttach({ type: "image/svg+xml" }, false), false);
+  assertEquals(canAttach({ type: "image/svg+xml" }, true), true);
 });
 
 test("canAttach: any other file needs a machine to be written into", () => {

@@ -100,6 +100,14 @@ test("parsePromptBody rejects invalid bodies", () => {
     "image/*",
   );
   expect400(
+    { text: "hi", images: [{ data: "x", mimeType: "image/svg+xml" }] },
+    "image/*",
+  );
+  expect400(
+    { text: "hi", images: [{ data: "x", mimeType: "image/tiff" }] },
+    "image/*",
+  );
+  expect400(
     { text: "hi", images: [{ data: 42, mimeType: "image/png" }] },
     "data",
   );

@@ -15,6 +15,7 @@ import type { LlmMessage } from "../domain/message.ts";
 import type { Api } from "../domain/model.ts";
 import type { AgentTool } from "./agent-types.ts";
 import type { Model } from "./catalog.ts";
+import { limitProviderImages } from "./image-limits.ts";
 import { toolResultTakesImages } from "./lang-model.ts";
 import {
   imageFilePart,
@@ -50,6 +51,7 @@ export function toCoreMessages(
   model: Model<Api>,
   messages: LlmMessage[],
 ): ModelMessage[] {
+  const bounded = limitProviderImages(model.provider, messages);
   const out: ModelMessage[] = [];
   const requiresReasoningContent =
     model.compat?.requiresReasoningContentOnAssistantMessages === true;
@@ -76,7 +78,7 @@ export function toCoreMessages(
     });
     queuedImages = [];
   };
-  for (const message of messages) {
+  for (const message of bounded) {
     if (message.role === "toolResult") {
       // Tool results: Vercel v7 expects role "tool" with ToolResultPart[]
       const m = message as unknown as Record<string, unknown>;

@@ -128,6 +128,10 @@ export const chat = {
     ja: "「{name}」は添付できません。このモードで添付できるのは画像だけです。",
     en: '"{name}" cannot be attached: only pictures can be attached in this mode',
   },
+  "chat.composer.attach.unsupportedImage": {
+    ja: "「{name}」はこの形式の画像を添付できません。PNG、JPEG、GIF、WebP、BMPに対応しています。",
+    en: '"{name}" is not a supported image format. Use PNG, JPEG, GIF, WebP or BMP',
+  },
   /** A file is moving through the upload queue. The chip shows the percent;
    * these two name the phases the percentage does not cover. */
   "chat.composer.attach.copying": {

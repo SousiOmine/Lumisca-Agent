@@ -12,11 +12,14 @@
  * never used.
  *
  * So the transcript keeps a bounded copy: the long edge within
- * {@link STORED_IMAGE_EDGE}, the bytes within {@link STORED_IMAGE_BYTES}.
- * The original file is not touched — `read` still reads what is on disk,
- * `read` and every other tool still name the file they were asked about, and
- * `chat_attach` still hands the user their own bytes. Only the copy that
- * travels with the conversation is normalized.
+ * {@link STORED_IMAGE_EDGE}, the bytes within {@link STORED_IMAGE_BYTES}, and
+ * every decodable raster type re-encoded as PNG or JPEG. Providers vary in
+ * the formats they take, and one they refuse stays in the history and fails
+ * every later request of the conversation. The original file is not touched —
+ * `read` still reads what is on disk, `read` and every other tool still name
+ * the file they were asked about, and `chat_attach` still hands the user
+ * their own bytes. Only the copy that travels with the conversation is
+ * normalized.
  *
  * The two screen tools (`computer_screenshot` / `vm_screenshot`) return a
  * coordinate system, but they are not exempt: the copy is scaled by a single
@@ -112,10 +115,11 @@ export async function prepareStoredImage(
 ): Promise<StoredImage> {
   const unchanged: StoredImage = { bytes, mimeType, changed: false };
   if (!DECODABLE.has(mimeType)) return unchanged;
-  // The common case is the cheap one: an image already inside the budget is
-  // not decoded at all, which is where both screen tools' 1280x800 captures
-  // and every small attachment end.
-  if (bytes.byteLength <= STORED_IMAGE_BYTES) return unchanged;
+  const nativeType = mimeType === "image/png" || mimeType === "image/jpeg";
+  // The common case is the cheap one: an image already inside the budget and
+  // in a format every provider takes is not decoded at all, which is where
+  // both screen tools' 1280x800 captures and every small attachment end.
+  if (nativeType && bytes.byteLength <= STORED_IMAGE_BYTES) return unchanged;
   const canvas = await loadCanvas();
   if (canvas === undefined) return unchanged;
   let source: DecodedImage;
@@ -150,7 +154,10 @@ export async function prepareStoredImage(
     if (encoded.bytes.byteLength <= STORED_IMAGE_BYTES) break;
     scale *= SHRINK_FACTOR;
   }
-  if (best === undefined || best.bytes.byteLength >= bytes.byteLength) {
+  if (
+    best === undefined ||
+    (nativeType && best.bytes.byteLength >= bytes.byteLength)
+  ) {
     return unchanged;
   }
   const rescaled = best.width !== sourceWidth || best.height !== sourceHeight;

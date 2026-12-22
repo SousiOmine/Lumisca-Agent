@@ -16,6 +16,7 @@ import {
   MAX_PROMPT_FILES,
   MAX_PROMPT_IMAGE_BASE64_LENGTH,
   MAX_PROMPT_TEXT_LENGTH,
+  rasterExtensionOfMimeType,
   stripDataUrlHeader,
 } from "@lumisca/core/shared";
 
@@ -128,10 +129,10 @@ export function parsePromptBody(body: PromptBody): {
       if (
         typeof data !== "string" ||
         typeof mimeType !== "string" ||
-        !mimeType.startsWith("image/")
+        rasterExtensionOfMimeType(mimeType) === undefined
       ) {
         throw new AppError(
-          "each image must have a base64 `data` string and an `image/*` mimeType",
+          "each image must have a base64 `data` string and a supported `image/*` mimeType",
           400,
         );
       }

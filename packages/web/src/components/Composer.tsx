@@ -359,7 +359,11 @@ export function Composer({
           multiple
           // A mode with no machine to put a file in takes pictures only; the
           // dialog then offers nothing it would refuse.
-          accept={onFilesChange === undefined ? "image/*" : undefined}
+          accept={
+            onFilesChange === undefined
+              ? "image/png,image/jpeg,image/gif,image/webp,image/bmp"
+              : undefined
+          }
           hidden
           onChange={handlePicked}
         />

@@ -93,15 +93,15 @@ test("read stores a bounded copy of a large image", async () => {
   }
 });
 
-test("read maps common image extensions to mime types", async () => {
+test("read accepts common image extensions and stores PNG or JPEG", async () => {
   const { root, folder } = await fixture();
   try {
     for (const [ext, mime] of [
       [".jpg", "image/jpeg"],
       [".jpeg", "image/jpeg"],
-      [".gif", "image/gif"],
-      [".webp", "image/webp"],
-      [".bmp", "image/bmp"],
+      [".gif", "image/png"],
+      [".webp", "image/png"],
+      [".bmp", "image/png"],
       [".PNG", "image/png"], // case-insensitive
     ] as const) {
       const name = `photo${ext}`;
