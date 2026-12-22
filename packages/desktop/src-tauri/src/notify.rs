@@ -157,6 +157,66 @@ pub(crate) fn focus_main(app: &AppHandle) {
     }
 }
 
+/// A second launch of the desktop app while one is running: reuse a window
+/// only when it is on the user's current virtual desktop; otherwise open a
+/// new window there, because showing a window on another desktop makes
+/// Windows switch to that desktop. Outside Windows, and when the current
+/// desktop cannot be read or no server is displayed yet, focus as before.
+pub(crate) fn second_launch(app: &AppHandle) {
+    #[cfg(windows)]
+    if handle_second_launch_on_windows(app) {
+        return;
+    }
+    focus_main(app);
+}
+
+/// The Windows path of `second_launch`: true when it focused a window on
+/// this desktop or opened a new one here; false falls back to `focus_main`.
+#[cfg(windows)]
+fn handle_second_launch_on_windows(app: &AppHandle) -> bool {
+    let last_active = app
+        .try_state::<crate::AppState>()
+        .map(|state| state.last_active.lock_recover().clone());
+    let mut windows = crate::window::app_windows(app);
+    // The last-active window first: when it is on this desktop it is the
+    // one the user expects back. The rest keep their label order.
+    if let Some(label) = last_active.as_deref() {
+        windows.sort_by_key(|window| window.label() != label);
+    }
+    let mut read_any = false;
+    for window in &windows {
+        match crate::window::on_current_virtual_desktop(window) {
+            Some(true) => {
+                focus_window(window);
+                return true;
+            }
+            Some(false) => read_any = true,
+            None => {}
+        }
+    }
+    // No desktop query succeeded: keep the old behavior.
+    if !read_any {
+        return false;
+    }
+    // App windows exist and none is on this desktop: open another window
+    // here. Windows places a newly created window on the current virtual
+    // desktop, so the user stays where they are.
+    let Some((base, token)) = crate::share::displayed_endpoint(app) else {
+        return false;
+    };
+    let endpoint = crate::server::Endpoint { base, token };
+    match crate::window::open_app_window(app, &endpoint, None) {
+        Ok(_) => true,
+        Err(error) => {
+            crate::server_log::note(
+                app,
+                format!("could not open a window for a second launch: {error}"),
+            );
+            false
+        }
+    }
+}
+
 /// Windows toasts under our own AppUserModelID.
 ///
 /// `ToastNotificationManager::CreateToastNotifierWithId` only displays

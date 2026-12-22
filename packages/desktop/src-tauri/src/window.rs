@@ -73,6 +73,55 @@ pub(crate) fn focus_window_for_drag(window: &tauri::WebviewWindow) {
     }
 }
 
+/// Whether `window` is on the user's current virtual desktop. None when
+/// this system cannot say (the virtual desktop manager is unavailable), so
+/// the caller keeps its old behavior then.
+///
+/// Windows switches to a window's desktop when the window is shown or
+/// focused, so a second launch asks this before reusing a window.
+#[cfg(windows)]
+pub(crate) fn on_current_virtual_desktop(window: &WebviewWindow) -> Option<bool> {
+    use windows::core::GUID;
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED,
+    };
+    use windows::Win32::UI::Shell::IVirtualDesktopManager;
+
+    // CLSID_VirtualDesktopManager: the shell class is not in the windows
+    // crate's metadata, and the interface is the only one the public API
+    // documents.
+    let clsid = GUID::from_u128(0xaa509086_5ca9_4c25_8f95_589d3c07b48a);
+    let hwnd = window.hwnd().ok()?;
+    let status = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    let uninit = if status.is_ok() {
+        status.0 == 0
+    } else if status.0 == RPC_E_CHANGED_MODE.0 {
+        // The calling thread already runs MTA: the shell object marshals
+        // to it, so join the apartment instead of failing.
+        let mta = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        if !mta.is_ok() {
+            return None;
+        }
+        mta.0 == 0
+    } else {
+        return None;
+    };
+    let result = unsafe {
+        let manager: windows::core::Result<IVirtualDesktopManager> =
+            CoCreateInstance(&clsid, None, CLSCTX_INPROC_SERVER);
+        manager
+            .ok()
+            .and_then(|manager| manager.IsWindowOnCurrentVirtualDesktop(hwnd).ok())
+            .map(|on| on.as_bool())
+    };
+    if uninit {
+        unsafe { CoUninitialize() };
+    }
+    result
+}
+
 fn page_url(
     window: &WebviewWindow,
     endpoint: &Endpoint,

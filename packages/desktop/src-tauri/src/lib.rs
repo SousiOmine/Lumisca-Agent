@@ -129,10 +129,12 @@ pub(crate) struct AppState {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // Must be registered first: a second launch focuses the running app
-        // instead of starting another shell and another local server.
+        // Must be registered first: a second launch reaches the running app
+        // instead of starting another shell and another local server. It
+        // focuses a window on the current virtual desktop or opens a new one
+        // there (see notify::second_launch).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            notify::focus_main(app);
+            notify::second_launch(app);
         }))
         // The loopback bridge's actions, for pages that cannot reach it
         // (an HTTPS page's mixed-content fetch to loopback is blocked by
