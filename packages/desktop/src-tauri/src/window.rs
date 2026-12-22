@@ -122,14 +122,8 @@ pub(crate) fn on_current_virtual_desktop(window: &WebviewWindow) -> Option<bool>
     result
 }
 
-fn page_url(
-    window: &WebviewWindow,
-    endpoint: &Endpoint,
-    route: Option<&str>,
-) -> Result<url::Url, String> {
-    let mut url = window
-        .url()
-        .map_err(|e| format!("現在のURLを読めません: {e}"))?;
+fn page_url(base: &url::Url, endpoint: &Endpoint, route: Option<&str>) -> url::Url {
+    let mut url = base.clone();
     url.set_path("/index.html");
     url.set_query(None);
     url.set_fragment(None);
@@ -145,7 +139,7 @@ fn page_url(
             query.append_pair("route", route);
         }
     }
-    Ok(url)
+    url
 }
 
 pub(crate) fn navigate_window(
@@ -153,7 +147,10 @@ pub(crate) fn navigate_window(
     endpoint: &Endpoint,
     route: Option<&str>,
 ) -> Result<String, String> {
-    let url = page_url(window, endpoint, route)?;
+    let base = window
+        .url()
+        .map_err(|e| format!("現在のURLを読めません: {e}"))?;
+    let url = page_url(&base, endpoint, route);
     window
         .navigate(url.clone())
         .map_err(|e| format!("画面遷移に失敗しました: {e}"))?;
@@ -193,6 +190,11 @@ pub(crate) fn open_app_window(
     route: Option<&str>,
 ) -> Result<String, String> {
     let label = next_window_label(app);
+    let base = app_windows(app)
+        .into_iter()
+        .find_map(|window| window.url().ok())
+        .ok_or_else(|| "現在のURLを読めません".to_string())?;
+    let url = page_url(&base, endpoint, route);
     let mut config = app
         .config()
         .app
@@ -238,7 +240,10 @@ pub(crate) fn open_app_window(
     let window = builder
         .build()
         .map_err(|e| format!("ウインドウを作成できません: {e}"))?;
-    if let Err(error) = navigate_window(&window, endpoint, route) {
+    if let Err(error) = window
+        .navigate(url)
+        .map_err(|e| format!("画面遷移に失敗しました: {e}"))
+    {
         let _ = window.destroy();
         return Err(error);
     }
@@ -337,7 +342,8 @@ fn spawn_external(_url: &str) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_app_window_label, opens_externally};
+    use super::{is_app_window_label, opens_externally, page_url};
+    use crate::server::Endpoint;
 
     #[test]
     fn app_window_labels_exclude_the_browser_lab() {
@@ -357,6 +363,37 @@ mod tests {
         ] {
             assert!(opens_externally(&url.parse().unwrap()), "{url}");
         }
+    }
+
+    #[test]
+    fn a_page_url_keeps_the_base_origin_and_carries_the_server() {
+        let base: url::Url = "http://tauri.localhost/index.html?api=old".parse().unwrap();
+        let endpoint = Endpoint {
+            base: "http://127.0.0.1:8000/".into(),
+            token: "t".into(),
+        };
+        let url = page_url(&base, &endpoint, Some("/s/abc"));
+        assert_eq!(url.origin().ascii_serialization(), "http://tauri.localhost");
+        assert_eq!(url.path(), "/index.html");
+        let query: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(
+            query.get("api").map(String::as_str),
+            Some("http://127.0.0.1:8000")
+        );
+        assert_eq!(query.get("token").map(String::as_str), Some("t"));
+        assert_eq!(query.get("route").map(String::as_str), Some("/s/abc"));
+    }
+
+    #[test]
+    fn a_route_off_the_app_is_dropped() {
+        let base: url::Url = "http://tauri.localhost/".parse().unwrap();
+        let endpoint = Endpoint {
+            base: "http://127.0.0.1:8000".into(),
+            token: String::new(),
+        };
+        let url = page_url(&base, &endpoint, Some("//evil.example"));
+        let query: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert!(!query.contains_key("route"));
     }
 
     #[test]
