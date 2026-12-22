@@ -1,5 +1,6 @@
 import { newestPreview } from "@lumisca/core/shared";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api } from "../api.ts";
 import type { StellaConversationState } from "../stella-state.ts";
 import type {
   PendingFile,
@@ -129,6 +130,7 @@ export function useStella(
     reloadAgents,
     applyAgent,
     applyAgentPreview,
+    applyAgentUnread,
     setAgentEnabled,
   } = useStellaAgents(enabled, setError);
 
@@ -203,6 +205,52 @@ export function useStella(
     conversation,
     settled,
     applyAgentPreview,
+  ]);
+
+  // While the page is visible, an open conversation is read: its newest
+  // entry (the timestamp the server counts replies past) is sent as the
+  // read marker whenever it advances, so the row's badge clears.
+  const [visible, setVisible] = useState(
+    () =>
+      typeof document === "undefined" || document.visibilityState !== "hidden",
+  );
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibility = () =>
+      setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    onVisibility();
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  const lastReadSent = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!enabled || !visible || !settled) return;
+    if (activeAgentId === null || conversation === null) return;
+    if (conversationAgentId !== activeAgentId) return;
+    if (conversation.entries.length === 0) return;
+    let at = 0;
+    for (const entry of conversation.entries) {
+      if (entry.timestamp > at) at = entry.timestamp;
+    }
+    if (at <= (lastReadSent.current.get(activeAgentId) ?? 0)) return;
+    lastReadSent.current.set(activeAgentId, at);
+    applyAgentUnread(activeAgentId, 0);
+    void api.markStellaAgentRead(activeAgentId, at).then(
+      (answer) => applyAgentUnread(activeAgentId, answer.unread),
+      () => {
+        if (lastReadSent.current.get(activeAgentId) === at) {
+          lastReadSent.current.delete(activeAgentId);
+        }
+      },
+    );
+  }, [
+    enabled,
+    visible,
+    settled,
+    activeAgentId,
+    conversationAgentId,
+    conversation,
+    applyAgentUnread,
   ]);
 
   return {

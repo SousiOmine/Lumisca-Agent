@@ -16,6 +16,7 @@ function agent(): StellaAgentSummary {
     createdAt: 0,
     updatedAt: 0,
     preview: null,
+    unread: 0,
   };
 }
 

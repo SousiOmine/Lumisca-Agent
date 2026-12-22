@@ -353,6 +353,26 @@
   white-space: nowrap;
 }
 
+/* The unread count sits at the row's far right, where a message app puts
+ * it: one compact pill sized by its digits, so a row reads as "there is
+ * something new" without pushing the name or the time. */
+.stella-agent-unread {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: var(--type-10-5);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* The current row is marked by the name's weight and the row's fill, not by
  * bolding the message: the second line is prose, and bold prose reads as
  * emphasis the agent did not write. */

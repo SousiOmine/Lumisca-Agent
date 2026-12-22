@@ -24,6 +24,7 @@ const agent: StellaAgentSummary = {
   createdAt: 0,
   updatedAt: 0,
   preview: null,
+  unread: 0,
 };
 
 /** Everything the hook answers. Rendering this screen talks to no server, so

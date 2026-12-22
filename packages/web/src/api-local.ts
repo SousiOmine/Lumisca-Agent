@@ -324,6 +324,13 @@ export const api = {
         body: JSON.stringify(patch),
       },
     ),
+  /** Mark the agent's conversation read up to `at` (the newest entry's
+   * timestamp). The server answers the unread count that remains. */
+  markStellaAgentRead: (id: string, at: number) =>
+    request<{ unread: number }>(
+      `/api${apiPathOf(paths.stellaAgentRead, { id: enc(id) })}`,
+      { method: "PUT", body: JSON.stringify({ at }) },
+    ),
   /** The agent's own text, the identity: what the row menu's editor loads
    * before it shows anything. */
   getStellaAgentIdentity: (id: string) =>

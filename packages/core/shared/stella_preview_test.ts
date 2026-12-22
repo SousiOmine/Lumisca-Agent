@@ -199,6 +199,7 @@ function row(
     createdAt: 0,
     updatedAt: 0,
     preview: at === null ? null : { kind: "text", text: id, at },
+    unread: 0,
     ...extra,
   };
 }
@@ -291,7 +292,7 @@ test("withAgentRow: a created agent is in the list before it is opened", () => {
 });
 
 test("withAgentRow: an edit keeps the row's line and does not double it", () => {
-  const rows = [row("a1", 100), row("b2", null)];
+  const rows = [{ ...row("a1", 100), unread: 2 }, row("b2", null)];
   const edited = withAgentRow(rows, {
     id: "a1",
     name: "Renamed",
@@ -306,6 +307,8 @@ test("withAgentRow: an edit keeps the row's line and does not double it", () => 
   assertEquals(row1.name, "Renamed");
   // What the conversation said is not what the edit changed.
   assertEquals(row1.preview, { kind: "text", text: "a1", at: 100 });
+  // Nor is the unread count: an edit is not reading the conversation.
+  assertEquals(row1.unread, 2);
 });
 
 test("newestPreview: the newest entry a row may speak for", () => {
@@ -371,6 +374,15 @@ test("withAgentPreview: a rewind to nothing takes the second line away", () => {
     ["b", "a"],
   );
   assertEquals(after[1]?.preview, null);
+});
+
+test("withAgentPreview: the unread count travels with the preview", () => {
+  const rows = [row("a", 300), row("b", 200)];
+  const after = withAgentPreview(rows, "a", rows[0]!.preview, 3);
+  assertEquals(after[0]?.unread, 3);
+  assertEquals(rows[0]?.unread, 0);
+  // The same preview and count is the list the caller already holds.
+  assertEquals(withAgentPreview(after, "a", after[0]!.preview, 3), after);
 });
 
 test("mergeAgentRows: a read older than a message does not move the row back", () => {

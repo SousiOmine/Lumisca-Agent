@@ -30,6 +30,7 @@ import {
   parseBody,
   parseWindowQuery,
   requireNonEmptyString,
+  requireNumber,
 } from "./util.ts";
 import { createEventStream } from "./ws-stream.ts";
 
@@ -57,7 +58,10 @@ export function agentListFramesOf(
   event: ClientEvent,
   core: Pick<
     StellaApi,
-    "listStellaAgentSummaries" | "stellaAgentOfSession" | "stellaAgentPreview"
+    | "listStellaAgentSummaries"
+    | "stellaAgentOfSession"
+    | "stellaAgentPreview"
+    | "stellaAgentUnread"
   >,
 ): StellaAgentListEvent[] {
   if (event.type === "stella_agents_changed") {
@@ -74,6 +78,7 @@ export function agentListFramesOf(
         type: "agent_preview",
         agentId,
         preview: core.stellaAgentPreview(agentId),
+        unread: core.stellaAgentUnread(agentId),
       },
     ];
   }
@@ -81,7 +86,16 @@ export function agentListFramesOf(
   // A message a row has nothing to say about (an empty `send_chat`, a
   // narration that never became one) leaves the row as it was: sending a
   // frame would only make every client re-render the list for nothing.
-  return preview === null ? [] : [{ type: "agent_preview", agentId, preview }];
+  return preview === null
+    ? []
+    : [
+        {
+          type: "agent_preview",
+          agentId,
+          preview,
+          unread: core.stellaAgentUnread(agentId),
+        },
+      ];
 }
 
 /**
@@ -308,6 +322,20 @@ export function stellaRoutes(
     const body = await parseBody<{ identity?: unknown }>(c);
     const identity = optionalString(body?.identity, "identity");
     return c.json(core.setStellaAgentIdentity(c.req.param("id"), identity));
+  });
+
+  /** The user has seen the agent's conversation up to `at` (its newest
+   * entry's timestamp; omitted = now). The read marker only moves forward,
+   * and the answer carries what unread count is left. */
+  app.put(routePath(paths.stellaAgentRead), async (c) => {
+    const body = await parseBody<{ at?: unknown }>(c);
+    const at =
+      body?.at === undefined
+        ? undefined
+        : requireNumber(body.at, "at (milliseconds)");
+    const agentId = c.req.param("id");
+    requireAgent(core, agentId);
+    return c.json({ unread: core.markStellaAgentRead(agentId, at) });
   });
 
   /** Delete an agent and its conversation. The client confirms first: the

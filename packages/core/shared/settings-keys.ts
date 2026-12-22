@@ -294,6 +294,16 @@ export function agentMcpSettingsKey(agentId: string): string {
   return AGENT_MCP_SETTINGS_PREFIX + agentId;
 }
 
+/** Prefix of the settings key holding one agent's read marker: the epoch ms
+ * of the newest conversation entry the user has seen. Unread counts the
+ * agent's replies after it. An agent created after this key existed starts
+ * at 0, so replies arriving before the first visit still count. */
+export const AGENT_READ_SETTINGS_PREFIX = "stella_agent_read:";
+
+export function agentReadSettingsKey(agentId: string): string {
+  return AGENT_READ_SETTINGS_PREFIX + agentId;
+}
+
 /** Settings-table key holding the server-side connection registry. It
  * contains tokens, so it is protected from the generic settings surface. */
 export const CONNECTIONS_KEY = "connections";

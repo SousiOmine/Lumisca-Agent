@@ -156,14 +156,17 @@ export function withAgentPreview(
   rows: readonly StellaAgentSummary[],
   agentId: string,
   preview: StellaPreview | null,
+  unread?: number,
 ): StellaAgentSummary[] {
   const index = rows.findIndex((row) => row.id === agentId);
   const current = rows[index];
-  if (current === undefined || samePreview(current.preview, preview)) {
+  if (current === undefined) return rows as StellaAgentSummary[];
+  const nextUnread = unread ?? current.unread;
+  if (samePreview(current.preview, preview) && nextUnread === current.unread) {
     return rows as StellaAgentSummary[];
   }
   const next = rows.slice();
-  next[index] = { ...current, preview };
+  next[index] = { ...current, preview, unread: nextUnread };
   return next.sort(compareAgentRows);
 }
 
@@ -314,6 +317,10 @@ export interface StellaAgentSummary extends StellaAgentSummaryBase {
    * said yet (a fresh agent: the row then has one line, like a message app's
    * row for someone you have not talked to). */
   preview: StellaPreview | null;
+  /** The agent's replies newer than the reader's last visit to this
+   * conversation. The row's badge shows this number; opening the
+   * conversation (while the page is visible) clears it. */
+  unread: number;
 }
 
 /** Why one row comes before another.
@@ -373,6 +380,7 @@ export function withAgentRow(
   const row: StellaAgentSummary = {
     ...agent,
     preview: previous?.preview ?? null,
+    unread: previous?.unread ?? 0,
   };
   const next =
     previous === undefined

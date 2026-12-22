@@ -36,6 +36,11 @@ export interface StellaApi {
    * rewind leaves fewer messages, so the row is read again instead of being
    * derived from the message that was deleted. */
   stellaAgentPreview(agentId: string): StellaPreview | null;
+  /** The agent's unread replies for the list's preview frame. */
+  stellaAgentUnread(agentId: string): number;
+  /** Record that the conversation was read up to `at` (an entry's
+   * timestamp; omitted = now), and answer the remaining unread count. */
+  markStellaAgentRead(agentId: string, at?: number): number;
   /** Create the starter agent a fresh installation talks to, unless one
    * already exists. Returns the agent a client opens. */
   ensureStellaAgent(): Promise<StellaAgent>;

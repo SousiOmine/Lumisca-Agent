@@ -7,6 +7,7 @@ import {
   ACP_AGENTS_PREFIX,
   ACP_CONVERSATIONS_PREFIX,
   AGENT_IDENTITY_EDIT_KEY,
+  AGENT_READ_SETTINGS_PREFIX,
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
   BASH_APPROVAL_RULES_KEY,
@@ -41,6 +42,8 @@ test("the settings guard hides every credential category", () => {
     // Web Push: the signing key, and the endpoints that can be notified.
     PUSH_VAPID_KEY,
     PUSH_SUBSCRIPTIONS_KEY,
+    // Per-agent read markers, written through the read route.
+    `${AGENT_READ_SETTINGS_PREFIX}agent-1`,
   ]) {
     assertEquals(
       typeof protectedKeyReason(key) !== "undefined",

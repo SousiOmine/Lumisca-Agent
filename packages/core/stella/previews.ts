@@ -69,3 +69,27 @@ export function latestPreview(
   }
   return null;
 }
+
+/** The agent's replies in a conversation newer than `after` (a read
+ * marker's timestamp).
+ *
+ * Only the agent's side counts: the user's own prompts, including the ones
+ * a routine sends, are not something the user has to come back to read. A
+ * message a program sent through `send_chat` is its own entry and counts
+ * like any other reply. Rewound and pruned rows leave the store, so the
+ * count follows them without being kept anywhere else. */
+export function unreadRepliesSince(
+  messages: MessageRepo,
+  mainAgentId: string | undefined,
+  after: number,
+): number {
+  if (mainAgentId === undefined) return 0;
+  const rows = messages.listBetween(mainAgentId, { from: after + 1, to: null });
+  let count = 0;
+  for (const row of rows) {
+    for (const entry of stellaEntriesOf(row.message)) {
+      if (entry.role === "assistant" && entry.timestamp > after) count++;
+    }
+  }
+  return count;
+}

@@ -11,7 +11,11 @@ import type {
   StellaPreview,
   ThinkingLevel,
 } from "../shared/mod.ts";
-import { agentMcpSettingsKey, translate } from "../shared/mod.ts";
+import {
+  agentMcpSettingsKey,
+  agentReadSettingsKey,
+  translate,
+} from "../shared/mod.ts";
 import type { StellaAgent, StellaAgentRepo } from "../stella/agents.ts";
 import {
   DEFAULT_AGENT_NAME,
@@ -20,7 +24,7 @@ import {
 } from "../stella/agents.ts";
 import type { AgentIconStore } from "../stella/icons.ts";
 import { STELLA_ONBOARDING_PROMPT } from "../stella/onboarding.ts";
-import { latestPreview } from "../stella/previews.ts";
+import { latestPreview, unreadRepliesSince } from "../stella/previews.ts";
 
 /**
  * The agents of stella mode: the rows in the sidebar, and what each looks
@@ -56,9 +60,13 @@ export class StellaAgentService {
       prepareAgentFolder(agentId: string): Promise<void>;
       /** Give back the machine a deleted agent held. */
       removeAgentMachine(agentId: string): Promise<void>;
-      /** The settings store, so a deleted agent's own MCP config (which may
-       * hold tokens) does not outlive it. */
-      settings: { delete(key: string): void };
+      /** The settings store: the agent's own MCP config (which may hold
+       * tokens), its read marker, and their cleanup when the agent goes. */
+      settings: {
+        get(key: string): string | undefined;
+        set(key: string, value: string): void;
+        delete(key: string): void;
+      };
       /** Stop the machine of an agent that was switched off. */
       stopAgentMachine(agentId: string): Promise<void>;
       modelExists(provider: string, modelId: string): boolean;
@@ -101,13 +109,80 @@ export class StellaAgentService {
    * has not opened.
    */
   listStellaAgentSummaries(): StellaAgentSummary[] {
-    return this.deps.agents.list().map((agent) => ({
-      ...agent,
-      preview: latestPreview(
+    return this.deps.agents.list().map((agent) => {
+      const mainAgentId = this.deps.sessions.getByPersona(
+        agent.id,
+      )?.mainAgentId;
+      const preview = latestPreview(this.deps.messages, mainAgentId);
+      const readAt = this.readMarkerOf(agent, preview?.at);
+      return {
+        ...agent,
+        preview,
+        unread:
+          mainAgentId === undefined
+            ? 0
+            : unreadRepliesSince(this.deps.messages, mainAgentId, readAt),
+      };
+    });
+  }
+
+  /** The agent's replies the reader has not seen yet, for the list's event
+   * stream (a preview frame also carries how many are unread). */
+  unreadOf(agentId: string): number {
+    const agent = this.deps.agents.get(agentId);
+    if (agent === undefined) return 0;
+    return this.unreadFor(agent);
+  }
+
+  /** Record that the user has seen the conversation up to `at` (an entry's
+   * own timestamp; omitted = now). The marker only moves forward, and answers
+   * the remaining unread count. */
+  markRead(agentId: string, at?: number): number {
+    const agent = this.deps.agents.get(agentId);
+    if (agent === undefined) {
+      throw new CoreError(`Agent not found: ${agentId}`, "not_found");
+    }
+    const target = at ?? Date.now();
+    if (!Number.isFinite(target) || target < 0) {
+      throw new CoreError(`Invalid read timestamp: ${target}`, "invalid");
+    }
+    const current = this.readMarkerOf(agent);
+    const next = Math.max(current, target);
+    if (next !== current) {
+      this.deps.settings.set(agentReadSettingsKey(agentId), String(next));
+      this.agentsChanged();
+    }
+    return this.unreadFor(agent);
+  }
+
+  private unreadFor(agent: StellaAgent): number {
+    const mainAgentId = this.deps.sessions.getByPersona(agent.id)?.mainAgentId;
+    if (mainAgentId === undefined) return 0;
+    const readAt = this.readMarkerOf(agent);
+    return unreadRepliesSince(this.deps.messages, mainAgentId, readAt);
+  }
+
+  /** The timestamp up to which this agent's conversation is read. An agent
+   * that has no marker (created before the unread count existed) starts at
+   * its newest entry, so its history is not reported as unread; a new agent
+   * starts at 0 (set at creation), so replies arriving before its first
+   * visit count. */
+  private readMarkerOf(agent: StellaAgent, newestAt?: number): number {
+    const key = agentReadSettingsKey(agent.id);
+    const raw = this.deps.settings.get(key);
+    if (raw !== undefined) {
+      const value = Number(raw);
+      if (Number.isFinite(value)) return value;
+    }
+    const baseline =
+      newestAt ??
+      latestPreview(
         this.deps.messages,
         this.deps.sessions.getByPersona(agent.id)?.mainAgentId,
-      ),
-    }));
+      )?.at ??
+      agent.createdAt;
+    this.deps.settings.set(key, String(baseline));
+    return baseline;
   }
 
   /** What one agent's conversation last said, or null when it has said
@@ -160,6 +235,7 @@ export class StellaAgentService {
       name: translate(this.deps.language(), "chat.stella.agents.starterName"),
       role: translate(this.deps.language(), "chat.stella.agents.starterRole"),
     });
+    this.deps.settings.set(agentReadSettingsKey(starter.id), "0");
     this.agentsChanged();
     if (loadIcon === undefined) {
       await this.deps.prepareAgentFolder(starter.id);
@@ -265,6 +341,9 @@ export class StellaAgentService {
       this.requireUnusedAgentName(name);
       agent = this.deps.agents.create(input);
     }
+    // A new agent starts unread from the beginning: replies that arrive
+    // before its first visit count, unlike a legacy agent's history.
+    this.deps.settings.set(agentReadSettingsKey(agent.id), "0");
     // The row exists now; the folder may take a moment, and a list that
     // waited for it would hide the agent the user just made.
     this.agentsChanged();
@@ -559,6 +638,7 @@ export class StellaAgentService {
     // Its MCP config is per agent and may hold tokens; nothing can name it
     // once the row is gone.
     this.deps.settings.delete(agentMcpSettingsKey(id));
+    this.deps.settings.delete(agentReadSettingsKey(id));
     await this.deps.removeAgentMachine(id);
   }
 

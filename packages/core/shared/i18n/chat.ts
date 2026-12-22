@@ -421,6 +421,11 @@ export const chat = {
    * schedule. Routines belong to one agent, so they open from that agent's
    * surfaces rather than from the app's settings. */
   "chat.stella.agents.routines": { ja: "ルーチン", en: "Routines" },
+  /** Accessible name of the unread badge on a row in the agent list. */
+  "chat.stella.agents.unread": {
+    ja: "未読{count}件",
+    en: "{count} unread",
+  },
   /** The row menu's item that opens the identity editor. It exists only
    * while the experimental switch (settings → 実験的機能) is on, and "identity"
    * keeps the agent's own word for the text it wrote about itself: the model

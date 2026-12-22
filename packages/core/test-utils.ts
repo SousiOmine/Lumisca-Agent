@@ -101,6 +101,7 @@ export function stellaAgentSummary(
     model: null,
     disabledAt: null,
     preview: null,
+    unread: 0,
     createdAt: FIXTURE_NOW,
     updatedAt: FIXTURE_NOW,
     ...overrides,

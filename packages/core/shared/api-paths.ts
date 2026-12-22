@@ -107,6 +107,8 @@ export const paths = {
    * choice about the agent — and because the editor reads it fresh rather than
    * trusting the row it was opened from. */
   stellaAgentIdentity: `${agent}/identity`,
+  /** Mark the conversation read up to a timestamp (an entry's own time). */
+  stellaAgentRead: `${agent}/read`,
   /** One agent's own MCP servers: they run inside its machine. Read-only
    * here: the agent's own tools are what change the list. */
   stellaAgentMcp: `${agent}/mcp`,

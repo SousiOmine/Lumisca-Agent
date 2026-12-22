@@ -16,6 +16,7 @@ const agent: StellaAgentSummary = {
   createdAt: 0,
   updatedAt: 0,
   preview: null,
+  unread: 0,
 };
 
 function render(

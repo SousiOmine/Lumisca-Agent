@@ -27,6 +27,7 @@ function agent(
     createdAt: 0,
     updatedAt: 0,
     preview,
+    unread: 0,
   };
 }
 
@@ -80,6 +81,21 @@ test("StellaSidebar: a message with no words is described", () => {
     render([agent("a1", { kind: "card", at: AT })]),
     "カード",
   );
+});
+
+test("StellaSidebar: unread replies sit at the row's right edge", () => {
+  const html = render([{ ...agent("a1"), unread: 3 }]);
+  assertStringIncludes(html, "stella-agent-unread");
+  assertStringIncludes(html, "未読3件");
+  assert(html.includes(">3</span>"), html);
+  assert(
+    html.indexOf("stella-agent-unread") > html.indexOf("stella-agent-text"),
+  );
+  // A read row carries no badge, and a large count is capped the way a
+  // message app shows it while its label keeps the real number.
+  assertEquals(render([agent("a1")]).includes("stella-agent-unread"), false);
+  assertStringIncludes(render([{ ...agent("a1"), unread: 120 }]), "99+");
+  assertStringIncludes(render([{ ...agent("a1"), unread: 120 }]), "未読120件");
 });
 
 test("StellaSidebar: a fresh agent is one line", () => {

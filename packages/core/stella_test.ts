@@ -2595,6 +2595,45 @@ function toolResultRows(core: LumiscaCore, sessionId: string): number {
   return Number(row.n);
 }
 
+test("stella agents: unread counts the agent's replies since the last read", async () => {
+  const { faux, core, agent, session } = await stellaConversation("Unread");
+  try {
+    // The newly created agent starts with nothing unread.
+    const rowOf = () =>
+      core.services.stellaAgents
+        .listStellaAgentSummaries()
+        .find((item) => item.id === agent.id);
+    assertEquals(rowOf()?.unread, 0);
+
+    faux.setResponses([fauxAssistantMessage("one")]);
+    await promptSession(core, session.id, "first");
+    // The prompt is the user's own; only the agent's reply is unread.
+    assertEquals(rowOf()?.unread, 1);
+
+    faux.setResponses([fauxAssistantMessage("two")]);
+    await promptSession(core, session.id, "second");
+    const beforeRead = rowOf();
+    assertEquals(beforeRead?.unread, 2);
+
+    // Reading up to the newest entry clears every reply up to it.
+    const newestAt = beforeRead!.preview!.at;
+    assertEquals(core.services.stellaAgents.markRead(agent.id, newestAt), 0);
+    assertEquals(rowOf()?.unread, 0);
+    // The marker only moves forward: an older timestamp changes nothing.
+    assertEquals(
+      core.services.stellaAgents.markRead(agent.id, newestAt - 10_000),
+      0,
+    );
+
+    await new Promise((done) => setTimeout(done, 3));
+    faux.setResponses([fauxAssistantMessage("three")]);
+    await promptSession(core, session.id, "third");
+    assertEquals(rowOf()?.unread, 1);
+  } finally {
+    await core.close();
+  }
+});
+
 test("stella agents: a row says what its conversation last said", async () => {
   const { faux, core, agent, session } = await stellaConversation("Aide");
   try {

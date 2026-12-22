@@ -5,6 +5,7 @@ import {
   ACP_CONVERSATIONS_PREFIX,
   AGENT_IDENTITY_EDIT_KEY,
   AGENT_MCP_SETTINGS_PREFIX,
+  AGENT_READ_SETTINGS_PREFIX,
   APP_MCP_SETTINGS_KEY,
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
@@ -53,6 +54,10 @@ export function protectedKeyReason(key: string): string | undefined {
   if (key.startsWith(AGENT_MCP_SETTINGS_PREFIX)) {
     // One agent's MCP config has the same kinds of secret.
     return "MCP configuration cannot be accessed through this endpoint";
+  }
+  if (key.startsWith(AGENT_READ_SETTINGS_PREFIX)) {
+    // Per-agent read markers are written through the read route.
+    return "agent read markers cannot be accessed through this endpoint";
   }
   if (key === WEB_SEARCH_KEY) {
     // The web-search setting holds provider API keys; it has its own routes.

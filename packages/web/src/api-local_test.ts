@@ -566,6 +566,13 @@ const STELLA_CASES: Case[] = [
     call: () => api.deleteStellaAgent("a 1"),
   },
   {
+    name: "markStellaAgentRead",
+    method: "PUT",
+    path: "/api/stella/agents/a%201/read",
+    call: () => api.markStellaAgentRead("a 1", 1700000000000),
+    body: JSON.stringify({ at: 1700000000000 }),
+  },
+  {
     name: "getStellaAgentIdentity",
     method: "GET",
     path: "/api/stella/agents/a%201/identity",

@@ -471,6 +471,16 @@ export function StellaSidebar({
             </span>
           )}
         </span>
+        {agent.unread > 0 && (
+          <span
+            className="stella-agent-unread"
+            aria-label={t("chat.stella.agents.unread", {
+              count: agent.unread,
+            })}
+          >
+            {agent.unread > 99 ? "99+" : agent.unread}
+          </span>
+        )}
       </button>
     </div>
   );

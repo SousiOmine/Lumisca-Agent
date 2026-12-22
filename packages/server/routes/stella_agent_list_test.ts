@@ -23,17 +23,20 @@ const summary = (id: string, name = id): StellaAgentSummary => ({
   updatedAt: 0,
   createdAt: 0,
   preview: null,
+  unread: 0,
 });
 
 function source(options: {
   agents?: StellaAgentSummary[];
   agentOf?: (sessionId: string) => string | undefined;
   preview?: (agentId: string) => StellaPreview | null;
+  unread?: (agentId: string) => number;
 }) {
   return {
     listStellaAgentSummaries: () => options.agents ?? [],
     stellaAgentOfSession: options.agentOf ?? (() => "a1"),
     stellaAgentPreview: options.preview ?? (() => null),
+    stellaAgentUnread: options.unread ?? (() => 0),
   };
 }
 
@@ -59,6 +62,22 @@ test("a message becomes the row's second line, folded to one line", () => {
       type: "agent_preview",
       agentId: "a1",
       preview: { kind: "text", text: "Done the file is written", at: 500 },
+      unread: 0,
+    },
+  ]);
+});
+
+test("a message's frame carries the unread count with the preview", () => {
+  const frames = agentListFramesOf(
+    messageEnd(assistant("hello")),
+    source({ unread: () => 3 }),
+  );
+  assertEquals(frames, [
+    {
+      type: "agent_preview",
+      agentId: "a1",
+      preview: { kind: "text", text: "hello", at: 500 },
+      unread: 3,
     },
   ]);
 });
@@ -73,6 +92,7 @@ test("a prompt is the row's second line too", () => {
       type: "agent_preview",
       agentId: "a1",
       preview: { kind: "text", text: "make it faster", at: 400 },
+      unread: 0,
     },
   ]);
 });
@@ -100,7 +120,7 @@ test("a rewind re-reads the row instead of deriving it", () => {
     source({ preview: () => null }),
   );
   assertEquals(frames, [
-    { type: "agent_preview", agentId: "a1", preview: null },
+    { type: "agent_preview", agentId: "a1", preview: null, unread: 0 },
   ]);
 });
 

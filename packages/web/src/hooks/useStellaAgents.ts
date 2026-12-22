@@ -44,6 +44,8 @@ export type StellaAgentList = {
   agentsLoading: boolean;
   reloadAgents: () => void;
   applyAgent: (agent: StellaAgent) => void;
+  /** Replace one row's unread count (the read receipt's answer). */
+  applyAgentUnread: (agentId: string, unread: number) => void;
   setAgentEnabled: (id: string, enabled: boolean) => Promise<void>;
   /** Put the open conversation's newest entry into that agent's row, so the
    * row moves when something is said instead of up to a refresh later. */
@@ -80,6 +82,15 @@ export function useStellaAgents(
     },
     [],
   );
+
+  const applyAgentUnread = useCallback((agentId: string, unread: number) => {
+    setAgents((current) => {
+      const row = current.find((agent) => agent.id === agentId);
+      return row === undefined
+        ? current
+        : withAgentPreview(current, agentId, row.preview, unread);
+    });
+  }, []);
 
   const setAgentEnabled = useCallback(
     async (id: string, enabled: boolean): Promise<void> => {
@@ -146,7 +157,7 @@ export function useStellaAgents(
           return;
         }
         setAgents((current) =>
-          withAgentPreview(current, event.agentId, event.preview),
+          withAgentPreview(current, event.agentId, event.preview, event.unread),
         );
       },
       onClose: () => {
@@ -183,6 +194,7 @@ export function useStellaAgents(
     reloadAgents,
     applyAgent,
     applyAgentPreview,
+    applyAgentUnread,
     setAgentEnabled,
   };
 }

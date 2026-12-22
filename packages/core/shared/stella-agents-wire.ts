@@ -28,4 +28,11 @@ export type StellaAgentListEvent =
    * took messages back. Only the preview travels — the rest of the row is
    * unchanged, and a client that holds no row for this agent does not invent
    * one (the name and the picture are the `agents` frame's to bring). */
-  | { type: "agent_preview"; agentId: string; preview: StellaPreview | null };
+  | {
+      type: "agent_preview";
+      agentId: string;
+      preview: StellaPreview | null;
+      /** Replies newer than the reader's last visit; pushed with the
+       * preview because a new reply changes both facts at once. */
+      unread: number;
+    };
