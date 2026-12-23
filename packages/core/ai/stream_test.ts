@@ -1,7 +1,8 @@
 import { test } from "bun:test";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { assertEquals } from "@std/assert";
+import { createCanvas } from "@napi-rs/canvas";
+import { assert, assertEquals } from "@std/assert";
 import { bytesToBase64 } from "../base64.ts";
 import type { LlmMessage } from "../domain/message.ts";
 import type { Api } from "../domain/model.ts";
@@ -518,6 +519,52 @@ test("a text-only model is never handed a tool image", async () => {
     false,
   );
   assertEquals(JSON.stringify(prompt).includes(MINI_PNG_BASE64), false);
+});
+
+test("a stored WebP reaches Fireworks as a PNG", async () => {
+  const canvas = createCanvas(8, 8);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#cc3300";
+  context.fillRect(0, 0, 8, 8);
+  const webp = bytesToBase64(new Uint8Array(canvas.toBuffer("image/webp", 80)));
+  const messages = await runToChatBody(
+    imageModel({
+      provider: "fireworks-ai",
+      baseUrl: "https://api.fireworks.ai/inference/v1",
+    }),
+    [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "look" },
+          { type: "image", data: webp, mimeType: "image/webp" },
+        ],
+      } as unknown as LlmMessage,
+    ],
+  );
+  const content = messages[0]!.content as Array<Record<string, unknown>>;
+  const part = content.find((p) => p.type === "image_url")!;
+  const url = String((part.image_url as { url?: unknown }).url ?? "");
+  assert(url.startsWith("data:image/png;base64,"));
+  assertEquals(JSON.stringify(messages).includes("image/webp"), false);
+});
+
+test("a text-only model is not handed a user image", async () => {
+  const messages = await runToChatBody(
+    imageModel({
+      provider: "fireworks-ai",
+      baseUrl: "https://api.fireworks.ai/inference/v1",
+      input: ["text"],
+    }),
+    [
+      {
+        role: "user",
+        content: [{ type: "text", text: "look" }, IMAGE_BLOCK],
+      },
+    ],
+  );
+  assertEquals(JSON.stringify(messages).includes(MINI_PNG_BASE64), false);
+  assert(JSON.stringify(messages).includes("cannot read images"));
 });
 
 /** v2 provider stream parts: finish carries the v2 usage shape. */

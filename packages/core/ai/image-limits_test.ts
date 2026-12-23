@@ -2,7 +2,10 @@ import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import type { LlmMessage } from "../domain/message.ts";
 import { limitProviderImages, OMITTED_IMAGE_TEXT } from "./image-limits.ts";
-import { toCoreMessages } from "./stream-messages.ts";
+import {
+  IMAGE_UNSUPPORTED_BY_MODEL_TEXT,
+  toCoreMessages,
+} from "./stream-messages.ts";
 
 const image = (data = "AAAA") => ({
   type: "image" as const,
@@ -83,6 +86,26 @@ test("provider image limit: tool-result images count and are replaced", () => {
   assert(Array.isArray(first));
   assertEquals(first[1], { type: "text", text: OMITTED_IMAGE_TEXT });
   assertEquals(first[2], { type: "text", text: OMITTED_IMAGE_TEXT });
+});
+
+test("provider image limit: a text-only model gets a note instead of the picture", () => {
+  const model = {
+    id: "m",
+    name: "m",
+    api: "openai-completions" as const,
+    provider: "fireworks-ai",
+    input: ["text"] as ("text" | "image")[],
+  };
+  const converted = toCoreMessages(model, messagesWithImages(1));
+  const content = converted[0]!.content as Array<Record<string, unknown>>;
+  assertEquals(
+    content.some((part) => part.type === "file"),
+    false,
+  );
+  assertEquals(content[1], {
+    type: "text",
+    text: IMAGE_UNSUPPORTED_BY_MODEL_TEXT,
+  });
 });
 
 test("provider image limit: toCoreMessages applies the Fireworks budget", () => {

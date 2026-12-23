@@ -46,6 +46,15 @@ export function toArgsRecord(input: unknown): Record<string, unknown> {
   return {};
 }
 
+/** What a text-only model gets in place of a user image. A provider that
+ * refuses the image part rejects the whole request (Fireworks answers
+ * "Invalid image or video input" for any image on such a route), so the
+ * picture is left out and the model is told it was. */
+export const IMAGE_UNSUPPORTED_BY_MODEL_TEXT =
+  "[Image omitted: the selected model cannot read images. " +
+  "Do not describe its contents from memory. If you need it, ask the user " +
+  "to describe it or switch to a vision model.]";
+
 /** Convert Lumisca LLM messages to Vercel CoreMessage[] (v7 format). */
 export function toCoreMessages(
   model: Model<Api>,
@@ -153,7 +162,11 @@ export function toCoreMessages(
         parts.push({ type: "reasoning", text: block.thinking });
         hasReasoningContent ||= block.thinking.length > 0;
       } else if (block.type === "image") {
-        parts.push(imageFilePart(block));
+        parts.push(
+          (model.input ?? []).includes("image")
+            ? imageFilePart(block)
+            : { type: "text", text: IMAGE_UNSUPPORTED_BY_MODEL_TEXT },
+        );
       }
     }
     for (const block of message.content as unknown[]) {

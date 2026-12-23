@@ -25,6 +25,7 @@ export {
   MIN_MAX_TOKENS,
 } from "./budget.ts";
 
+import { normalizeProviderImages } from "./image-format.ts";
 import { withOutputCapRecovery } from "./output-cap-recovery.ts";
 import {
   toArgsRecord,
@@ -153,9 +154,13 @@ async function* runStream(
     yield { type: "error", errorMessage: NOT_CONFIGURED(model.provider) };
     return;
   }
+  const normalized = await normalizeProviderImages(
+    model.provider,
+    context.messages,
+  );
   const request: VercelStreamRequest = {
     model: languageModel,
-    messages: toCoreMessages(model, context.messages),
+    messages: toCoreMessages(model, normalized),
     ...(context.systemPrompt !== undefined
       ? { system: context.systemPrompt }
       : {}),
