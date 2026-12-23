@@ -21,13 +21,13 @@
         "@std/jsonc": "npm:@jsr/std__jsonc@1.0.3",
         "@std/tar": "npm:@jsr/std__tar@0.1.10",
         "@std/yaml": "npm:@jsr/std__yaml@1.3.0",
-        "@tabler/icons-preact": "3.60.0",
+        "@tabler/icons-preact": "3.61.0",
         "ai": "7.1.15",
         "esbuild": "0.28.2",
         "hono": "4.13.27",
         "jose": "6.3.1",
         "katex": "0.19.1",
-        "marked": "18.4.2",
+        "marked": "18.4.4",
         "mermaid": "12.4.1",
         "motion": "15.0.3",
         "preact": "11.3.0",
@@ -236,9 +236,9 @@
 
     "@std/yaml": ["@jsr/std__yaml@1.3.0", "https://npm.jsr.io/~/11/@jsr/std__yaml/1.3.0.tgz", {}, "sha512-TuFbXlSy3nRuQuR8co2t7yzhv53ObdYZZidn8M958Glj6vBp5b7nxg7wTN8VTyCwC3vpbr6Mfdx9auNe/BMAVA=="],
 
-    "@tabler/icons": ["@tabler/icons@3.60.0", "", {}, "sha512-2oeGU2JMCYa8H4jBDmXYRywgKJokKq649wlYFK4M0u0yCYciPKNTujL8O+ENF/wIqviI3nECRvv9s5Yy7nrjhQ=="],
+    "@tabler/icons": ["@tabler/icons@3.61.0", "", {}, "sha512-WDY6TLfaGrMV4KP9w7YrHWupMK2pwVRYlQxinosm9v8LYGnpIvRh8rqg1CalUWfHZJUVbax23gFb/ndDjynyWg=="],
 
-    "@tabler/icons-preact": ["@tabler/icons-preact@3.60.0", "", { "dependencies": { "@tabler/icons": "3.60.0" }, "peerDependencies": { "preact": "^10.5.13 || ^11.0.0" } }, "sha512-Iu7vFzhLk7m3KVR1hkBWKjRn58gCDtw8/MtIh0+BTJNUv0VxbuChld6/qcAL3r3wnyg1A5+DOpC5KsIgRhJiqA=="],
+    "@tabler/icons-preact": ["@tabler/icons-preact@3.61.0", "", { "dependencies": { "@tabler/icons": "3.61.0" }, "peerDependencies": { "preact": "^10.5.13 || ^11.0.0" } }, "sha512-1u9nheqrMO+4dRjwVjz/JWEtQ575Fj1BQSOS2SOHYXYTCGhGR+Es55B07RCAvMjDI6QlmdpIiJLR51QQMy5XsA=="],
 
     "@types/d3": ["@types/d3@7.4.3", "", { "dependencies": { "@types/d3-array": "*", "@types/d3-axis": "*", "@types/d3-brush": "*", "@types/d3-chord": "*", "@types/d3-color": "*", "@types/d3-contour": "*", "@types/d3-delaunay": "*", "@types/d3-dispatch": "*", "@types/d3-drag": "*", "@types/d3-dsv": "*", "@types/d3-ease": "*", "@types/d3-fetch": "*", "@types/d3-force": "*", "@types/d3-format": "*", "@types/d3-geo": "*", "@types/d3-hierarchy": "*", "@types/d3-interpolate": "*", "@types/d3-path": "*", "@types/d3-polygon": "*", "@types/d3-quadtree": "*", "@types/d3-random": "*", "@types/d3-scale": "*", "@types/d3-scale-chromatic": "*", "@types/d3-selection": "*", "@types/d3-shape": "*", "@types/d3-time": "*", "@types/d3-time-format": "*", "@types/d3-timer": "*", "@types/d3-transition": "*", "@types/d3-zoom": "*" } }, "sha512-lZXZ9ckh5R8uiFVt8ogUNf+pIrK4EsWrx2Np75WvF/eTpJ0FMHNhjXk8CKEx/+gpHbNQyJWehbFaTvqmHWB3ww=="],
 
@@ -592,7 +592,7 @@
 
     "lodash-es": ["lodash-es@4.18.1", "", {}, "sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A=="],
 
-    "marked": ["marked@18.4.2", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ=="],
+    "marked": ["marked@18.4.4", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA=="],
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
 
