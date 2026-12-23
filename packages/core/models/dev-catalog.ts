@@ -70,6 +70,7 @@ export const DEV_PROVIDER_IDS: readonly string[] = [
   "vercel-token-pass",
   "cloudflare-workers-ai",
   "cloudflare-ai-gateway",
+  "opendesign-go",
 ];
 
 /** First-party providers with a native @ai-sdk/* package we install. A

@@ -817,6 +817,108 @@ test("Vercel Token Pass and Sarashina resolve their env API keys", async () => {
   }
 });
 
+const OPENDESIGN_GO_PROVIDER_ID = "opendesign-go";
+const OPENDESIGN_GO_BASE_URL = "https://amr-link.open-design.ai/v1";
+
+test("OpenDesign Go is registered with its chat models", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(OPENDESIGN_GO_PROVIDER_ID), true);
+
+  const provider = builtinProvider(OPENDESIGN_GO_PROVIDER_ID)!;
+  assertEquals(provider.id, OPENDESIGN_GO_PROVIDER_ID);
+  assertEquals(provider.name, "OpenDesign Go");
+  assertEquals(provider.baseUrl, OPENDESIGN_GO_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+  const models = provider.getModels();
+  assertEquals(models.length, 68);
+
+  for (const model of models) {
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.baseUrl, OPENDESIGN_GO_BASE_URL, model.id);
+    assertEquals(model.provider, OPENDESIGN_GO_PROVIDER_ID, model.id);
+  }
+
+  const astra = models.find((m) => m.id === "gpt-6.3-astra")!;
+  assertEquals(astra.name, "GPT-6.3 Astra");
+  assertEquals(astra.reasoning, true);
+  assertEquals(astra.input, ["text", "image"]);
+  assertEquals(astra.contextWindow, 1050000);
+  assertEquals(astra.maxTokens, 128000);
+  assertEquals(astra.cost, {
+    input: 8,
+    output: 40,
+    cacheRead: 0.4,
+    cacheWrite: 10,
+  });
+  assertEquals(astra.thinkingLevelMap, {
+    off: null,
+    minimal: null,
+    low: "low",
+    medium: "medium",
+    high: "high",
+    xhigh: "xhigh",
+    max: "max",
+  });
+
+  const deepseek = models.find((m) => m.id === "deepseek-v4.1-flash-1214")!;
+  assertEquals(deepseek.maxTokens, 393216);
+  assertEquals(deepseek.input, ["text", "image"]);
+  assertEquals(deepseek.cost, {
+    input: 0.06,
+    output: 0.24,
+    cacheRead: 0.0012,
+    cacheWrite: 0,
+  });
+  assertEquals(deepseek.thinkingLevelMap?.off, null);
+  assertEquals(deepseek.thinkingLevelMap?.max, "max");
+
+  const qwen = models.find((m) => m.id === "qwen4-max")!;
+  assertEquals(qwen.input, ["text", "image"]);
+  assertEquals(qwen.thinkingLevelMap?.off, "none");
+  assertEquals(qwen.thinkingLevelMap?.xhigh, null);
+  assertEquals(qwen.thinkingLevelMap?.max, null);
+  assertEquals(qwen.cost?.input, 1.425);
+  assertEquals(qwen.cost?.output, 4.275);
+  assertEquals(qwen.cost?.cacheWrite, 1.78125);
+
+  const opus = models.find((m) => m.id === "claude-opus-5.6")!;
+  assertEquals(opus.input, ["text", "image"]);
+  assertEquals(opus.maxTokens, undefined);
+  assertEquals(opus.thinkingLevelMap?.medium, "medium");
+  assertEquals(opus.thinkingLevelMap?.high, null);
+
+  const seed = models.find((m) => m.id === "seed-2.2-turbo")!;
+  assertEquals(seed.reasoning, false);
+  assertEquals(seed.thinkingLevelMap, undefined);
+  assertEquals(seed.input, ["text"]);
+  assertEquals(seed.maxTokens, undefined);
+
+  const minimax = models.find((m) => m.id === "minimax-m4")!;
+  assertEquals(minimax.reasoning, false);
+  assertEquals(minimax.maxTokens, 32000);
+});
+
+test("OpenDesign Go resolves its env API keys", async () => {
+  for (const [source, value] of [
+    ["COROUTER_API_KEY", "corouter-env-key"],
+    ["OPENDESIGN_API_KEY", "opendesign-env-key"],
+  ] as const) {
+    const core = forTestingCore([], envOf({ [source]: value }));
+    try {
+      assertEquals(
+        await core.services.models.hasProviderAuth(OPENDESIGN_GO_PROVIDER_ID),
+        true,
+      );
+      const check = await core.services.models.checkAuth(
+        OPENDESIGN_GO_PROVIDER_ID,
+      );
+      assertEquals(check?.source, source);
+    } finally {
+      core.close();
+    }
+  }
+});
+
 const BASETEN_PROVIDER_ID = "baseten";
 const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
 const CRUSOE_PROVIDER_ID = "crusoe";
