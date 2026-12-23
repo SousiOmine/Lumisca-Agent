@@ -193,6 +193,110 @@ test("a retired provider still resolves the credential it served with", async ()
   }
 });
 
+test("refreshCatalog adds models from the provider's own model list", async () => {
+  const core = forTestingCore();
+  try {
+    await core.services.models.setProviderApiKey("modal", "wk-test");
+    const requests: string[] = [];
+    const fetchStub = (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      requests.push(url);
+      if (url.endsWith("/api.json")) {
+        return Promise.resolve(Response.json(liveProviders()));
+      }
+      if (url === "https://inference.us-west.modal.direct/v1/models") {
+        assertEquals(
+          new Headers(init?.headers).get("authorization"),
+          "Bearer wk-test",
+        );
+        return Promise.resolve(
+          Response.json({
+            object: "list",
+            data: [
+              { id: "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast" },
+              { id: "text-embedding-3-small" },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(new Response("not found", { status: 404 }));
+    };
+    const status = await core.services.models.refreshModelCatalog({
+      fetch: fetchStub,
+    });
+    assertEquals(status.source, "live");
+    assertEquals(status.error, undefined);
+    assert(
+      requests.some((url) =>
+        url.startsWith("https://inference.us-west.modal.direct/v1/models"),
+      ),
+    );
+    const fast = core.services.models.getModel(
+      "modal",
+      "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+    );
+    assert(fast !== undefined, "provider-listed model must appear");
+    assertEquals(fast.reasoning, true);
+    assertEquals(fast.contextWindow, 1_000_000);
+    assertEquals(
+      core.services.models.getModel("modal", "text-embedding-3-small"),
+      undefined,
+    );
+    assert(
+      core.services.models
+        .listModels("modal")
+        .some(
+          (model) => model.id === "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+        ),
+    );
+  } finally {
+    await core.close();
+  }
+});
+
+test("refreshCatalog still applies provider models when models.dev is down", async () => {
+  const core = forTestingCore();
+  try {
+    await core.services.models.setProviderApiKey("modal", "wk-test");
+    const status = await core.services.models.refreshModelCatalog({
+      fetch: (input) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        if (url.endsWith("/api.json")) {
+          return Promise.reject(new Error("offline"));
+        }
+        return Promise.resolve(
+          Response.json({
+            data: [{ id: "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast" }],
+          }),
+        );
+      },
+    });
+    assertEquals(status.source, "snapshot");
+    assert(typeof status.error === "string");
+    assert(
+      core.services.models.getModel(
+        "modal",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast",
+      ) !== undefined,
+    );
+  } finally {
+    await core.close();
+  }
+});
+
 test("refreshCatalog reports custom-provider failure on the status", async () => {
   // The models file appears *after* the core is built: only the refresh
   // re-reads the custom sources, so the failure lands on the status rather

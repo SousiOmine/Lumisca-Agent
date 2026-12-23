@@ -1,4 +1,5 @@
 import type { CredentialStore, Model, Provider } from "../ai/catalog.ts";
+import { expandBaseUrl } from "../ai/lang-model.ts";
 import { LumiscaModels } from "../ai/models.ts";
 import type { Api } from "../domain/model.ts";
 import { errorMessage } from "../errors.ts";
@@ -17,6 +18,13 @@ import {
   builtinProviders,
   DEV_PROVIDER_IDS,
 } from "./dev-catalog.ts";
+import {
+  discoveredModels,
+  fetchProviderModelList,
+  MODEL_LIST_TIMEOUT_MS,
+  type ProviderModelsFetch,
+  withDiscoveredModels,
+} from "./provider-models.ts";
 import { RetiredProviders } from "./retired-providers.ts";
 import type { UserProviderConfig } from "./user-providers.ts";
 import { buildUserProvider, UserProviderStore } from "./user-providers.ts";
@@ -177,12 +185,15 @@ export class CatalogStore {
       baseUrl?: string;
     } = {},
   ): Promise<CatalogStatus> {
-    const { source, status } = await resolveCatalogSource({
-      settings: this.settings,
-      fetch: options.fetch,
-      timeoutMs: options.timeoutMs,
-      baseUrl: options.baseUrl,
-    });
+    const [{ source, status }, discovered] = await Promise.all([
+      resolveCatalogSource({
+        settings: this.settings,
+        fetch: options.fetch,
+        timeoutMs: options.timeoutMs,
+        baseUrl: options.baseUrl,
+      }),
+      this.discoverProviderModels(options),
+    ]);
     const previousCustomIds = new Set([
       ...this.customProviderIds,
       ...this.userProviderIds,
@@ -190,6 +201,15 @@ export class CatalogStore {
     const rebuilt = new Map(
       allBuiltinProviders(source.providers).map((p) => [p.id, p] as const),
     );
+    for (const [providerId, models] of discovered) {
+      const current = rebuilt.get(providerId);
+      if (current === undefined) continue;
+      const known = new Set(current.getModels().map((m) => m.id));
+      const fresh = models.filter((m) => !known.has(m.id));
+      if (fresh.length > 0) {
+        rebuilt.set(providerId, withDiscoveredModels(current, fresh));
+      }
+    }
     for (const id of DEV_PROVIDER_IDS) {
       if (previousCustomIds.has(id)) {
         continue;
@@ -239,6 +259,79 @@ export class CatalogStore {
     }
     this.catalogStatus = status;
     return this.getCatalogStatus();
+  }
+
+  /** Fetch each configured built-in OpenAI-compatible provider's own model
+   * list (GET <baseUrl>/models) and return the models missing from the
+   * catalog, keyed by provider id. Runs alongside the models.dev fetch and
+   * treats every failure as a per-provider miss rather than a refresh error. */
+  private async discoverProviderModels(options: {
+    fetch?: typeof globalThis.fetch;
+    timeoutMs?: number;
+  }): Promise<Map<string, Model<Api>[]>> {
+    const fetchFn: ProviderModelsFetch =
+      options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    const timeoutMs = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
+    const env = this.env();
+    const out = new Map<string, Model<Api>[]>();
+    await Promise.all(
+      this.models.getProviders().map(async (provider) => {
+        if (
+          this.customProviderIds.has(provider.id) ||
+          this.userProviderIds.has(provider.id) ||
+          provider.id === "vercel-token-pass" ||
+          provider.auth.apiKey === undefined ||
+          !provider.getModels().some((m) => m.api === "openai-completions")
+        ) {
+          return;
+        }
+        const baseUrl = expandBaseUrl(provider.baseUrl, env);
+        if (
+          baseUrl === undefined ||
+          baseUrl.includes("${") ||
+          !/^https?:\/\//.test(baseUrl)
+        ) {
+          return;
+        }
+        try {
+          const credential = await this.models.getAuth(provider.id);
+          const resolved = await provider.resolveCredential({
+            credential,
+            env,
+          });
+          if (resolved === undefined) return;
+          const headers: Record<string, string> = {};
+          for (const source of [provider.headers, resolved.headers]) {
+            if (source === undefined) continue;
+            for (const [key, value] of Object.entries(source)) {
+              if (typeof value === "string" && value.length > 0) {
+                headers[key] = value;
+              }
+            }
+          }
+          if (
+            !Object.keys(headers).some(
+              (key) => key.toLowerCase() === "authorization",
+            )
+          ) {
+            headers.Authorization = `Bearer ${resolved.auth.apiKey}`;
+          }
+          const listed = await fetchProviderModelList(
+            fetchFn,
+            baseUrl,
+            headers,
+            timeoutMs,
+          );
+          const extras = discoveredModels(provider, listed);
+          if (extras.length > 0) out.set(provider.id, extras);
+        } catch (error) {
+          log.debug(
+            `provider model list unavailable for ${provider.id}: ${errorMessage(error)}`,
+          );
+        }
+      }),
+    );
+    return out;
   }
 
   /** Whether the provider id comes from Lumisca's own custom-provider
