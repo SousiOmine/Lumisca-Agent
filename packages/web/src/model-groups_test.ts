@@ -135,6 +135,40 @@ test("model list: a search filters the sections, and empty sections go", () => {
   assertEquals(none.listable, 4);
 });
 
+test("model list: search matches the provider name and id", () => {
+  // A provider name narrows the list to that provider's models.
+  const byName = list({ query: "openai" });
+  assertEquals(
+    byName.groups.map((g) => g.key),
+    ["openai"],
+  );
+  assertEquals(byName.groups[0]!.rows.length, 3);
+  // The provider id works too, and combines with a model term.
+  const byId = list({ query: "anthropic claude" });
+  assertEquals(
+    byId.groups.map((g) => g.key),
+    ["anthropic"],
+  );
+  assertEquals(
+    byId.groups[0]!.rows.map((r) => r.model.id),
+    ["claude-sonnet"],
+  );
+  const slash = list({ query: "openai/gpt-5-mini" });
+  assertEquals(
+    slash.groups[0]!.rows.map((r) => r.model.id),
+    ["gpt-5-mini"],
+  );
+  // The recent section follows the same search: its rows show provider/id.
+  const recent = list({
+    query: "anthropic",
+    recent: [{ provider: "anthropic", modelId: "claude-sonnet" }],
+  });
+  assertEquals(
+    recent.groups.map((g) => g.key),
+    ["recent", "anthropic"],
+  );
+});
+
 test("model list: the recent section is capped", () => {
   const recent = [
     { provider: "openai", modelId: "gpt-5" },

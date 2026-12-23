@@ -3,7 +3,7 @@ import { IconChevronRight } from "@tabler/icons-preact";
 import { useMemo, useState } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import {
-  filterByQuery,
+  matchesQuery,
   setModelEnabled,
   setModelOptions,
   useProviderModels,
@@ -87,11 +87,21 @@ export function ModelList() {
 
   const filtered = useMemo(() => {
     if (!search.trim()) return providerModels;
-    const q = search.trim().toLowerCase();
     return providerModels
       .map((pm) => ({
         ...pm,
-        models: filterByQuery(pm.models, q),
+        models: pm.models.filter((m) =>
+          matchesQuery(
+            [
+              m.id,
+              m.name,
+              pm.providerId,
+              pm.providerName,
+              `${pm.providerId}/${m.id}`,
+            ],
+            search,
+          ),
+        ),
       }))
       .filter((pm) => pm.models.length > 0);
   }, [providerModels, search]);

@@ -1,4 +1,4 @@
-import { filterByQuery } from "./providers.ts";
+import { matchesQuery } from "./providers.ts";
 import { RECENT_MODEL_LIMIT, type RecentModel } from "./recentModels.ts";
 import type { ModelInfo, ProviderInfo } from "./types.ts";
 
@@ -83,8 +83,20 @@ export function buildModelList(input: ModelListInput): ModelPickerList {
         (!imageOnly || m.input?.includes("image") === true),
     );
   };
-  const matches = (model: ModelInfo): boolean =>
-    filterByQuery([model], query).length > 0;
+  const matches = (
+    provider: { id: string; name: string },
+    model: ModelInfo,
+  ): boolean =>
+    matchesQuery(
+      [
+        model.id,
+        model.name,
+        provider.id,
+        provider.name,
+        `${provider.id}/${model.id}`,
+      ],
+      query,
+    );
 
   const offered = new Map<string, ModelInfo[]>();
   const offeredIds = new Map<string, Set<string>>();
@@ -123,7 +135,11 @@ export function buildModelList(input: ModelListInput): ModelPickerList {
     const model = offered
       .get(entry.provider)!
       .find((m) => m.id === entry.modelId)!;
-    if (!matches(model)) continue;
+    const provider = {
+      id: entry.provider,
+      name: names.get(entry.provider) ?? entry.provider,
+    };
+    if (!matches(provider, model)) continue;
     recentRows.push({
       provider: entry.provider,
       providerName: names.get(entry.provider) ?? entry.provider,
@@ -137,7 +153,7 @@ export function buildModelList(input: ModelListInput): ModelPickerList {
   for (const provider of providers) {
     const rows = offered
       .get(provider.id)!
-      .filter(matches)
+      .filter((model) => matches(provider, model))
       .map((model) => ({
         provider: provider.id,
         providerName: provider.name,

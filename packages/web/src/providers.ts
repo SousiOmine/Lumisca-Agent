@@ -192,18 +192,26 @@ export function syncThinkingLevelInViews(
   return changed ? next : views;
 }
 
-/** Case-insensitive substring filter on id/name; empty query returns all. */
+/** Case-insensitive substring match over labels; every whitespace-separated
+ * term must match at least one label. Empty query matches everything. */
+export function matchesQuery(
+  labels: readonly (string | undefined)[],
+  query: string,
+): boolean {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystacks = labels.map((label) => (label ?? "").toLowerCase());
+  return terms.every((term) =>
+    haystacks.some((haystack) => haystack.includes(term)),
+  );
+}
+
+/** Case-insensitive filter on id/name; empty query returns all. */
 export function filterByQuery<T extends { id: string; name?: string }>(
   items: readonly T[],
   query: string,
 ): T[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [...items];
-  return items.filter(
-    (m) =>
-      m.id.toLowerCase().includes(q) ||
-      (m.name ?? "").toLowerCase().includes(q),
-  );
+  return items.filter((m) => matchesQuery([m.id, m.name], query));
 }
 
 /** Human-readable error string, used across every async UI surface (the
