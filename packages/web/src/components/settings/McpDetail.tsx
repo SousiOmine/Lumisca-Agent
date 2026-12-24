@@ -294,7 +294,7 @@ export function McpDetail({
         )}
 
         {result?.status === "ok" && (
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: 13 }}>
             <p style={{ margin: 0, color: "var(--ok)" }}>
               {result.tools.length > 0
                 ? t("settings.mcp.testOk", { count: result.tools.length })

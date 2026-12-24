@@ -819,7 +819,7 @@ test("the message field keeps one type size between the two views", async () => 
   );
   assertEquals(shared !== undefined, true, "the shared field rule is missing");
   assertEquals(
-    /font-size:\s*var\(--type-14\)/.test(shared!.body),
+    /font-size:\s*var\(--type-md\)/.test(shared!.body),
     true,
     "the message field must take the shared type size",
   );
@@ -847,7 +847,7 @@ test("the message field keeps its 16px touch size while focused", async () => {
   const sized = cssRules(css).filter(
     (rule) =>
       rule.selector.includes(".input-box") &&
-      /font-size:\s*var\(--type-16\)/.test(rule.body),
+      /font-size:\s*var\(--type-touch\)/.test(rule.body),
   );
   assertEquals(sized.length > 0, true, "the 16px overrides are missing");
   for (const rule of sized) {
@@ -2153,7 +2153,7 @@ test("ui-app inputs keep keyboard focus rings and 16px touch sizing", async () =
     (rule) =>
       rule.media?.includes("hover: none") === true &&
       rule.selector === ".app-input" &&
-      /font-size:\s*var\(--type-16\)/.test(rule.body),
+      /font-size:\s*var\(--type-touch\)/.test(rule.body),
   );
   assert(
     touchInput !== undefined,

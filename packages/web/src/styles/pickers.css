@@ -28,7 +28,7 @@
 
 .new-session-card h2 {
   margin: 0;
-  font-size: var(--type-17);
+  font-size: var(--type-lg);
   font-weight: 600;
 }
 
@@ -47,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -99,7 +99,7 @@
   padding: 8px 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
   cursor: pointer;
   transition: background var(--lum-dur-fast) var(--lum-ease-out);
@@ -118,7 +118,7 @@
 }
 
 .recent-item-name {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -128,7 +128,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -137,21 +137,21 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   color: var(--text-faint);
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   white-space: nowrap;
 }
 
 .recent-item-time {
   flex: none;
   color: var(--text-faint);
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   white-space: nowrap;
 }
 
 .recent-empty {
   padding: 12px 8px;
   color: var(--text-faint);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: center;
 }
 
@@ -177,7 +177,7 @@
 
 .new-session-recent-header h3 {
   margin: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
 }
 
@@ -194,7 +194,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -243,7 +243,7 @@
 
 .workspace-popover-empty {
   padding: 8px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -254,7 +254,7 @@
   padding: 8px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   transition: background-color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
@@ -290,7 +290,7 @@
 }
 
 .workspace-option-meta {
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   flex: none;
 }
@@ -416,11 +416,11 @@
   }
 
   .recent-item-name {
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .recent-item-meta {
-    font-size: var(--type-12-5);
+    font-size: var(--type-sm);
   }
 
   .workspace-picker-trigger {

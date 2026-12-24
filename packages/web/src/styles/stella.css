@@ -76,13 +76,13 @@
 .stella-sidebar-empty {
   margin: 0;
   padding: 8px 8px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
 .stella-sidebar-error {
   margin: 4px 8px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
 }
 
 /* The create dialog's examples. They wrap rather than scroll: four labels
@@ -102,7 +102,7 @@
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   cursor: pointer;
 }
 
@@ -116,7 +116,7 @@
 .stella-share-hint {
   margin: 0 0 16px;
   color: var(--text-dim);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .stella-share-pick {
@@ -142,7 +142,7 @@
   flex-direction: column;
   gap: 2px;
   margin: 0 0 4px;
-  font-size: var(--type-14);
+  font-size: var(--type-md);
   overflow-wrap: anywhere;
 }
 
@@ -164,7 +164,7 @@
   padding: 4px 16px;
   border-radius: var(--radius-pill);
   color: var(--text-dim);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   line-height: 1.4;
   transition:
     background var(--lum-dur-fast) var(--lum-ease-out),
@@ -188,7 +188,7 @@
 
 .stella-share-note {
   margin: 2px 0 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -237,7 +237,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -296,7 +296,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   text-align: left;
   overflow: hidden;
   cursor: pointer;
@@ -336,7 +336,7 @@
 
 .stella-agent-time {
   flex: none;
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
@@ -346,7 +346,7 @@
  * the message is what they read once a row has their attention. */
 .stella-agent-meta {
   min-width: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -367,7 +367,7 @@
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--bg);
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -407,7 +407,7 @@
   background: none;
   color: var(--text-dim);
   font: inherit;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   text-align: left;
   cursor: pointer;
   user-select: none;
@@ -516,7 +516,7 @@
 }
 
 .routine-name {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
   color: var(--text);
   min-width: 0;
@@ -534,7 +534,7 @@
 .routine-badge {
   flex: none;
   padding: 0 8px;
-  font-size: var(--type-10);
+  font-size: var(--type-xs);
   line-height: 16px;
   white-space: nowrap;
   border-radius: var(--radius-pill);
@@ -551,7 +551,7 @@
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -561,7 +561,7 @@
  * paragraph. */
 .routine-prompt {
   margin: 2px 0 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -588,7 +588,7 @@
 
 .routine-detail {
   margin: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   overflow-wrap: anywhere;
 }
@@ -724,7 +724,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -820,7 +820,7 @@
 }
 
 .agent-icon-caption {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -845,7 +845,7 @@
 
 .agent-icon-hint {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   line-height: 1.5;
 }
@@ -858,7 +858,7 @@
   width: 100%;
   box-sizing: border-box;
   min-height: 220px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   line-height: 1.6;
   resize: vertical;
 }
@@ -897,7 +897,7 @@
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .agent-model-value .thinking-select {
@@ -917,7 +917,7 @@
 }
 
 .stella-note {
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1037,10 +1037,10 @@
 
 /* --- stella: messages ----------------------------------------------------- */
 
-/* Both speakers wear the same capsule, mirrored: the reader's is blue and
- * right aligned, the agent's is the neutral bubble and left aligned. The
- * side and the fill carry who spoke; the shape stays one so the list reads
- * as a conversation rather than two kinds of content. */
+/* Both speakers wear the same capsule, mirrored: the reader's is the ink
+ * capsule and right aligned, the agent's is the neutral bubble and left
+ * aligned. The side and the fill carry who spoke; the shape stays one so
+ * the list reads as a conversation rather than two kinds of content. */
 .stella-column {
   gap: 12px;
 }
@@ -1099,7 +1099,8 @@
 }
 
 /* The reader's capsule keeps the shared shape; stella fills it with the
- * conversation's one colour. */
+ * reader colour (the ink capsule in the light theme, the light one in the
+ * dark theme; see tokens.css). */
 .stella-transcript .msg.user {
   background: var(--stella-user-msg-bg);
 }
@@ -1112,7 +1113,7 @@
 
 .stella-msg .stella-msg-body {
   min-width: 0;
-  font-size: var(--type-14);
+  font-size: var(--type-md);
   line-height: 1.75;
   /* A long identifier (a path, a URL) breaks instead of widening the column
    * past the viewport on a phone. */
@@ -1128,7 +1129,7 @@
   gap: 12px;
   margin: 8px 0 4px;
   color: var(--text-faint);
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 500;
 }
 
@@ -1173,7 +1174,7 @@
 
 .stella-activity-label {
   margin-left: 4px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   animation: lum-fade var(--lum-dur-mid) var(--lum-ease-out) both;
 }
@@ -1207,12 +1208,12 @@
   padding: 4px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .stella-search-count {
   flex: none;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1227,7 +1228,7 @@
   max-width: 880px;
   margin: 0 auto;
   padding: 0 16px 12px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1265,7 +1266,7 @@
 }
 
 .stella-search-hit-speaker {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text);
 }
@@ -1277,7 +1278,7 @@
 }
 
 .stella-search-hit-time {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1285,7 +1286,7 @@
 /* The hit whose jump is reading older pages: the press is not instant when
  * the match is older than the loaded window. */
 .stella-search-hit-status {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1294,7 +1295,7 @@
 }
 
 .stella-search-hit-text {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1322,7 +1323,7 @@
  * pane would read as "the tap did nothing". */
 .stella-loading {
   color: var(--text-dim);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 /* The composer's place while the agent is switched off. The field is gone
@@ -1344,7 +1345,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -1362,7 +1363,7 @@
 .stella-pane-section {
   margin: 0;
   padding: 8px 12px 4px;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text-dim);
 }
@@ -1407,7 +1408,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -1457,7 +1458,7 @@
 .stella-mcp-heading {
   margin: 0;
   padding: 2px 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text-dim);
 }
@@ -1485,14 +1486,14 @@
 
 .stella-mcp-name,
 .stella-acp-name {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .stella-mcp-status,
 .stella-acp-status {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1504,7 +1505,7 @@
 .stella-mcp-note,
 .stella-acp-note {
   margin: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: pre-wrap;
 }
@@ -1519,7 +1520,7 @@
 .stella-mcp-refresh,
 .stella-acp-refresh {
   padding: 4px 8px;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1572,7 +1573,7 @@
 }
 
 .stella-share-group-title {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 .stella-share-group-roots {
@@ -1611,14 +1612,14 @@
 }
 
 .stella-share-name {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 /* The path on this computer: the name above is how the agent addresses it,
  * this is what the user lent. One line, cut at the end — a long path is still
  * readable from its start, which is what tells folders apart. */
 .stella-share-origin {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -1626,7 +1627,7 @@
 }
 
 .stella-share-terms {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -1742,7 +1743,7 @@
   padding: 16px;
   text-align: center;
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   background: var(--surface);
 }
 
@@ -1967,14 +1968,14 @@
 
 .stella-handover-reason {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text);
 }
 
 .stella-handover-instructions {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: pre-wrap;
 }
@@ -1983,7 +1984,7 @@
  * about the wait, not something the user has to do. */
 .stella-handover-deadline {
   margin: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -2001,7 +2002,7 @@
 .stella-clipboard-note {
   flex: 1 1 120px;
   min-width: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   overflow-wrap: anywhere;
 }
@@ -2023,7 +2024,7 @@
 
 .stella-handover-label {
   margin: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -2053,7 +2054,7 @@
 .env-request-title,
 .share-request-title {
   margin: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
   color: var(--text);
 }
@@ -2061,7 +2062,7 @@
 .env-request-text,
 .share-request-text {
   margin: 0;
-  font-size: var(--type-13-5);
+  font-size: var(--type-md);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -2094,21 +2095,21 @@
  * itself — it is a fact about what will happen, not another instruction. */
 .env-request-existing {
   margin: 0;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
 .env-request-hint,
 .share-request-hint {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
 .env-request-deadline,
 .share-request-deadline {
   margin: 0;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -2151,11 +2152,11 @@
   /* Rows are a fingertip tall and carry their two lines comfortably. */
   .stella-agent-name {
     padding: 12px 8px;
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .stella-agent-meta {
-    font-size: var(--type-11-5);
+    font-size: var(--type-xs);
   }
 
   /* The capsules take the width the phone gives them. */
@@ -2250,7 +2251,7 @@
   }
 
   .stella-search-input {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
   }
 
   .stella-back {
@@ -2275,15 +2276,15 @@
 
   .stella-agent-name {
     padding: 12px 12px;
-    font-size: var(--type-15);
+    font-size: var(--type-md);
   }
 
   .stella-agent-meta {
-    font-size: var(--type-12-5);
+    font-size: var(--type-sm);
   }
 
   .stella-msg .stella-msg-body {
-    font-size: var(--type-15);
+    font-size: var(--type-md);
   }
 
   .stella-column {

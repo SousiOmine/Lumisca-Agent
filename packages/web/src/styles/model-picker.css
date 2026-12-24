@@ -28,7 +28,7 @@
   gap: 8px;
   min-width: 0;
   height: var(--model-bar-control-height);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -76,7 +76,7 @@
   /* Vertical padding off: the height above decides, so the two controls
    * stay level with each other and with their own contents. */
   padding: 0 12px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   background: transparent;
   border-color: transparent;
@@ -115,7 +115,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   background: transparent;
   border: 1px solid transparent;
@@ -158,13 +158,13 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text);
 }
 
 .ctx-row .mono {
   font-family: var(--mono);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -260,14 +260,14 @@
 .mp-model-search {
   flex: none;
   margin: 8px 8px 2px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   padding: 4px 8px;
 }
 
 .mp-loading {
   flex: none;
   padding: 8px 12px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -295,7 +295,7 @@
   z-index: 1;
   padding: 8px 8px 4px;
   background: var(--surface);
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text-faint);
@@ -311,7 +311,7 @@
   width: 100%;
   padding: 8px 8px;
   border-radius: var(--radius-sm);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
   cursor: pointer;
   transition:
@@ -339,7 +339,7 @@
 }
 
 .mp-model-meta {
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   flex: none;
   display: inline-flex;
@@ -354,7 +354,7 @@
 
 .mp-empty {
   padding: 12px 8px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -369,7 +369,7 @@
   width: 100%;
   padding: 8px 12px;
   border-top: 1px solid var(--border);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
   text-align: left;
 }
@@ -395,7 +395,7 @@
   }
 
   .mp-model-search {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
     padding: 8px 8px;
   }
 
@@ -416,23 +416,23 @@
 
   .model-switch-bar .model-switch,
   .model-switch-bar .thinking-select .select-trigger {
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 
   .mp-model {
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .mp-group-head {
-    font-size: var(--type-11-5);
+    font-size: var(--type-xs);
   }
 
   .mp-model-meta {
-    font-size: var(--type-12);
+    font-size: var(--type-xs);
   }
 
   .mp-manage {
-    font-size: var(--type-13-5);
+    font-size: var(--type-md);
   }
 
   .ctx-meter {

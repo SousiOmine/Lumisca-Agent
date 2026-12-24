@@ -68,7 +68,7 @@
 
 .modal h2 {
   margin: 0;
-  font-size: var(--type-16);
+  font-size: var(--type-lg);
   font-weight: 600;
 }
 
@@ -89,7 +89,7 @@
 
 .error-text {
   color: var(--error);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
 }
 
 /* the session error banner: the whole row is clickable to copy the
@@ -125,7 +125,7 @@
 
 .faint-box {
   padding: 8px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-faint);
 }
 
@@ -133,7 +133,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -148,14 +148,14 @@
  * below it reuse .settings-note, the dialogs' small print. */
 .confirm-body {
   margin: 0;
-  font-size: var(--type-13-5);
+  font-size: var(--type-md);
   overflow-wrap: anywhere;
 }
 
 .confirm-list {
   margin: 0;
   padding-left: 16px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
   overflow-wrap: anywhere;
 }
@@ -186,7 +186,7 @@
   background: none;
   color: inherit;
   font-family: inherit;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
   cursor: pointer;
   transition:
@@ -231,7 +231,7 @@
 }
 
 .model-item .model-meta {
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   flex: none;
   display: inline-flex;
@@ -289,7 +289,7 @@
  * taps. The title gains the one step the rest of the app's text gains. */
 @media (max-width: 600px) {
   .modal h2 {
-    font-size: var(--type-17);
+    font-size: var(--type-lg);
   }
 
   .modal-header {
@@ -299,7 +299,7 @@
   .modal-header .btn {
     min-height: 40px;
     padding: 8px 16px;
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .model-item {
@@ -307,6 +307,6 @@
   }
 
   .error-text {
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 }

@@ -362,7 +362,7 @@ function ServerCard({
             <p
               className={result.ok ? undefined : "error-text"}
               style={
-                result.ok ? { color: "var(--ok)", fontSize: 12.5 } : undefined
+                result.ok ? { color: "var(--ok)", fontSize: 13 } : undefined
               }
             >
               {result.text}

@@ -29,7 +29,7 @@
 .folder-path {
   flex: 1;
   min-width: 0;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -61,7 +61,7 @@
 
 .folder-browser-sidebar-title {
   padding: 4px 8px 8px;
-  font-size: var(--type-10-5);
+  font-size: var(--type-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--text-faint);
@@ -75,7 +75,7 @@
   padding: 8px 8px;
   border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
 }
 
@@ -130,7 +130,7 @@
   padding: 2px 4px;
   border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 .folder-browser-crumb:hover:not(:disabled) {
@@ -179,7 +179,7 @@
   gap: 8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   /* A double click would otherwise select the row's text. */
   user-select: none;
 }
@@ -213,7 +213,7 @@
 
 .folder-browser-empty {
   padding: 8px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
@@ -281,11 +281,11 @@
 @media (max-width: 600px) {
   .folder-browser-row {
     padding: 12px 12px;
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .folder-browser-crumb {
     padding: 8px 12px;
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 }

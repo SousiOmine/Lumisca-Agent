@@ -45,7 +45,7 @@
 
 .setup-head h1 {
   margin: 0;
-  font-size: var(--type-16);
+  font-size: var(--type-lg);
   font-weight: 600;
 }
 
@@ -53,7 +53,7 @@
  * jumping between "1 / 4" and "4 / 4". */
 .setup-progress {
   flex: none;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -87,7 +87,7 @@
  * is deciding right now. */
 .setup-step-title {
   margin: 0;
-  font-size: var(--type-20);
+  font-size: var(--type-xl);
   font-weight: 650;
   line-height: 1.35;
 }
@@ -174,7 +174,7 @@
 .setup-first-step {
   margin: 4px 0 0;
   color: var(--text-dim);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   line-height: 1.7;
 }
 

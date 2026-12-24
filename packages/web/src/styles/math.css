@@ -34,7 +34,7 @@
 .math-source {
   margin: 8px 0;
   overflow-x: auto;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .math-source code {

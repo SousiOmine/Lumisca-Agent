@@ -18,14 +18,14 @@
 
 .app-card-title {
   margin: 0;
-  font-size: var(--type-14);
+  font-size: var(--type-md);
   font-weight: 600;
   color: var(--text);
 }
 
 .app-card-description {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   line-height: 1.6;
   color: var(--text-dim);
 }
@@ -42,7 +42,7 @@
 
 .app-card-building {
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 .app-card-building-text {
@@ -53,7 +53,7 @@
 
 .app-card-invalid {
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 .app-card-invalid p {
@@ -64,7 +64,7 @@
   margin-top: 8px;
   color: var(--error);
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -83,7 +83,7 @@
   border-radius: var(--radius);
   color: var(--text-dim);
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -182,14 +182,14 @@
 
 .app-panel-title {
   margin: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
   color: var(--text);
 }
 
 .app-panel-description {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   line-height: 1.6;
   color: var(--text-dim);
 }
@@ -210,24 +210,24 @@
 }
 
 .app-heading[data-level="1"] {
-  font-size: var(--type-17);
+  font-size: var(--type-lg);
 }
 
 .app-heading[data-level="2"] {
-  font-size: var(--type-15);
+  font-size: var(--type-md);
 }
 
 .app-heading[data-level="3"] {
-  font-size: var(--type-14);
+  font-size: var(--type-md);
 }
 
 .app-heading[data-level="4"] {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .app-text {
   margin: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -253,7 +253,7 @@
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--text-dim);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -292,7 +292,7 @@
   background: var(--surface);
   color: var(--text);
   font-family: var(--ui);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   cursor: pointer;
   transition:
     background var(--lum-dur-fast) var(--lum-ease-out),
@@ -353,7 +353,7 @@
 }
 
 .app-field-label {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -366,7 +366,7 @@
   border-radius: var(--radius);
   color: var(--text);
   font-family: var(--ui);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 /* Pointer focus uses border contrast; keyboard focus keeps the base focus-visible ring. */
@@ -395,7 +395,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text);
   cursor: pointer;
 }
@@ -412,7 +412,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text);
   cursor: pointer;
 }
@@ -467,7 +467,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -494,7 +494,7 @@
 .app-card .app-list {
   margin: 0;
   padding-left: 20px;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   line-height: 1.6;
 }
 
@@ -515,7 +515,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 .app-card .app-table th {
@@ -545,12 +545,12 @@
 }
 
 .app-metric-label {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
 .app-metric-value {
-  font-size: var(--type-18);
+  font-size: var(--type-lg);
   font-weight: 600;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -558,13 +558,13 @@
 
 .app-metric-unit {
   margin-left: 2px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   font-weight: 400;
   color: var(--text-dim);
 }
 
 .app-metric-hint {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -591,7 +591,7 @@
   background: transparent;
   color: var(--text-dim);
   font-family: var(--ui);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   cursor: pointer;
 }
 
@@ -626,18 +626,18 @@
   border-radius: var(--radius);
   color: var(--error);
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
 }
 
 .app-limit {
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   text-align: center;
 }
 
 @media (hover: none), (pointer: coarse) {
   .app-input {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
   }
 }
 
@@ -645,7 +645,7 @@
  * clipped cells, not a dashboard. Rows wrap for the same reason. */
 @media (max-width: 600px) {
   .app-input {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
   }
 
   .app-grid[data-columns="2"],

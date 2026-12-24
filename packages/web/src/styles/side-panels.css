@@ -38,7 +38,7 @@
 .task-panel,
 .background-panel {
   width: 100%;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   animation: lum-rise-small var(--lum-dur-mid) var(--lum-ease-out) both;
 }
 
@@ -194,7 +194,7 @@
   border-radius: var(--radius);
   color: var(--text-dim);
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
@@ -230,7 +230,7 @@
 .background-name {
   flex: 1;
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-all;
@@ -249,7 +249,7 @@
   border-radius: var(--radius);
   color: var(--text-dim);
   font-family: var(--mono);
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
@@ -326,7 +326,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text-faint);
 }
@@ -338,13 +338,13 @@
 }
 
 .question-header {
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text-dim);
 }
 
 .question-text {
-  font-size: var(--type-13-5);
+  font-size: var(--type-md);
   color: var(--text);
   line-height: 1.5;
 }
@@ -366,7 +366,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 12px;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text-dim);
   cursor: pointer;
   transition:
@@ -405,7 +405,7 @@
 
 .question-option-desc {
   display: block;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   font-weight: 400;
   color: var(--text-faint);
   line-height: 1.4;
@@ -419,7 +419,7 @@
   width: 100%;
   margin-top: 8px;
   background: var(--surface);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .question-free-input:not(:placeholder-shown) {
@@ -446,7 +446,7 @@
 }
 
 .question-error {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--error);
 }
 
@@ -460,7 +460,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-family: var(--mono);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   line-height: 1.5;
   color: var(--text);
   white-space: pre-wrap;
@@ -471,7 +471,7 @@
 
 .bash-approval-rule,
 .bash-approval-cwd {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-faint);
   overflow-wrap: anywhere;
 }
@@ -508,7 +508,7 @@
   }
 
   .question-free-input {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
   }
 }
 
@@ -525,10 +525,10 @@
 
   .question-option {
     padding: 12px 12px;
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .question-option-mark {
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 }

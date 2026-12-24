@@ -101,14 +101,14 @@
 
 .settings-note {
   margin: 0;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
 /* The device-code shown during an OAuth login (ChatGPT etc.). */
 .login-code {
   font-family: var(--mono);
-  font-size: var(--type-20);
+  font-size: var(--type-xl);
   letter-spacing: 0.15em;
   padding: 8px 12px;
   border: 1px solid var(--border);
@@ -120,7 +120,7 @@
 /* command safety panel */
 .settings-warning {
   margin: 0;
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--error);
 }
 
@@ -139,7 +139,7 @@
 }
 
 .approval-title {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
 }
 
@@ -172,14 +172,14 @@
 }
 
 .approval-command {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .approval-meta {
-  font-size: var(--type-11);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -239,7 +239,7 @@
   min-height: 140px;
   resize: vertical;
   font-family: var(--mono);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   line-height: 1.5;
   white-space: pre;
 }
@@ -256,7 +256,7 @@
 }
 
 .settings-saved {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--ok);
 }
 
@@ -276,12 +276,12 @@
 
 .saved-prompt-id {
   font-family: var(--mono);
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
 .saved-prompt-label {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text);
   flex: 1;
   min-width: 0;
@@ -299,7 +299,7 @@
 .saved-prompt-text {
   margin: 0;
   font-family: var(--mono);
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   white-space: pre-wrap;
   word-break: break-word;
@@ -335,12 +335,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
 .field textarea {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   min-height: 80px;
   resize: vertical;
 }
@@ -366,12 +366,12 @@
 }
 
 .model-pref-label {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 500;
 }
 
 .model-pref-desc {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-faint);
 }
 
@@ -386,7 +386,7 @@
   min-width: 0;
   height: var(--model-pref-control-height);
   padding: 0 8px 0 12px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text);
   background: var(--input-bg);
   border: 1px solid var(--border);
@@ -490,7 +490,7 @@
 .settings-nav-heading {
   margin: 0 0 8px;
   padding: 0 12px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 600;
   color: var(--text-faint);
 }
@@ -501,7 +501,7 @@
   gap: 8px;
   padding: 8px 12px;
   text-align: left;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text-dim);
   transition:
     background var(--lum-dur-fast) var(--lum-ease-out),
@@ -587,7 +587,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--type-20);
+  font-size: var(--type-xl);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -640,7 +640,7 @@
   align-items: center;
   gap: 4px;
   padding: 0;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -649,7 +649,7 @@
 }
 
 .settings-subhead-title {
-  font-size: var(--type-14);
+  font-size: var(--type-md);
   font-weight: 600;
   flex: 1;
   min-width: 0;
@@ -703,7 +703,7 @@
 
 .settings-section-head h3 {
   margin: 0;
-  font-size: var(--type-15);
+  font-size: var(--type-md);
   font-weight: 600;
   flex: 1;
   min-width: 0;
@@ -736,7 +736,7 @@
   border: 0;
   background: none;
   color: var(--text-dim);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -797,7 +797,7 @@ button.provider-row-body:hover .provider-row-chevron {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 500;
 }
 
@@ -806,7 +806,7 @@ button.provider-row-body:hover .provider-row-chevron {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-dim);
 }
 
@@ -844,7 +844,7 @@ button.provider-row-body:hover .provider-row-chevron {
 /* The active server's name: a word after it, not a capsule. */
 .connection-active {
   margin-left: 8px;
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 400;
   color: var(--text-faint);
 }
@@ -900,7 +900,7 @@ button.provider-row-body:hover .provider-row-chevron {
   width: 100%;
   padding: 8px 0;
   background: none;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 500;
   text-align: left;
   transition: color var(--lum-dur-fast) var(--lum-ease-out);
@@ -925,7 +925,7 @@ button.provider-row-body:hover .provider-row-chevron {
 }
 
 .model-group-count {
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 400;
   color: var(--text-faint);
 }
@@ -939,7 +939,7 @@ button.provider-row-body:hover .provider-row-chevron {
   display: flex;
   align-items: center;
   padding: 8px 0 8px 24px;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
 }
 
 .model-toggle-item + .model-toggle-item {
@@ -963,7 +963,7 @@ button.provider-row-body:hover .provider-row-chevron {
 
 .model-option-label {
   color: var(--text-dim);
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
 }
 
 /* ---- toggle switch ---------------------------------------------------------- */
@@ -1043,12 +1043,12 @@ button.provider-row-body:hover .provider-row-chevron {
 }
 
 .update-label {
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 500;
 }
 
 .update-desc {
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text-faint);
 }
 
@@ -1097,7 +1097,7 @@ button.provider-row-body:hover .provider-row-chevron {
 .update-status-text {
   flex: 1;
   min-width: 0;
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   color: var(--text-dim);
 }
 
@@ -1124,7 +1124,7 @@ button.provider-row-body:hover .provider-row-chevron {
 }
 
 .update-percent {
-  font-size: var(--type-12);
+  font-size: var(--type-xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -1239,7 +1239,7 @@ button.provider-row-body:hover .provider-row-chevron {
   }
 
   .field textarea {
-    font-size: var(--type-16);
+    font-size: var(--type-touch);
   }
 }
 
@@ -1269,7 +1269,7 @@ button.provider-row-body:hover .provider-row-chevron {
   width: 100%;
   min-width: 0;
   padding: 8px 12px 8px 12px;
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   color: var(--text);
   background: var(--input-bg);
   border: 1px solid var(--border);
@@ -1371,7 +1371,7 @@ button.provider-row-body:hover .provider-row-chevron {
   padding: 8px 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: var(--type-12-5);
+  font-size: var(--type-sm);
   text-align: left;
   transition: background var(--lum-dur-fast) var(--lum-ease-out);
 }
@@ -1399,7 +1399,7 @@ button.provider-row-body:hover .provider-row-chevron {
 }
 
 .select-option-desc {
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   font-weight: 400;
   color: var(--text-faint);
   overflow: hidden;
@@ -1442,11 +1442,11 @@ button.provider-row-body:hover .provider-row-chevron {
   }
 
   .update-label {
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .update-desc {
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 
   .setting-card {
@@ -1455,12 +1455,12 @@ button.provider-row-body:hover .provider-row-chevron {
 
   .settings-nav-item {
     padding: 12px;
-    font-size: var(--type-13);
+    font-size: var(--type-sm);
   }
 
   .select-trigger,
   .select-option {
-    font-size: var(--type-14);
+    font-size: var(--type-md);
   }
 
   .select-trigger {
@@ -1502,7 +1502,7 @@ button.provider-row-body:hover .provider-row-chevron {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
-  font-size: var(--type-13);
+  font-size: var(--type-sm);
   font-weight: 600;
 }
 
@@ -1511,14 +1511,14 @@ button.provider-row-body:hover .provider-row-chevron {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   color: var(--text-faint);
 }
 
 /* The browser's heading has no second address to show: the host is the name,
  * and this line says what the host is. */
 .settings-server-note {
-  font-size: var(--type-11-5);
+  font-size: var(--type-xs);
   line-height: 1.35;
   color: var(--text-faint);
 }
