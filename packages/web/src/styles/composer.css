@@ -170,11 +170,23 @@
   color: var(--error);
 }
 
-.input-voice-label,
+.input-voice-label {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
 .input-voice-error,
 .input-voice-note {
   flex: 1;
   min-width: 0;
+}
+
+.input-voice-wave {
+  flex: 1;
+  min-width: 48px;
+  height: 20px;
+  display: block;
+  color: var(--accent);
 }
 
 .input-actions .btn.voice-recording {

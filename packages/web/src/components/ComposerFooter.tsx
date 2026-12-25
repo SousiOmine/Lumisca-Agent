@@ -232,7 +232,7 @@ export function ComposerActions({
           aria-label={t("chat.composer.voice.stop")}
           title={t("chat.composer.voice.stop")}
         >
-          <IconMicrophone size={16} />
+          <IconPlayerStop size={16} />
         </button>
       ) : (
         <button

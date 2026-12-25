@@ -78,7 +78,6 @@ export const chat = {
     ja: "音声入力を停止",
     en: "Stop voice input",
   },
-  "chat.composer.voice.stopButton": { ja: "停止", en: "Stop" },
   "chat.composer.voice.recording": {
     ja: "聞き取り中{time}",
     en: "Listening {time}",

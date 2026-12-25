@@ -37,6 +37,7 @@ import {
 import type { ComposerModel } from "./ComposerModelBar.tsx";
 import { ComposerSuggestions } from "./ComposerSuggestions.tsx";
 import type { ContextUsageData } from "./ContextUsage.tsx";
+import { VoiceWaveform } from "./VoiceWaveform.tsx";
 
 export type { ComposerModel, ContextUsageData, SlashCommand, SlashCommandItem };
 
@@ -371,18 +372,12 @@ export function Composer({
         >
           {voiceInput.phase === "recording" && (
             <>
+              <VoiceWaveform analyser={voiceInput.analyser} />
               <span className="input-voice-label">
                 {t("chat.composer.voice.recording", {
                   time: formatVoiceElapsed(voiceInput.elapsedMs),
                 })}
               </span>
-              <button
-                type="button"
-                className="btn small"
-                onClick={voiceInput.stop}
-              >
-                {t("chat.composer.voice.stopButton")}
-              </button>
               <button
                 type="button"
                 className="btn small ghost"

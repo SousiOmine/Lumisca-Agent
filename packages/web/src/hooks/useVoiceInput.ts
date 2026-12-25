@@ -14,6 +14,8 @@ export interface VoiceInput {
   error: string | null;
   /** A recording that produced no text. */
   empty: boolean;
+  /** Live level source while recording (for the waveform); null otherwise. */
+  analyser: AnalyserNode | null;
   start(): void;
   stop(): void;
   cancel(): void;
@@ -31,6 +33,7 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [empty, setEmpty] = useState(false);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -39,6 +42,11 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
   const cancelledRef = useRef(false);
   const startingRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
+  const audioRef = useRef<{
+    context: AudioContext;
+    source: MediaStreamAudioSourceNode;
+    gain: GainNode;
+  } | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
@@ -52,6 +60,14 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
   const releaseStream = useCallback(() => {
     for (const track of streamRef.current?.getTracks() ?? []) track.stop();
     streamRef.current = null;
+    setAnalyser(null);
+    const audio = audioRef.current;
+    if (audio !== null) {
+      audioRef.current = null;
+      audio.source.disconnect();
+      audio.gain.disconnect();
+      void audio.context.close().catch(() => undefined);
+    }
   }, []);
 
   const finish = useCallback(
@@ -100,6 +116,25 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
           return;
         }
         streamRef.current = stream;
+        if (globalThis.AudioContext !== undefined) {
+          try {
+            const context = new AudioContext();
+            void context.resume().catch(() => undefined);
+            const source = context.createMediaStreamSource(stream);
+            const node = context.createAnalyser();
+            node.fftSize = 512;
+            node.smoothingTimeConstant = 0.4;
+            const gain = context.createGain();
+            gain.gain.value = 0;
+            source.connect(node);
+            node.connect(gain);
+            gain.connect(context.destination);
+            audioRef.current = { context, source, gain };
+            setAnalyser(node);
+          } catch {
+            // No level meter; recording still works.
+          }
+        }
         const mimeType = [
           "audio/webm;codecs=opus",
           "audio/webm",
@@ -205,5 +240,5 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
     [clearTimer, releaseStream],
   );
 
-  return { phase, elapsedMs, error, empty, start, stop, cancel };
+  return { phase, elapsedMs, error, empty, analyser, start, stop, cancel };
 }
