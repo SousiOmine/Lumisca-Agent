@@ -8,8 +8,6 @@ export type VoicePhase = "idle" | "recording" | "transcribing";
 
 export interface VoiceInput {
   phase: VoicePhase;
-  /** How long the current recording has been running. */
-  elapsedMs: number;
   /** A failure to show above the input, already localized. */
   error: string | null;
   /** A recording that produced no text. */
@@ -30,7 +28,6 @@ export interface VoiceInput {
 export function useVoiceInput(onText: (text: string) => void): VoiceInput {
   const t = useT();
   const [phase, setPhase] = useState<VoicePhase>("idle");
-  const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [empty, setEmpty] = useState(false);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
@@ -170,11 +167,9 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
         };
         recorder.start();
         startedAtRef.current = Date.now();
-        setElapsedMs(0);
         setPhase("recording");
         timerRef.current = window.setInterval(() => {
           const elapsed = Date.now() - startedAtRef.current;
-          setElapsedMs(elapsed);
           if (
             elapsed >= MAX_VOICE_RECORDING_MS &&
             recorder.state !== "inactive"
@@ -225,7 +220,6 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
       releaseStream();
       setPhase("idle");
     }
-    setElapsedMs(0);
   }, [clearTimer, releaseStream]);
 
   useEffect(
@@ -240,5 +234,5 @@ export function useVoiceInput(onText: (text: string) => void): VoiceInput {
     [clearTimer, releaseStream],
   );
 
-  return { phase, elapsedMs, error, empty, analyser, start, stop, cancel };
+  return { phase, error, empty, analyser, start, stop, cancel };
 }

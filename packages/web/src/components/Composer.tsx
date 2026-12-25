@@ -221,6 +221,7 @@ export function Composer({
   });
   const showVoice =
     voice && value.trim() === "" && images.length === 0 && files.length === 0;
+  const recording = voiceInput.phase === "recording";
   const voiceAction: VoiceAction | undefined = showVoice
     ? {
         phase: voiceInput.phase,
@@ -361,7 +362,7 @@ export function Composer({
         onRemoveFile={attachments.remove}
         onRemoveReading={attachments.removeReading}
       />
-      {(voiceInput.phase !== "idle" ||
+      {(voiceInput.phase === "transcribing" ||
         voiceInput.error !== null ||
         voiceInput.empty) && (
         <div
@@ -370,36 +371,10 @@ export function Composer({
           }`}
           role={voiceInput.error !== null ? "alert" : "status"}
         >
-          {voiceInput.phase === "recording" && (
-            <>
-              <VoiceWaveform analyser={voiceInput.analyser} />
-              <span className="input-voice-label">
-                {t("chat.composer.voice.recording", {
-                  time: formatVoiceElapsed(voiceInput.elapsedMs),
-                })}
-              </span>
-              <button
-                type="button"
-                className="btn small ghost"
-                onClick={voiceInput.cancel}
-              >
-                {t("common.cancel")}
-              </button>
-            </>
-          )}
           {voiceInput.phase === "transcribing" && (
-            <>
-              <span className="input-voice-label">
-                {t("chat.composer.voice.transcribing")}
-              </span>
-              <button
-                type="button"
-                className="btn small ghost"
-                onClick={voiceInput.cancel}
-              >
-                {t("common.cancel")}
-              </button>
-            </>
+            <span className="input-voice-label">
+              {t("chat.composer.voice.transcribing")}
+            </span>
           )}
           {voiceInput.phase === "idle" && voiceInput.error !== null && (
             <span className="input-voice-error">{voiceInput.error}</span>
@@ -456,33 +431,46 @@ export function Composer({
           label={t("chat.composer.attach.open")}
           actions={attachActions}
         />
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          className={`input-box${large ? " large" : ""}`}
-          placeholder={placeholder}
-          aria-label={t("chat.composer.label")}
-          value={value}
-          onChange={(e) => {
-            // Pasted text arrives here whole, so this is where the cap is
-            // applied: the value is not replaced with a truncated copy (that
-            // would cut the reader's text without telling them), the input
-            // simply stops growing and the counter below says why.
-            const next = e.currentTarget.value;
-            if (next.length > MAX_PROMPT_TEXT_LENGTH) return;
-            onChange(next);
-            palettes.updateSuggestions(next, e.currentTarget.selectionStart);
-          }}
-          onSelect={(e) => {
-            palettes.updateSuggestions(
-              e.currentTarget.value,
-              e.currentTarget.selectionStart,
-            );
-          }}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          autoFocus={autoFocus}
-        />
+        <div
+          className={`input-field${large ? " large" : ""}${
+            recording ? " recording" : ""
+          }`}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            className={`input-box${large ? " large" : ""}`}
+            placeholder={placeholder}
+            aria-label={t("chat.composer.label")}
+            tabIndex={recording ? -1 : undefined}
+            aria-hidden={recording ? "true" : undefined}
+            value={value}
+            onChange={(e) => {
+              // Pasted text arrives here whole, so this is where the cap is
+              // applied: the value is not replaced with a truncated copy (that
+              // would cut the reader's text without telling them), the input
+              // simply stops growing and the counter below says why.
+              const next = e.currentTarget.value;
+              if (next.length > MAX_PROMPT_TEXT_LENGTH) return;
+              onChange(next);
+              palettes.updateSuggestions(next, e.currentTarget.selectionStart);
+            }}
+            onSelect={(e) => {
+              palettes.updateSuggestions(
+                e.currentTarget.value,
+                e.currentTarget.selectionStart,
+              );
+            }}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            autoFocus={autoFocus}
+          />
+          {recording && (
+            <div className="input-voice-field" aria-hidden="true">
+              <VoiceWaveform analyser={voiceInput.analyser} />
+            </div>
+          )}
+        </div>
         <ComposerSuggestions
           caretPos={palettes.caretPos}
           showMentionAbove={palettes.showMentionAbove}
@@ -531,10 +519,4 @@ export function Composer({
       )}
     </div>
   );
-}
-
-/** Recording time as m:ss. */
-function formatVoiceElapsed(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

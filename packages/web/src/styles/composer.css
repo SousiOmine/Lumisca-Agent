@@ -171,8 +171,8 @@
 }
 
 .input-voice-label {
-  flex: none;
-  font-variant-numeric: tabular-nums;
+  flex: 1;
+  min-width: 0;
 }
 
 .input-voice-error,
@@ -181,9 +181,46 @@
   min-width: 0;
 }
 
+/* While recording, the waveform takes the place of the writing inside the
+ * field: the textarea keeps its height, the canvas overlays its first line. */
+.input-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.input-field > .input-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.input-field.recording > .input-box {
+  visibility: hidden;
+}
+
+.input-voice-field {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: calc(1lh + (var(--input-attach-size) - 1lh) / 2 + 2px);
+  padding: calc((var(--input-attach-size) - 1lh) / 2) 4px 2px;
+  font-size: var(--type-md);
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.input-field.large .input-voice-field {
+  line-height: 1.65;
+}
+
 .input-voice-wave {
   flex: 1;
-  min-width: 48px;
+  min-width: 0;
   height: 20px;
   display: block;
   color: var(--accent);
