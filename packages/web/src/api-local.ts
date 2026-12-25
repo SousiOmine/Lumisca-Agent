@@ -1,5 +1,8 @@
 import type { DefaultModel } from "@lumisca/core";
 import {
+  type AsrProvidersView,
+  type AsrStatusView,
+  type AsrTranscribeView,
   type CommandApproval,
   enc,
   paths,
@@ -557,6 +560,19 @@ export const api = {
     request<{ ok: boolean }>(`/api/settings/${key}`, {
       method: "PUT",
       body: JSON.stringify({ value }),
+    }),
+  /** Whether the composer should offer voice input (an ASR model is set and
+   * usable). Refetched when the ASR setting changes. */
+  getAsrStatus: () => request<AsrStatusView>("/api/asr"),
+  /** ASR provider/model choices for the settings picker. */
+  getAsrProviders: () => request<AsrProvidersView>("/api/asr/providers"),
+  /** Transcribe one 16 kHz mono 16-bit WAV recording. */
+  transcribeAudio: (wav: Uint8Array<ArrayBuffer>, signal?: AbortSignal) =>
+    request<AsrTranscribeView>("/api/asr/transcribe", {
+      method: "POST",
+      headers: { "content-type": "audio/wav" },
+      body: wav,
+      ...(signal === undefined ? {} : { signal }),
     }),
   /** Record that the first-run setup is done (the server writes its marker
    * file beside the settings file). The answer is the state after the call;

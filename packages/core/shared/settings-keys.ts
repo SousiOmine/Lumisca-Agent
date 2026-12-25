@@ -37,6 +37,12 @@ export const FAST_MODEL_KEY = "model_fast";
  * section; the value is the JSON of a {@link ModelPreference}. */
 export const IMAGE_MODEL_KEY = "model_image";
 
+/** Settings-table key for the speech-to-text model the composer's voice
+ * input transcribes with. Configured in the settings dialog's model
+ * section; the value is the JSON of a {@link ModelPreference}. Unset means
+ * the composer keeps its send button and offers no voice input. */
+export const ASR_MODEL_KEY = "model_asr";
+
 /** Settings-table key for the command safety check: before bash / eval /
  * async_bash run, the fast model judges whether the command is safe.
  * "1" enables the check; unset (or any other value) = disabled. */

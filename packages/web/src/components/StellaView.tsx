@@ -7,6 +7,7 @@ import {
   sessionVisualBase,
   stellaUploadBase,
 } from "../api-client.ts";
+import { useAsrStatus } from "../asrStore.ts";
 import { latestTimestamp, PENDING_GIVE_UP_MS } from "../events/pending.ts";
 import { TranscriptPositionStore } from "../hooks/transcript-positions.ts";
 import { useAgentMachine } from "../hooks/useAgentMachine.ts";
@@ -190,6 +191,7 @@ export function StellaView({
   onOpenSettings,
 }: StellaViewProps) {
   const t = useT();
+  const asr = useAsrStatus();
   // The transcript owns the scroll element (see TranscriptScrollOptions.
   // pinToken): this view only records that a submit happened.
   const [pinToken, setPinToken] = useState(0);
@@ -653,6 +655,13 @@ export function StellaView({
                 (!input.trim() && images.length === 0 && files.length === 0) ||
                 conversation === null ||
                 files.some((file) => file.status !== "done")
+              }
+              voice={
+                asr.configured &&
+                !sending &&
+                pending === null &&
+                conversation !== null &&
+                !files.some((file) => file.status !== "done")
               }
               onAbort={isRunning ? onAbort : undefined}
               onSubmit={submit}

@@ -1,5 +1,6 @@
 import type { ModelPreference, ThinkingLevel } from "@lumisca/core/shared";
 import {
+  ASR_MODEL_KEY,
   DEFAULT_MODEL_KEY,
   errorMessage,
   FAST_MODEL_KEY,
@@ -9,6 +10,7 @@ import {
 } from "@lumisca/core/shared";
 import { IconChevronDown } from "@tabler/icons-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { reloadAsrStatus } from "../../asrStore.ts";
 import { useT } from "../../i18n.ts";
 import { setModelThinkingLevel, useProviderModels } from "../../providers.ts";
 import { settingsStore, useSettings } from "../../settingsStore.ts";
@@ -24,6 +26,8 @@ interface ModelPrefRow {
   imageOnly?: boolean;
   /** Offer the model's thinking-strength slider in the picker. */
   thinking?: boolean;
+  /** The row picks a speech-to-text model from the ASR table. */
+  asr?: boolean;
 }
 
 /** Which of the panel's rows this instance draws. The models page shows the
@@ -91,6 +95,12 @@ export function ModelPreferencePanel({
         imageOnly: true,
         thinking: true,
       },
+      {
+        key: ASR_MODEL_KEY,
+        label: t("settings.model.asrModel"),
+        description: t("settings.model.asrModelDesc"),
+        asr: true,
+      },
     ];
     return scope === "default"
       ? rows.filter((row) => row.key === DEFAULT_MODEL_KEY)
@@ -110,6 +120,9 @@ export function ModelPreferencePanel({
       ),
       [IMAGE_MODEL_KEY]: parseModelPreference(
         settingsState.values[IMAGE_MODEL_KEY],
+      ),
+      [ASR_MODEL_KEY]: parseModelPreference(
+        settingsState.values[ASR_MODEL_KEY],
       ),
     });
     setLoaded(true);
@@ -199,6 +212,7 @@ export function ModelPreferencePanel({
       // row's thinking select follows that catalog, so the levels it offers
       // must be the ones of the model that was just saved.
       reloadModels();
+      if (rowKey === ASR_MODEL_KEY) reloadAsrStatus();
     } catch (e) {
       setSaveError(errorMessage(e));
     } finally {
@@ -273,6 +287,7 @@ export function ModelPreferencePanel({
         open={openRow !== null && openRowDef !== undefined}
         value={openRow === null ? null : (values[openRow] ?? null)}
         imageOnly={openRowDef?.imageOnly}
+        variant={openRowDef?.asr === true ? "asr" : "llm"}
         onClose={() => setOpenRow(null)}
         onSelect={(provider, modelId) => {
           if (openRow === null) return;

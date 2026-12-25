@@ -1,9 +1,10 @@
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { AcpAgentStore } from "./acp/agents.ts";
 import { SessionPool } from "./agent/pool.ts";
 import type { CredentialStore, Model } from "./ai/catalog.ts";
 import { withProviderRetryDefaults } from "./ai/retry-policy.ts";
+import { type AsrFetch, AsrService } from "./asr/mod.ts";
 import type { BrowserBackend } from "./browser/types.ts";
 import {
   type CodeStoreRepo,
@@ -84,6 +85,7 @@ export interface CoreServices {
   readonly stellaMachines: StellaMachineService;
   readonly models: ModelService;
   readonly webSearch: WebSearchService;
+  readonly asr: AsrService;
   readonly mcp: McpService;
   /** One stella agent's ACP registrations, read-only. */
   readonly acp: AcpService;
@@ -126,6 +128,7 @@ export interface CoreServicesDeps {
   push: PushSubscriptions;
   modelService: ModelService;
   webSearch: WebSearchService;
+  asr: AsrService;
   mcp: McpService;
   /** For per-agent settings a service must remove with its owner (a
    * deleted agent's MCP config). */
@@ -260,6 +263,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     stellaMachines: machines,
     models: deps.modelService,
     webSearch: deps.webSearch,
+    asr: deps.asr,
     mcp: deps.mcp,
     acp,
     workspaces: deps.workspaces,
@@ -299,6 +303,7 @@ export interface CoreGraph {
   commandSafety: CommandSafety;
   bashApproval: BashApprovalRules;
   webSearch: WebSearchService;
+  asr: AsrService;
   mcpOAuth: McpOAuthStore;
   visuals: SessionVisualStore;
   attachments: SessionAttachmentStore;
@@ -385,6 +390,10 @@ export interface CoreOverrides {
   appSkillDirs?: string[];
   env?: EnvReader;
   webSearchFetch?: FetchLike;
+  /** Replace the speech-to-text service, or its transport and model dir. */
+  asr?: AsrService;
+  asrFetch?: AsrFetch;
+  asrDataDir?: string;
   stellaRun?: {
     run: VmCommandRunner;
     runBytes: VmCommandBytesRunner;
@@ -517,6 +526,24 @@ export function createCoreGraph(
   // One store of MCP OAuth grants, shared by the sign-in flow (settings)
   // and the session connections (pool), so a sign-in is immediately what
   // the next connection uses.
+  graph.asr =
+    overrides.asr ??
+    new AsrService({
+      settings: graph.settings,
+      credentials: graph.credentials,
+      dataDir:
+        overrides.asrDataDir ??
+        (overrides.dbPath !== undefined
+          ? join(dirname(overrides.dbPath), "asr")
+          : graph.settingsDir !== undefined
+            ? join(graph.settingsDir, "asr")
+            : join(tmpdir(), "lumisca-asr")),
+      language: () => host.getLanguage(),
+      ...(overrides.env === undefined ? {} : { env: overrides.env }),
+      ...(overrides.asrFetch === undefined
+        ? {}
+        : { fetch: overrides.asrFetch }),
+    });
   graph.mcpOAuth = new McpOAuthStore(graph.settings);
   // Visual assets live beside the database (open() passes that root), so a
   // database and the images its sessions showed travel together. An
@@ -705,6 +732,7 @@ export function createCoreGraph(
     push: graph.push,
     modelService: graph.modelService,
     webSearch: graph.webSearch,
+    asr: graph.asr,
     mcp: graph.mcp,
     decorateSession: (session) => host.decorateSession(session),
     emit: (event) => host.emit(event),

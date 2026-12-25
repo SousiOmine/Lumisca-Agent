@@ -27,7 +27,12 @@
  */
 
 import * as fsp from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import {
+  CHIBI_STAGED_GLUE_FILE,
+  CHIBI_STAGED_WASM_FILE,
+} from "../packages/core/asr/chibi.ts";
 import { findCanvasIcuDataFile } from "../packages/core/pdf/icu-data.ts";
 import { OS, TARGET } from "../packages/core/platform.ts";
 import { exit, spawnProcess } from "../packages/core/process.ts";
@@ -276,6 +281,30 @@ async function copyContainerTree(
   }
 }
 
+/**
+ * Stage chibi-asr's WebAssembly glue and binary beside the server binary.
+ *
+ * A compiled server cannot read them from its bundle: the package resolves
+ * the wasm through `new URL(..., import.meta.url)`, which points into the
+ * compiled binary's virtual file system where the file does not exist (see
+ * packages/core/asr/chibi.ts, which looks for these two names beside the
+ * executable). Copied from the installed chibi-runtime package.
+ */
+async function stageChibiAsr(outDir: string): Promise<void> {
+  const require = createRequire(import.meta.url);
+  const entry = require.resolve("chibi-runtime");
+  const source = join(dirname(entry), "..", "dist", "asr", "web", "simd");
+  await fsp.copyFile(
+    join(source, "chibi_asr.js"),
+    join(outDir, CHIBI_STAGED_GLUE_FILE),
+  );
+  await fsp.copyFile(
+    join(source, CHIBI_STAGED_WASM_FILE),
+    join(outDir, CHIBI_STAGED_WASM_FILE),
+  );
+  console.log(`chibi-asr runtime files: ${outDir}`);
+}
+
 const options = parseArgs(process.argv.slice(2));
 await fsp.mkdir(options.outDir, { recursive: true });
 
@@ -309,6 +338,7 @@ if (options.frontendDir !== undefined) {
 //    stella machine's container files (used by `podman build` at runtime).
 await stageCanvasIcuData(options.outDir);
 await stageStellaContainer(options.outDir);
+await stageChibiAsr(options.outDir);
 
 // 3. Produce the runnable server (or the placeholder a development build
 //    needs for `cargo check` / `tauri dev`).

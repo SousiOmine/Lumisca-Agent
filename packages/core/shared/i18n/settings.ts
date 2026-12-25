@@ -669,6 +669,14 @@ export const settings = {
     ja: "メインモデルが画像を読めないときに使うモデル。",
     en: "The model used when the main model cannot read images.",
   },
+  "settings.model.asrModel": {
+    ja: "音声入力のモデル",
+    en: "Voice-input model",
+  },
+  "settings.model.asrModelDesc": {
+    ja: "入力欄が空のとき、送信ボタンの代わりにマイクボタンを出します。",
+    en: "Shows a microphone button in place of Send while the field is empty.",
+  },
   /** The disclosure on the models page: the auxiliary model rows and the
    * compaction tuning, named for what it holds. */
   "settings.model.more": {

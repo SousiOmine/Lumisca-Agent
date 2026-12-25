@@ -145,6 +145,13 @@ pub fn run() {
         // OS notifications for background agent events (see notify.rs).
         // Used from Rust only, so no frontend IPC capability is needed.
         .plugin(tauri_plugin_notification::init())
+        // Voice input asks the page for the microphone (getUserMedia).
+        // Without a handler WebKitGTK denies it, so grant the microphone
+        // alone and leave every other permission to the platform default.
+        .on_permission_request(|_webview, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             let prefs = settings::load(&handle);

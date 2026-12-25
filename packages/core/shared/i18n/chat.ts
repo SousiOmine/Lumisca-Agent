@@ -71,6 +71,50 @@ export const chat = {
     en: "Type a message…",
   },
   "chat.composer.submit": { ja: "送信", en: "Send" },
+  // Voice input: when a speech-to-text model is set and the field is empty,
+  // the send button becomes a microphone.
+  "chat.composer.voice.start": { ja: "音声入力", en: "Voice input" },
+  "chat.composer.voice.stop": {
+    ja: "音声入力を停止",
+    en: "Stop voice input",
+  },
+  "chat.composer.voice.stopButton": { ja: "停止", en: "Stop" },
+  "chat.composer.voice.recording": {
+    ja: "聞き取り中{time}",
+    en: "Listening {time}",
+  },
+  "chat.composer.voice.transcribing": {
+    ja: "文字起こし中…",
+    en: "Transcribing…",
+  },
+  "chat.composer.voice.empty": {
+    ja: "音声を認識できませんでした",
+    en: "Could not recognize speech",
+  },
+  "chat.composer.voice.failed": {
+    ja: "文字起こしに失敗しました: {error}",
+    en: "Transcription failed: {error}",
+  },
+  "chat.composer.voice.permissionDenied": {
+    ja: "マイクの使用が許可されていません",
+    en: "Microphone access is not allowed",
+  },
+  "chat.composer.voice.noMicrophone": {
+    ja: "マイクが見つかりません",
+    en: "No microphone was found",
+  },
+  "chat.composer.voice.busy": {
+    ja: "マイクを使用できません。ほかのアプリが使用中です。",
+    en: "The microphone is unavailable; another app may be using it",
+  },
+  "chat.composer.voice.insecure": {
+    ja: "この画面ではマイクを使えません。HTTPSかlocalhostで開いてください。",
+    en: "The microphone is unavailable here. Open the app over HTTPS or localhost.",
+  },
+  "chat.composer.voice.unsupported": {
+    ja: "このブラウザは録音に対応していません",
+    en: "This browser cannot record audio",
+  },
   /** The composer's own name: the placeholder disappears once the reader
    * types, so the field would otherwise have no label at all to announce. */
   "chat.composer.label": { ja: "メッセージ入力", en: "Message" },

@@ -15,6 +15,7 @@ import {
   useState,
 } from "preact/hooks";
 import { sessionAttachmentBase, sessionVisualBase } from "../api-client.ts";
+import { useAsrStatus } from "../asrStore.ts";
 import { useSavedPrompts } from "../hooks/useSavedPrompts.ts";
 import { useSkills } from "../hooks/useSkills.ts";
 import { useT } from "../i18n.ts";
@@ -127,6 +128,7 @@ export function ChatView({
   // an empty input used to be what kept a second send from starting.
   const [sending, setSending] = useState(false);
   const t = useT();
+  const asr = useAsrStatus();
   const isRunning = isViewRunning(view);
 
   // Where this session's `visual:` image references resolve. The assets live
@@ -471,6 +473,12 @@ export function ChatView({
             providerUnconfigured ||
             sending ||
             view.pending !== undefined
+          }
+          voice={
+            asr.configured &&
+            !providerUnconfigured &&
+            !sending &&
+            view.pending === undefined
           }
           onAbort={isRunning ? onAbort : undefined}
           onSubmit={() => submit()}

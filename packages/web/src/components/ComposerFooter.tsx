@@ -1,4 +1,8 @@
-import { IconPlayerStop } from "@tabler/icons-preact";
+import {
+  IconLoader2,
+  IconMicrophone,
+  IconPlayerStop,
+} from "@tabler/icons-preact";
 import type { ReactNode } from "preact/compat";
 import { useRef, useState } from "preact/hooks";
 import { useClickOutside } from "../hooks/useClickOutside.ts";
@@ -44,6 +48,7 @@ export function ComposerFooter({
   submitIcon: SubmitIcon,
   submitIconOnly,
   submitDisabled,
+  voice,
 }: {
   /** `"none"` draws no model line at all (a stella conversation). */
   modelBar: "picker" | "none";
@@ -67,6 +72,9 @@ export function ComposerFooter({
   /** Icon-only submit: the label becomes the accessible name and tooltip. */
   submitIconOnly?: boolean;
   submitDisabled?: boolean;
+  /** Draw the voice-input control in place of the send button (an empty
+   * field with speech-to-text configured). */
+  voice?: VoiceAction;
 }) {
   const [showModelPicker, setShowModelPicker] = useState(false);
   const [showCtx, setShowCtx] = useState(false);
@@ -141,10 +149,20 @@ export function ComposerFooter({
           submitIcon={SubmitIcon}
           submitIconOnly={submitIconOnly}
           submitDisabled={submitDisabled}
+          voice={voice}
         />
       </div>
     </div>
   );
+}
+
+/** The voice-input control that replaces the send button while the field is
+ * empty: idle offers the microphone, recording stops it, transcribing is a
+ * disabled spinner. */
+export interface VoiceAction {
+  phase: "idle" | "recording" | "transcribing";
+  onStart: () => void;
+  onStop: () => void;
 }
 
 /** Stop and send, the two controls a message is sent with. They are their
@@ -158,6 +176,7 @@ export function ComposerActions({
   submitIcon: SubmitIcon,
   submitIconOnly,
   submitDisabled,
+  voice,
 }: {
   onAbort?: () => void;
   onSubmit: () => void;
@@ -165,6 +184,7 @@ export function ComposerActions({
   submitIcon?: (props: { size?: string | number }) => ReactNode;
   submitIconOnly?: boolean;
   submitDisabled?: boolean;
+  voice?: VoiceAction;
 }) {
   const t = useT();
   const sendShortcut = useSendShortcut();
@@ -182,17 +202,49 @@ export function ComposerActions({
           <IconPlayerStop size={14} />
         </button>
       )}
-      <button
-        type="button"
-        className={`btn primary${submitIconOnly ? "" : " btn-with-label"}`}
-        onClick={onSubmit}
-        disabled={submitDisabled}
-        aria-label={submitIconOnly ? submitLabel : undefined}
-        title={submitTitle}
-      >
-        {SubmitIcon && <SubmitIcon size={14} />}
-        {!submitIconOnly && submitLabel}
-      </button>
+      {voice === undefined ? (
+        <button
+          type="button"
+          className={`btn primary${submitIconOnly ? "" : " btn-with-label"}`}
+          onClick={onSubmit}
+          disabled={submitDisabled}
+          aria-label={submitIconOnly ? submitLabel : undefined}
+          title={submitTitle}
+        >
+          {SubmitIcon && <SubmitIcon size={14} />}
+          {!submitIconOnly && submitLabel}
+        </button>
+      ) : voice.phase === "transcribing" ? (
+        <button
+          type="button"
+          className="btn primary"
+          disabled
+          aria-label={t("chat.composer.voice.transcribing")}
+          title={t("chat.composer.voice.transcribing")}
+        >
+          <IconLoader2 size={16} className="spin" />
+        </button>
+      ) : voice.phase === "recording" ? (
+        <button
+          type="button"
+          className="btn primary voice-recording"
+          onClick={voice.onStop}
+          aria-label={t("chat.composer.voice.stop")}
+          title={t("chat.composer.voice.stop")}
+        >
+          <IconMicrophone size={16} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn primary"
+          onClick={voice.onStart}
+          aria-label={t("chat.composer.voice.start")}
+          title={t("chat.composer.voice.start")}
+        >
+          <IconMicrophone size={16} />
+        </button>
+      )}
     </>
   );
 }

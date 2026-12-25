@@ -22,3 +22,10 @@ Lumisca-Agent の配布物に含まれるサードパーティ製ファイルと
 - **内容**: KaTeX が数式を組むための書体です。`packages/server/assets.ts` が `katex/dist/katex.min.css` の `url()` を `/assets/<名前>` へ書き換え、参照されたファイルをそのまま同梱します。スタイルシートそのものは `url()` の書き換え、`woff` と `ttf` の代替指定の削除、圧縮だけを行って同梱します。
 - **著作権表示**: `Copyright (c) 2013-2020 Khan Academy and other contributors`
 - **ライセンス**: MIT License
+
+## chibi-asr / chibi-runtime
+
+- **出所**: npm パッケージ `chibi-runtime` 0.1.0 に同梱の WebAssembly モジュール `dist/asr/web/simd/chibi_asr.js` と `chibi_asr_bg.wasm` を、ビルド時に無改変でサーバーバイナリと同じ階層へコピーします（デスクトップ版では `server/chibi_asr.js` と `server/chibi_asr_bg.wasm` リソース）。
+- **内容**: 日本語音声認識モデル chibi-asr を WebAssembly で実行するためのラッパーとモジュール本体です。音声入力の文字起こしをサーバープロセス内で行うために同梱しています。
+- **モデル**: 初回の文字起こし時に Hugging Face の `simulacra-inc/chibi-asr` の固定リビジョン `bee9f64dd4298ae1edae0ddcab22ff058512387f` から `chibi-runtime/chibi-asr-int8.gguf` を取得し、サイズと SHA-256 を照合して保存します。モデルファイルは配布物に含めません。
+- **ライセンス**: Apache License 2.0（`chibi-runtime` の LICENSE に準拠）。

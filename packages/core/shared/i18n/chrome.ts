@@ -248,6 +248,14 @@ export const chrome = {
     ja: "条件に一致するモデルがありません",
     en: "No models match the criteria",
   },
+  "chrome.modelPicker.asrLoadError": {
+    ja: "音声入力の設定を読み込めませんでした",
+    en: "Could not load the voice-input settings",
+  },
+  "chrome.modelPicker.noAsrModels": {
+    ja: "音声入力に使えるモデルがありません",
+    en: "No speech-to-text models are available",
+  },
   "chrome.modelPicker.thinkingStrength": {
     ja: "推論強度（思考レベル）",
     en: "Thinking strength",

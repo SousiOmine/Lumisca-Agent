@@ -10,6 +10,7 @@ import { initialDataFor, languageForRequest, registerPages } from "./pages.ts";
 import { createPushNotifier } from "./push.ts";
 import { DEV_RELOAD_SCRIPT } from "./render.ts";
 import { acpRoutes } from "./routes/acp.ts";
+import { asrRoutes } from "./routes/asr.ts";
 import { attachmentRoutes } from "./routes/attachments.ts";
 import { federationRoutes } from "./routes/federation.ts";
 import { fsRoutes } from "./routes/fs.ts";
@@ -297,6 +298,9 @@ export function createApp(
   // Web search: its own surface because the setting holds API keys (the
   // generic /settings surface filters it out).
   app.route("/api", webSearchRoutes(core.services.webSearch));
+  // Speech-to-text for the composer's voice input: the selected provider's
+  // API key stays on the server, and chibi-asr runs here.
+  app.route("/api", asrRoutes(core.services.asr));
   app.route(
     "/api",
     sessionRoutes({

@@ -1,6 +1,7 @@
 import { IconArrowUp } from "@tabler/icons-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../api.ts";
+import { useAsrStatus } from "../asrStore.ts";
 import { rememberDefaultModel } from "../defaultModel.ts";
 import { startDraft } from "../draftStart.ts";
 import { useAsyncEffect } from "../hooks/useAsync.ts";
@@ -227,6 +228,7 @@ export function NewSessionView({
   // is disabled, instead of creating a session on a model that could not
   // stream.
   const noModelToStart = model === null && noDefaultModel;
+  const asr = useAsrStatus();
 
   // Keep a valid selection when the workspace list changes (e.g. after a
   // delete); fall back to the chat entry when nothing else remains. A
@@ -475,6 +477,12 @@ export function NewSessionView({
                 noModelToStart ||
                 (!input.trim() && images.length === 0) ||
                 !selectedWorkspace
+              }
+              voice={
+                asr.configured &&
+                !busy &&
+                !noModelToStart &&
+                selectedWorkspace !== undefined
               }
               onSubmit={() => void submit()}
               onOpenSettings={onOpenSettings}

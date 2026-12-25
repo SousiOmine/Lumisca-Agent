@@ -38,7 +38,8 @@
   .spin,
   .stella-typing-dot,
   .loading-skeleton-line,
-  .agent-activity-thinking {
+  .agent-activity-thinking,
+  .input-actions .btn.voice-recording {
     animation: none;
     mask-image: none;
     -webkit-mask-image: none;

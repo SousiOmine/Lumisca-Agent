@@ -197,7 +197,16 @@ export class TimeoutError extends ApiError {
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  headers.set("content-type", "application/json");
+  const body = init?.body;
+  // A binary body (the recorded WAV of a voice transcription) carries its
+  // own type; JSON is the default only for untyped/string payloads.
+  const binary =
+    body instanceof Blob ||
+    body instanceof FormData ||
+    body instanceof URLSearchParams ||
+    body instanceof ArrayBuffer ||
+    ArrayBuffer.isView(body);
+  if (!binary) headers.set("content-type", "application/json");
   const token = pageToken();
   if (token) headers.set("x-lumisca-token", token);
   // A caller that brings its own signal keeps it: the timeout is combined

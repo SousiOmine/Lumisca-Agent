@@ -7,6 +7,7 @@ import {
   usePopoverPlacement,
 } from "../hooks/usePopoverPlacement.ts";
 import type { ModelInfo } from "../types.ts";
+import { AsrModelPicker } from "./AsrModelPicker.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
 
 export interface ModelPickerPopoverProps {
@@ -23,6 +24,9 @@ export interface ModelPickerPopoverProps {
    * no settings screen to reach from that dialog (see ModelPicker). */
   onOpenSettings?: () => void;
   imageOnly?: boolean;
+  /** Which catalogue the picker lists: chat models or speech-to-text
+   * models. Defaults to chat models. */
+  variant?: "llm" | "asr";
 }
 
 /**
@@ -62,13 +66,22 @@ export function ModelPickerPopover(props: ModelPickerPopoverProps) {
       style={lastPlacement.current.style}
       ref={popoverRef}
     >
-      <ModelPicker
-        value={props.value}
-        imageOnly={props.imageOnly}
-        onClose={props.onClose}
-        onSelect={props.onSelect}
-        onOpenSettings={props.onOpenSettings}
-      />
+      {props.variant === "asr" ? (
+        <AsrModelPicker
+          value={props.value}
+          onClose={props.onClose}
+          onSelect={(provider, modelId) => props.onSelect(provider, modelId)}
+          onOpenSettings={props.onOpenSettings}
+        />
+      ) : (
+        <ModelPicker
+          value={props.value}
+          imageOnly={props.imageOnly}
+          onClose={props.onClose}
+          onSelect={props.onSelect}
+          onOpenSettings={props.onOpenSettings}
+        />
+      )}
     </div>,
     document.body,
   );

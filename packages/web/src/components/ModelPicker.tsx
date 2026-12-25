@@ -1,15 +1,20 @@
 import { formatModelMeta, type Translator } from "@lumisca/core/shared";
-import { IconCheck, IconSettings } from "@tabler/icons-preact";
 import { useMemo, useState } from "preact/hooks";
 import { useT } from "../i18n.ts";
 import {
   buildModelList,
-  type ModelPickerList,
+  type ModelPickerList as ModelPickerListResult,
   type ModelPickerRow,
 } from "../model-groups.ts";
 import { useProviderModels } from "../providers.ts";
 import { recentModels, rememberRecentModel } from "../recentModels.ts";
 import type { ModelInfo } from "../types.ts";
+import {
+  ManageRow,
+  ModelPickerList,
+  type PickerGroup,
+  type PickerRow,
+} from "./ModelPickerList.tsx";
 
 export interface ModelPickerProps {
   /** The model in effect, or null when the caller's subject has none (the
@@ -38,8 +43,8 @@ export interface ModelPickerProps {
 }
 
 /**
- * The model picker: one column of sections — the recently used models, then
- * one section per provider — with a search field on top.
+ * The chat-model picker: one column of sections — the recently used models,
+ * then one section per provider — with a search field on top.
  *
  * One layout for every screen and every window. The cascading panes it
  * replaced needed three widths at once, so the same picker had to become a
@@ -47,7 +52,8 @@ export interface ModelPickerProps {
  * that provider's models on the next), and a reader who learned one of them
  * did not know the other. A single scrolled column with a search field and
  * sticky provider headings finds a model in a catalogue of dozens without
- * any of that.
+ * any of that. The layout itself lives in ModelPickerList and is shared
+ * with the ASR model picker.
  *
  * Thinking strength is not here: it is a separate control beside this panel's
  * trigger (components/ThinkingLevelSelect.tsx), because the level belongs to
@@ -120,9 +126,6 @@ export function ModelPicker({
     onClose();
   };
 
-  const isCurrent = (row: ModelPickerRow): boolean =>
-    value?.provider === row.provider && value.modelId === row.model.id;
-
   // The two dead ends (no catalog, nothing configured) still need a way out:
   // the panel covers the control that opened it.
   if (error !== null) {
@@ -147,69 +150,46 @@ export function ModelPicker({
     );
   }
 
-  return (
-    <div className="model-picker">
-      <input
-        className="mp-model-search"
-        placeholder={t("chrome.modelPicker.search")}
-        aria-label={t("chrome.modelPicker.search")}
-        value={search}
-        onInput={(e) => setSearch(e.currentTarget.value)}
-      />
-      {loading && <div className="mp-loading">{t("common.loading")}</div>}
-      <div className="mp-model-list">
-        {list.groups.map((group) => (
-          <div className="mp-group" key={group.key}>
-            <div className="mp-group-head">
-              {group.kind === "recent"
-                ? t("chrome.modelPicker.recent")
-                : group.title}
-            </div>
-            {group.rows.map((row) => (
-              <button
-                key={`${row.provider}/${row.model.id}`}
-                type="button"
-                className={`mp-model${isCurrent(row) ? " selected" : ""}`}
-                title={row.model.name || row.model.id}
-                onClick={() => choose(row)}
-              >
-                <span className="mp-model-id">
-                  {group.kind === "recent"
-                    ? `${row.provider}/${row.model.id}`
-                    : row.model.id}
-                </span>
-                <span className="mp-model-meta">
-                  {formatModelMeta(row.model.contextWindow)}
-                </span>
-                {isCurrent(row) && <IconCheck size={14} className="mp-check" />}
-              </button>
-            ))}
-          </div>
-        ))}
-        {list.empty && !loading && (
-          <div className="mp-empty">
-            {emptyText(list, search, { imageOnly, enabledOnly, t })}
-          </div>
-        )}
-      </div>
-      <ManageRow onOpenSettings={onOpenSettings} />
-    </div>
-  );
-}
+  const groups: PickerGroup[] = list.groups.map((group) => ({
+    key: group.key,
+    kind: group.kind,
+    title: group.title,
+    rows: group.rows.map((row) => ({
+      provider: row.provider,
+      providerName: row.providerName,
+      modelId: row.model.id,
+      ...(row.model.name !== "" ? { modelName: row.model.name } : {}),
+      meta: formatModelMeta(row.model.contextWindow),
+    })),
+  }));
 
-/** The foot of the panel: the way to the provider settings. */
-function ManageRow({
-  onOpenSettings,
-}: {
-  onOpenSettings?: (() => void) | undefined;
-}) {
-  const t = useT();
-  if (onOpenSettings === undefined) return null;
+  const selectRow = (row: PickerRow) => {
+    const original = list.groups
+      .flatMap((group) => group.rows)
+      .find(
+        (candidate) =>
+          candidate.provider === row.provider &&
+          candidate.model.id === row.modelId,
+      );
+    if (original !== undefined) choose(original);
+  };
+
   return (
-    <button type="button" className="mp-manage" onClick={onOpenSettings}>
-      <IconSettings size={14} />
-      <span>{t("chrome.modelPicker.settingsLink")}</span>
-    </button>
+    <ModelPickerList
+      value={value}
+      query={search}
+      onQueryChange={setSearch}
+      groups={groups}
+      loading={loading}
+      emptyText={
+        list.empty && !loading
+          ? emptyText(list, search, { imageOnly, enabledOnly, t })
+          : null
+      }
+      searchPlaceholder={t("chrome.modelPicker.search")}
+      onSelect={selectRow}
+      onOpenSettings={onOpenSettings}
+    />
   );
 }
 
@@ -217,7 +197,7 @@ function ManageRow({
  * settings disabled and a model that cannot take images are three different
  * answers, and the reader can act on only the ones that are theirs. */
 function emptyText(
-  list: ModelPickerList,
+  list: ModelPickerListResult,
   search: string,
   options: {
     imageOnly: boolean;

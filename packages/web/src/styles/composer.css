@@ -155,6 +155,38 @@
   color: var(--error);
 }
 
+/* Voice input: the recording/transcribing line above the field and the
+ * microphone button that replaces Send while the field is empty. */
+.input-voice-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 8px;
+  font-size: var(--type-xs);
+  color: var(--text-dim);
+}
+
+.input-voice-status.error {
+  color: var(--error);
+}
+
+.input-voice-label,
+.input-voice-error,
+.input-voice-note {
+  flex: 1;
+  min-width: 0;
+}
+
+.input-actions .btn.voice-recording {
+  animation: voice-recording-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voice-recording-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+}
+
 /* ---- image attachments (composer preview) --------------------------------- */
 
 .input-images {

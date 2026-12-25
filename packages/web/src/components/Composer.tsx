@@ -10,6 +10,7 @@ import { composerMenuItems } from "../composerMenu.ts";
 import { useAttachments } from "../hooks/useAttachments.ts";
 import { useAutoGrow } from "../hooks/useAutoGrow.ts";
 import { useComposerPalettes } from "../hooks/useComposerPalettes.ts";
+import { useVoiceInput } from "../hooks/useVoiceInput.ts";
 import { useT } from "../i18n.ts";
 import { useSendShortcut } from "../sendShortcut.ts";
 import type { SlashCommand, SlashCommandItem } from "../slashCommands.ts";
@@ -28,7 +29,11 @@ import {
   ComposerAttachMenu,
 } from "./ComposerAttachMenu.tsx";
 import { ComposerAttachments } from "./ComposerAttachments.tsx";
-import { ComposerActions, ComposerFooter } from "./ComposerFooter.tsx";
+import {
+  ComposerActions,
+  ComposerFooter,
+  type VoiceAction,
+} from "./ComposerFooter.tsx";
 import type { ComposerModel } from "./ComposerModelBar.tsx";
 import { ComposerSuggestions } from "./ComposerSuggestions.tsx";
 import type { ContextUsageData } from "./ContextUsage.tsx";
@@ -124,6 +129,9 @@ interface ComposerProps {
    * keeps its composer mounted (see SessionPane) with no box, so the field
    * must not measure itself there; it does so again when the pane is shown. */
   visible?: boolean;
+  /** Offer voice input when the field has no content (an ASR model is set
+   * and nothing else stops the send). False/omitted keeps the send button. */
+  voice?: boolean;
 }
 
 /** Shared chat input: textarea + model picker + submit, in one rounded box.
@@ -164,6 +172,7 @@ export function Composer({
   contextWarnRatio,
   sharing = false,
   visible = true,
+  voice = false,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -200,6 +209,24 @@ export function Composer({
   // prompt that left while a read was in flight would silently miss it.
   const attachmentsBusy =
     attachments.overflow || attachments.reading.length > 0;
+  // Voice input replaces the send button only while there is nothing to
+  // send: any text or attachment turns the button back into send.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const voiceInput = useVoiceInput((text) => {
+    const next = (valueRef.current + text).slice(0, MAX_PROMPT_TEXT_LENGTH);
+    onChange(next);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  });
+  const showVoice =
+    voice && value.trim() === "" && images.length === 0 && files.length === 0;
+  const voiceAction: VoiceAction | undefined = showVoice
+    ? {
+        phase: voiceInput.phase,
+        onStart: voiceInput.start,
+        onStop: voiceInput.stop,
+      }
+    : undefined;
   // The two lists above the caret (an `@` path, a `/` command) and what a pick
   // does to the text (see hooks/useComposerPalettes).
   const palettes = useComposerPalettes({
@@ -290,6 +317,11 @@ export function Composer({
     // spec defines; `keyCode === 229` is what WebKit reports for the same
     // moment in some IMEs.
     if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Escape" && voiceInput.phase !== "idle") {
+      e.preventDefault();
+      voiceInput.cancel();
+      return;
+    }
     // Let an open slash/mention palette consume Enter/Tab before checking
     // whether Enter submits the draft.
     if (palettes.handleKeyDown(e)) return;
@@ -328,6 +360,64 @@ export function Composer({
         onRemoveFile={attachments.remove}
         onRemoveReading={attachments.removeReading}
       />
+      {(voiceInput.phase !== "idle" ||
+        voiceInput.error !== null ||
+        voiceInput.empty) && (
+        <div
+          className={`input-voice-status${
+            voiceInput.error !== null ? " error" : ""
+          }`}
+          role={voiceInput.error !== null ? "alert" : "status"}
+        >
+          {voiceInput.phase === "recording" && (
+            <>
+              <span className="input-voice-label">
+                {t("chat.composer.voice.recording", {
+                  time: formatVoiceElapsed(voiceInput.elapsedMs),
+                })}
+              </span>
+              <button
+                type="button"
+                className="btn small"
+                onClick={voiceInput.stop}
+              >
+                {t("chat.composer.voice.stopButton")}
+              </button>
+              <button
+                type="button"
+                className="btn small ghost"
+                onClick={voiceInput.cancel}
+              >
+                {t("common.cancel")}
+              </button>
+            </>
+          )}
+          {voiceInput.phase === "transcribing" && (
+            <>
+              <span className="input-voice-label">
+                {t("chat.composer.voice.transcribing")}
+              </span>
+              <button
+                type="button"
+                className="btn small ghost"
+                onClick={voiceInput.cancel}
+              >
+                {t("common.cancel")}
+              </button>
+            </>
+          )}
+          {voiceInput.phase === "idle" && voiceInput.error !== null && (
+            <span className="input-voice-error">{voiceInput.error}</span>
+          )}
+          {voiceInput.phase === "idle" &&
+            voiceInput.error === null &&
+            voiceInput.empty && (
+              <span className="input-voice-note">
+                {t("chat.composer.voice.empty")}
+              </span>
+            )}
+        </div>
+      )}
       {value.length > MAX_PROMPT_TEXT_LENGTH * 0.9 && (
         // Only near the cap: a counter that is always on screen is one more
         // number to read on every message.
@@ -418,6 +508,7 @@ export function Composer({
               submitIcon={SubmitIcon}
               submitIconOnly={submitIconOnly}
               submitDisabled={submitDisabled || attachmentsBusy}
+              voice={voiceAction}
             />
           </div>
         )}
@@ -440,8 +531,15 @@ export function Composer({
           submitIcon={SubmitIcon}
           submitIconOnly={submitIconOnly}
           submitDisabled={submitDisabled || attachmentsBusy}
+          voice={voiceAction}
         />
       )}
     </div>
   );
+}
+
+/** Recording time as m:ss. */
+function formatVoiceElapsed(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

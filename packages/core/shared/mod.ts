@@ -6,6 +6,7 @@
  * `@lumisca/core/shared`.
  *
  * Split for single responsibility without breaking importers:
+ * - `./asr.ts` — speech-to-text provider table and wire shapes,
  * - `./settings-keys.ts` — settings keys, saved prompts, model prefs,
  * - `./tool-names.ts` — TOOL_* agent-visible contract constants,
  * - `./interaction.ts` — ask / todo / task shapes,
@@ -70,6 +71,22 @@ export {
   APP_MODES,
   isAppMode,
 } from "./app-mode.ts";
+export type {
+  AsrModelInfo,
+  AsrProviderKind,
+  AsrProviderSpec,
+  AsrProvidersView,
+  AsrProviderView,
+  AsrStatusView,
+  AsrTranscribeView,
+} from "./asr.ts";
+export {
+  ASR_PROVIDER_SPECS,
+  asrProviderSpec,
+  CHIBI_ASR_MODEL_ID,
+  CHIBI_ASR_PROVIDER_ID,
+  MAX_ASR_AUDIO_BYTES,
+} from "./asr.ts";
 export type {
   AttachmentMediaKind,
   AttachmentRef,
@@ -317,6 +334,7 @@ export {
   APP_MCP_SETTINGS_KEY,
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
+  ASR_MODEL_KEY,
   agentIdentityEditEnabled,
   agentMcpSettingsKey,
   agentReadSettingsKey,
