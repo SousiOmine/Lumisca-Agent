@@ -218,6 +218,8 @@ export function useStellaConversation(
       return;
     }
     let closed = false;
+    /** Where a notification click opens: this conversation's own address. */
+    const notificationRoute = "/agents/" + encodeURIComponent(activeAgentId);
     /** The hand-over already announced: a duplicate `handover` event (the
      * same request seen twice) must not notify twice. Tool call ids are
      * unique, so the id alone tells "the same request" from a new one. */
@@ -260,6 +262,7 @@ export function useStellaConversation(
           void maybeNotifyHandover(
             conversationRef.current?.agentName ?? "",
             event.handover.reason,
+            notificationRoute,
           );
         }
         if (
@@ -271,6 +274,7 @@ export function useStellaConversation(
           void maybeNotifyEnv(
             conversationRef.current?.agentName ?? "",
             event.request.name,
+            notificationRoute,
           );
         }
         if (
@@ -283,6 +287,7 @@ export function useStellaConversation(
           void maybeNotifyShare(
             conversationRef.current?.agentName ?? "",
             event.request.reason,
+            notificationRoute,
           );
         }
         setConversation((current) => {

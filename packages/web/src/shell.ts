@@ -358,11 +358,12 @@ export const windowStateApi = {
  * Rejects outside the desktop shell (callers treat that as
  * "desktop-only, skip"). */
 export const notifyApi = {
-  notify: (title: string, body: string, urgent: boolean) =>
+  notify: (title: string, body: string, urgent: boolean, route?: string) =>
     shellCall<{ ok: boolean }>("notify", {
       title,
       body,
       urgent: String(urgent),
+      ...(route === undefined ? {} : { route }),
     }),
 };
 

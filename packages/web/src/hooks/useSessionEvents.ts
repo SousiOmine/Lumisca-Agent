@@ -9,6 +9,7 @@ import {
 } from "../events.ts";
 import { describeError, useT } from "../i18n.ts";
 import { maybeNotifyAgentEnd, maybeNotifyQuestion } from "../notify.ts";
+import { urlOf } from "../route.ts";
 import { keysForPeer, tabKey } from "../tabs.ts";
 import type { ClientEvent, SessionView, TodoPhase } from "../types.ts";
 import { readOlderPage } from "./readOlderPage.ts";
@@ -62,6 +63,33 @@ async function detachedSessionName(key: string): Promise<string> {
   } catch {
     return session.sessionId;
   }
+}
+
+/** Where a click on the session's notification opens: the stella agent's
+ * conversation for a stella session (its persona), else the session's own
+ * code-mode screen. A session with no open tab is read from the server
+ * through `load`, because a stella conversation never has one. Exported
+ * for tests. */
+export async function sessionNotificationRoute(
+  key: string,
+  info: SessionView["info"] | undefined,
+  load: () => Promise<{ personaId?: string }>,
+): Promise<string> {
+  const codeRoute = () =>
+    urlOf({ route: { kind: "code", tabKey: key }, settings: null });
+  if (info?.personaId !== undefined) {
+    return `/agents/${encodeURIComponent(info.personaId)}`;
+  }
+  if (info !== undefined) return codeRoute();
+  try {
+    const session = await load();
+    if (session.personaId !== undefined) {
+      return `/agents/${encodeURIComponent(session.personaId)}`;
+    }
+  } catch {
+    // Gone or unreachable: the code-mode screen is still the best address.
+  }
+  return codeRoute();
 }
 
 /** Session views plus the WebSocket event stream that feeds them:
@@ -447,6 +475,10 @@ export function useSessionEvents(
         // actually shown (see notify.SessionName).
         const name: string | (() => Promise<string>) =
           view?.info.name ?? (() => detachedSessionName(key));
+        const route = () =>
+          sessionNotificationRoute(key, view?.info, () =>
+            sessionApi(key).getSession(),
+          );
         if (event.type === "agent_end") {
           // A duplicate delivery (same run's end seen twice) must not
           // notify twice: the first end stamps agentEndedAt, and only a
@@ -456,7 +488,7 @@ export function useSessionEvents(
           if (view?.agentEndedAt === undefined && event.silent !== true) {
             // The run carries what it said, so the toast says it too (the
             // same body the installed app's notification has).
-            void maybeNotifyAgentEnd(name, event.reply);
+            void maybeNotifyAgentEnd(name, event.reply, route);
           }
         } else {
           // Same dedup contract as the reducer's pendingQuestions: a
@@ -466,7 +498,7 @@ export function useSessionEvents(
               (q) => q.toolCallId === event.toolCallId,
             )
           ) {
-            void maybeNotifyQuestion(name, event.questions);
+            void maybeNotifyQuestion(name, event.questions, route);
           }
         }
       }

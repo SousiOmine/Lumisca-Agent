@@ -74,6 +74,18 @@ export interface UrlState {
   settings: SettingsRoute | null;
 }
 
+/** The event the desktop shell dispatches on the window to open an
+ * in-app route from a notification click (see notify.rs). */
+export const SHELL_NAVIGATE_EVENT = "lumisca:navigate";
+
+/** The address a shell navigation request names. Only an app path is
+ * accepted: a route from the shell is still a URL to parse, not HTML. */
+export function shellNavigateState(detail: unknown): UrlState | null {
+  if (typeof detail !== "string") return null;
+  if (!detail.startsWith("/") || detail.startsWith("//")) return null;
+  return parseUrl(detail);
+}
+
 /** The path of one address. */
 export function urlOf(state: UrlState): string {
   const base = routePath(state.route);

@@ -6,7 +6,13 @@ import {
   pushedState,
   replacedState,
 } from "../history-entry.ts";
-import { parseUrl, type UrlState, urlOf } from "../route.ts";
+import {
+  parseUrl,
+  SHELL_NAVIGATE_EVENT,
+  shellNavigateState,
+  type UrlState,
+  urlOf,
+} from "../route.ts";
 import {
   playScreenTransition,
   type ScreenLayout,
@@ -136,6 +142,21 @@ export function useRoute(): RouteControls {
 
   const push = useCallback((next: UrlState) => move(next, false), [move]);
   const replace = useCallback((next: UrlState) => move(next, true), [move]);
+
+  // A notification click in the desktop shell asks the page to open where
+  // the notification came from. The shell names a path; the address and the
+  // screen change together through the same push as an in-app move.
+  useEffect(() => {
+    const onShellNavigate = (event: Event) => {
+      const next = shellNavigateState((event as CustomEvent<unknown>).detail);
+      if (next === null) return;
+      if (urlOf(next) === urlOf(shown.current)) return;
+      push(next);
+    };
+    globalThis.addEventListener(SHELL_NAVIGATE_EVENT, onShellNavigate);
+    return () =>
+      globalThis.removeEventListener(SHELL_NAVIGATE_EVENT, onShellNavigate);
+  }, [push]);
 
   const dismiss = useCallback(
     (next: UrlState) => {

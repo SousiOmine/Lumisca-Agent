@@ -233,6 +233,11 @@ export async function isAppHidden(): Promise<boolean> {
  * never made for a toast nobody would see. */
 type SessionName = string | (() => Promise<string>);
 
+/** Where a notification click opens. A function is resolved only after the
+ * notification is actually shown, because finding a session's agent (a
+ * background session has no open tab) costs a request. */
+export type NotificationRoute = string | (() => Promise<string | undefined>);
+
 /** Forward one notification to the shell when the app is hidden.
  * Fire-and-forget: every failure (disabled, visible, no shell, denied OS
  * permission) resolves silently — the event itself was already applied to
@@ -241,6 +246,7 @@ async function maybeNotify(
   sessionName: SessionName,
   urgent: boolean,
   build: (name: string) => { title: string; body: string },
+  route?: NotificationRoute,
 ): Promise<void> {
   try {
     if (!isNotifyEnabled()) return;
@@ -248,7 +254,8 @@ async function maybeNotify(
     const name =
       typeof sessionName === "string" ? sessionName : await sessionName();
     const { title, body } = build(name);
-    await notifyApi.notify(title, body, urgent);
+    const target = typeof route === "function" ? await route() : route;
+    await notifyApi.notify(title, body, urgent, target);
   } catch {
     // Best-effort only.
   }
@@ -259,9 +266,13 @@ async function maybeNotify(
 export function maybeNotifyAgentEnd(
   sessionName: SessionName,
   detail?: string,
+  route?: NotificationRoute,
 ): Promise<void> {
-  return maybeNotify(sessionName, false, (name) =>
-    buildAgentEndNotification(name, t, detail),
+  return maybeNotify(
+    sessionName,
+    false,
+    (name) => buildAgentEndNotification(name, t, detail),
+    route,
   );
 }
 
@@ -271,9 +282,13 @@ export function maybeNotifyAgentEnd(
 export function maybeNotifyQuestion(
   sessionName: SessionName,
   questions: AskQuestion[],
+  route?: NotificationRoute,
 ): Promise<void> {
-  return maybeNotify(sessionName, true, (name) =>
-    buildQuestionNotification(name, questions),
+  return maybeNotify(
+    sessionName,
+    true,
+    (name) => buildQuestionNotification(name, questions),
+    route,
   );
 }
 
@@ -283,9 +298,13 @@ export function maybeNotifyQuestion(
 export function maybeNotifyHandover(
   sessionName: SessionName,
   reason: string,
+  route?: NotificationRoute,
 ): Promise<void> {
-  return maybeNotify(sessionName, true, (name) =>
-    buildHandoverNotification(name, reason),
+  return maybeNotify(
+    sessionName,
+    true,
+    (name) => buildHandoverNotification(name, reason),
+    route,
   );
 }
 
@@ -294,9 +313,13 @@ export function maybeNotifyHandover(
 export function maybeNotifyEnv(
   sessionName: SessionName,
   variable: string,
+  route?: NotificationRoute,
 ): Promise<void> {
-  return maybeNotify(sessionName, true, (name) =>
-    buildEnvNotification(name, variable),
+  return maybeNotify(
+    sessionName,
+    true,
+    (name) => buildEnvNotification(name, variable),
+    route,
   );
 }
 
@@ -306,8 +329,12 @@ export function maybeNotifyEnv(
 export function maybeNotifyShare(
   sessionName: SessionName,
   reason: string,
+  route?: NotificationRoute,
 ): Promise<void> {
-  return maybeNotify(sessionName, true, (name) =>
-    buildShareNotification(name, reason),
+  return maybeNotify(
+    sessionName,
+    true,
+    (name) => buildShareNotification(name, reason),
+    route,
   );
 }

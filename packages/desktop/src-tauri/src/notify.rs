@@ -25,6 +25,10 @@
 //! frontend IPC — so no capability entry is needed (same pattern as the
 //! updater and dialog plugins).
 
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Mutex, OnceLock};
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
@@ -35,6 +39,15 @@ use crate::LockRecover;
 /// a misbehaving caller from polluting the notification center.
 const MAX_TITLE_CHARS: usize = 80;
 const MAX_BODY_CHARS: usize = 200;
+
+/// Longest in-app route a notification click opens. Routes are paths on
+/// this app (`/agents/<id>`); anything longer is not one.
+const MAX_ROUTE_CHARS: usize = 512;
+
+/// How many notification-id → route entries are kept for notifications
+/// shown through the plugin. Dismissed notifications report no action, so
+/// entries are dropped when the table reaches this size.
+const MAX_PENDING_ROUTES: usize = 64;
 
 /// Window visibility reported to the frontend (`window/state`). The
 /// frontend notifies whenever the window is not focused — minimized, on
@@ -102,20 +115,27 @@ fn combine_window_states(states: &[WindowState]) -> WindowState {
 /// denied or failing notification path only logs — the agent event itself
 /// was already applied to the UI state, so failing the bridge would gain
 /// nothing.
-pub(crate) fn show_notification(app: &AppHandle, title: &str, body: &str, urgent: bool) {
+pub(crate) fn show_notification(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    urgent: bool,
+    route: Option<&str>,
+) {
     let title = truncate(title, MAX_TITLE_CHARS);
     let body = truncate(body, MAX_BODY_CHARS);
+    let route = route.and_then(valid_route);
     #[cfg(windows)]
-    if !windows_toast::show(app, &title, &body, urgent) {
+    if !windows_toast::show(app, &title, &body, urgent, route) {
         // The branded path is unavailable (no shortcut, COM failure):
         // fall back to the plugin toast, which is attributed to
         // PowerShell but guaranteed to display.
-        plugin_notification(app, &title, &body);
+        plugin_notification(app, &title, &body, route);
     }
     #[cfg(not(windows))]
     {
         let _ = urgent;
-        plugin_notification(app, &title, &body);
+        plugin_notification(app, &title, &body, route);
     }
     // Flash the taskbar as well: a toast can be missed (or suppressed by
     // focus-assist), while the flashing icon persists until the user looks.
@@ -126,10 +146,80 @@ pub(crate) fn show_notification(app: &AppHandle, title: &str, body: &str, urgent
 
 /// The notification-plugin toast. Correct attribution on macOS/Linux;
 /// PowerShell-attributed on Windows (dev fallback only).
-fn plugin_notification(app: &AppHandle, title: &str, body: &str) {
-    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+fn plugin_notification(app: &AppHandle, title: &str, body: &str, route: Option<&str>) {
+    ensure_action_listener(app);
+    let mut builder = app.notification().builder().title(title).body(body);
+    if let Some(route) = route {
+        builder = builder.id(remember_route(route));
+    }
+    if let Err(e) = builder.show() {
         eprintln!("[lumisca] notification failed: {e}");
     }
+}
+
+/// A click on a plugin notification brings the app forward and opens the
+/// route the notification carried (tap on macOS/Windows, the notification
+/// server's default action on Linux). Registered once, before the first
+/// plugin notification, so the plugin reports clicks.
+fn ensure_action_listener(app: &AppHandle) {
+    static REGISTERED: OnceLock<()> = OnceLock::new();
+    REGISTERED.get_or_init(|| {
+        let handle = app.clone();
+        if let Err(e) = app.notification().on_action(move |performed| {
+            if !matches!(performed.action_id(), "tap" | "default") {
+                return;
+            }
+            let route = performed
+                .notification()
+                .and_then(|notification| take_route(notification.id()));
+            focus_with_route(&handle, route.as_deref());
+        }) {
+            eprintln!("[lumisca] notification listener failed: {e}");
+        }
+    });
+}
+
+/// The routes waiting on clicks, by the notification id the plugin reports
+/// back. Plugin notifications without a route are absent (a click only
+/// focuses the window).
+fn pending_routes() -> &'static Mutex<HashMap<i32, String>> {
+    static ROUTES: OnceLock<Mutex<HashMap<i32, String>>> = OnceLock::new();
+    ROUTES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+static NEXT_NOTIFICATION_ID: AtomicI32 = AtomicI32::new(1);
+
+fn remember_route(route: &str) -> i32 {
+    let id = NEXT_NOTIFICATION_ID.fetch_add(1, Ordering::Relaxed);
+    let mut routes = pending_routes().lock_recover();
+    if routes.len() >= MAX_PENDING_ROUTES {
+        routes.clear();
+    }
+    routes.insert(id, route.to_string());
+    id
+}
+
+fn take_route(id: i32) -> Option<String> {
+    pending_routes().lock_recover().remove(&id)
+}
+
+/// An in-app route a notification click may open: a single leading slash,
+/// no control characters, within the length cap. Anything else is dropped
+/// rather than handed to the page.
+fn valid_route(route: &str) -> Option<&str> {
+    let ok = route.starts_with('/')
+        && !route.starts_with("//")
+        && !route.chars().any(char::is_control)
+        && route.chars().count() <= MAX_ROUTE_CHARS;
+    ok.then_some(route)
+}
+
+/// The script the page listens for to move to a route without a reload.
+/// The route is a JSON string literal, so the app's own ids need no
+/// escaping in the JavaScript source.
+fn navigation_script(route: &str) -> String {
+    let detail = serde_json::to_string(route).unwrap_or_else(|_| "\"\"".to_string());
+    format!("window.dispatchEvent(new CustomEvent(\"lumisca:navigate\", {{ detail: {detail} }}));")
 }
 
 /// Restore when minimized, show, then focus. On Windows the foreground lock
@@ -143,17 +233,37 @@ pub(crate) fn focus_window(window: &tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
-/// Bring the app's last active window to the front, falling back to `main`
-/// when that window is gone (a closed secondary window).
-pub(crate) fn focus_main(app: &AppHandle) {
+/// The app's last active window, falling back to main when that window is
+/// gone (a closed secondary window).
+fn main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let label = app
         .try_state::<crate::AppState>()
         .map(|state| state.last_active.lock_recover().clone())
         .unwrap_or_else(|| crate::window::MAIN_WINDOW_LABEL.to_string());
-    let window = crate::window::app_window(app, &label)
-        .or_else(|_| crate::window::app_window(app, crate::window::MAIN_WINDOW_LABEL));
-    if let Ok(window) = window {
+    crate::window::app_window(app, &label)
+        .or_else(|_| crate::window::app_window(app, crate::window::MAIN_WINDOW_LABEL))
+        .ok()
+}
+
+/// Bring the app's last active window to the front.
+pub(crate) fn focus_main(app: &AppHandle) {
+    if let Some(window) = main_window(app) {
         focus_window(&window);
+    }
+}
+
+/// Bring the window forward and, when the notification named a route, tell
+/// the page to open it.
+pub(crate) fn focus_with_route(app: &AppHandle, route: Option<&str>) {
+    let Some(window) = main_window(app) else {
+        return;
+    };
+    focus_window(&window);
+    let Some(route) = route.and_then(valid_route) else {
+        return;
+    };
+    if let Err(e) = window.eval(navigation_script(route)) {
+        eprintln!("[lumisca] navigation after notification failed: {e}");
     }
 }
 
@@ -257,12 +367,19 @@ mod windows_toast {
 
     /// Show a Lumisca-branded toast. Returns false when the branded path
     /// is unavailable (the caller falls back to the plugin toast).
-    pub(super) fn show(app: &AppHandle, title: &str, body: &str, urgent: bool) -> bool {
+    pub(super) fn show(
+        app: &AppHandle,
+        title: &str,
+        body: &str,
+        urgent: bool,
+        route: Option<&str>,
+    ) -> bool {
         let app_id = app.config().identifier.clone();
         if !shortcut_ready(&app_id) {
             return false;
         }
         let handle = app.clone();
+        let route = route.map(str::to_owned);
         let toast = Toast::new(&app_id)
             .title(title)
             .text2(body)
@@ -275,7 +392,7 @@ mod windows_toast {
                 // Click — even from another virtual desktop: the OS
                 // activates the app, and this restores + focuses the main
                 // window on top of that activation.
-                super::focus_main(&handle);
+                super::focus_with_route(&handle, route.as_deref());
                 Ok(())
             });
         match toast.show() {
@@ -417,7 +534,38 @@ mod windows_toast {
 
 #[cfg(test)]
 mod tests {
-    use super::{combine_window_states, WindowState};
+    use super::{
+        combine_window_states, navigation_script, remember_route, take_route, valid_route,
+        WindowState, MAX_ROUTE_CHARS,
+    };
+
+    #[test]
+    fn only_app_routes_are_navigated_to() {
+        assert_eq!(valid_route("/agents/abc"), Some("/agents/abc"));
+        assert_eq!(valid_route("/code/s/123"), Some("/code/s/123"));
+        assert_eq!(valid_route("https://example.com"), None);
+        assert_eq!(valid_route("//example.com"), None);
+        assert_eq!(valid_route("/agents/a\nb"), None);
+        assert_eq!(
+            valid_route(&format!("/{}", "a".repeat(MAX_ROUTE_CHARS))),
+            None
+        );
+    }
+
+    #[test]
+    fn the_navigation_script_carries_the_route_as_a_json_string() {
+        assert_eq!(
+            navigation_script("/agents/a\"b"),
+            "window.dispatchEvent(new CustomEvent(\"lumisca:navigate\", { detail: \"/agents/a\\\"b\" }));"
+        );
+    }
+
+    #[test]
+    fn a_notification_route_is_taken_once() {
+        let id = remember_route("/agents/abc");
+        assert_eq!(take_route(id).as_deref(), Some("/agents/abc"));
+        assert_eq!(take_route(id), None);
+    }
 
     fn state(focused: bool, minimized: bool, visible: bool) -> WindowState {
         WindowState {

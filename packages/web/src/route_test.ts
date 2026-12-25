@@ -10,7 +10,13 @@
 import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { SETTINGS_CATEGORIES } from "./components/settings/categories.ts";
-import { availableRoute, parseUrl, type UrlState, urlOf } from "./route.ts";
+import {
+  availableRoute,
+  parseUrl,
+  shellNavigateState,
+  type UrlState,
+  urlOf,
+} from "./route.ts";
 import { tabKey } from "./tabs.ts";
 
 /** A state with the settings dialog closed. */
@@ -214,6 +220,23 @@ test("route: a malformed escape inside a mode does not throw", () => {
   // down: the segment keeps its spelling and names a session id that happens
   // to be "%zz", which is a session the server will answer is missing.
   assertEquals(parseUrl("/code/s/%zz"), at({ kind: "code", tabKey: "%zz" }));
+});
+
+test("route: a shell navigation request names an app path", () => {
+  // Notification clicks carry a path like /agents/<id> or /code/s/<id>.
+  assertEquals(
+    shellNavigateState("/agents/a-1"),
+    at({ kind: "stella", agentId: "a-1" }),
+  );
+  assertEquals(
+    shellNavigateState("/code/p/peer-1/s/s-1"),
+    at({ kind: "code", tabKey: tabKey("peer-1", "s-1") }),
+  );
+  // Anything that is not a single-slash path is dropped.
+  assertEquals(shellNavigateState("https://example.com/agents/a"), null);
+  assertEquals(shellNavigateState("//example.com"), null);
+  assertEquals(shellNavigateState(42), null);
+  assertEquals(shellNavigateState(null), null);
 });
 
 test("route: every category round-trips", () => {

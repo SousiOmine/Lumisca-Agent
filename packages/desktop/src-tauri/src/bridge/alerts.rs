@@ -40,6 +40,10 @@ pub(super) fn notify(app: &AppHandle, params: &Params) -> BridgeReply {
     // The ask-tool question keeps its toast on screen longer (Windows); the
     // run-end toast uses the default duration.
     let urgent = matches!(params.get("urgent").as_deref(), Some("1") | Some("true"));
-    notify::show_notification(app, &title, &body, urgent);
+    // The in-app route the notification opens when clicked (stella agent
+    // conversation, code-mode session); absent for notifications that only
+    // need to bring the window forward.
+    let route = params.get("route");
+    notify::show_notification(app, &title, &body, urgent, route.as_deref());
     bridge_json(StatusCode::OK, serde_json::json!({ "ok": true }))
 }
