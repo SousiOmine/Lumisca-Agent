@@ -35,13 +35,15 @@ const PUSH_TTL_SECONDS = 86_400;
 const VAPID_TOKEN_LIFETIME_SECONDS = 12 * 60 * 60;
 
 /** What a `push` event's data carries. The service worker reads the same
- * shape (public/sw.js reads `{ title, body, tag }`). */
+ * shape (public/sw.js reads `{ title, body, tag, url }`). */
 export interface PushMessage {
   title: string;
   body: string;
   /** Collapses messages: a notification with the same tag replaces the one
    * already shown, so a session's messages do not stack up. */
   tag: string;
+  /** The app path a click opens: the conversation the notification is about. */
+  url: string;
 }
 
 /** How urgent the push service should treat the message. `high` also wakes a

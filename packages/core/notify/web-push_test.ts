@@ -45,12 +45,14 @@ test("a push body decrypts to the message the browser shows", async () => {
     title: "Lumisca",
     body: "作業が完了しました",
     tag: "session:s1",
+    url: "/agents/a1",
   });
   const decoded = await decryptPushPayload(record.keys, privateKey, body);
   assertEquals(decoded, {
     title: "Lumisca",
     body: "作業が完了しました",
     tag: "session:s1",
+    url: "/agents/a1",
   });
 });
 
@@ -60,6 +62,7 @@ test("the encrypted header carries the salt, record size and key", async () => {
     title: "T",
     body: "B",
     tag: "",
+    url: "/",
   });
   // 16-byte salt, 4-byte record size, 1-byte key length, 65-byte P-256 point
   // (RFC 8188 §2.1), then one ciphertext block.
@@ -71,7 +74,7 @@ test("the encrypted header carries the salt, record size and key", async () => {
 
 test("two messages to one subscription differ (fresh salt and key)", async () => {
   const { record } = await subscription();
-  const message = { title: "T", body: "B", tag: "t" };
+  const message = { title: "T", body: "B", tag: "t", url: "/" };
   const first = await encryptPushPayload(record.keys, message);
   const second = await encryptPushPayload(record.keys, message);
   assert(first.every((byte, index) => byte === second[index]) === false);
@@ -81,7 +84,7 @@ test("a subscription that is not a P-256 point is refused", async () => {
   await assertRejects(() =>
     encryptPushPayload(
       { p256dh: toBase64Url(new Uint8Array(10)), auth: "AAAA" },
-      { title: "T", body: "B", tag: "" },
+      { title: "T", body: "B", tag: "", url: "/" },
     ),
   );
 });
@@ -149,6 +152,7 @@ test("sendPush posts an encrypted body and reports what happened", async () => {
       title: "Lumisca",
       body: "done",
       tag: "session:s1",
+      url: "/code/s/s1",
     },
     { urgency: "high" },
   );
@@ -164,6 +168,7 @@ test("sendPush posts an encrypted body and reports what happened", async () => {
     seen!.init.body as Uint8Array,
   );
   assertEquals(decoded.body, "done");
+  assertEquals(decoded.url, "/code/s/s1");
 });
 
 test("a gone subscription is reported as gone, not as an error", async () => {
@@ -174,7 +179,7 @@ test("a gone subscription is reported as gone, not as an error", async () => {
       () => Promise.resolve(new Response(null, { status })),
       keys,
       record,
-      { title: "T", body: "B", tag: "" },
+      { title: "T", body: "B", tag: "", url: "/" },
     );
     assertEquals(result, { kind: "gone", status });
   }
@@ -187,7 +192,7 @@ test("a transient refusal keeps the subscription", async () => {
     () => Promise.resolve(new Response("busy", { status: 429 })),
     keys,
     record,
-    { title: "T", body: "B", tag: "" },
+    { title: "T", body: "B", tag: "", url: "/" },
   );
   assertEquals(result.kind, "failed");
   // A transport failure says nothing about the subscription either.
@@ -195,7 +200,7 @@ test("a transient refusal keeps the subscription", async () => {
     () => Promise.reject(new TypeError("Failed to fetch")),
     keys,
     record,
-    { title: "T", body: "B", tag: "" },
+    { title: "T", body: "B", tag: "", url: "/" },
   );
   assertEquals(offline, {
     kind: "failed",

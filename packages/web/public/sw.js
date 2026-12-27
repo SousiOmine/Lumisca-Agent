@@ -109,7 +109,7 @@ self.addEventListener("fetch", (event) => {
 
 // --- Web Push --------------------------------------------------------------
 //
-// The server encrypts a small JSON message (`{title, body, tag}`, see
+// The server encrypts a small JSON message (`{title, body, tag, url}`, see
 // core/notify/web-push.ts) and posts it to this worker's push service. Three
 // listeners cover the channel: what to show, what a click does, and what
 // happens when the browser replaces the subscription.
@@ -125,12 +125,21 @@ function pushMessageOf(event) {
         title: data.title,
         body: typeof data.body === "string" ? data.body : "",
         tag: typeof data.tag === "string" ? data.tag : "",
+        url: appPathOf(data.url),
       };
     }
   } catch {
     // Not JSON, or no data at all.
   }
-  return { title: "Lumisca", body: "", tag: "" };
+  return { title: "Lumisca", body: "", tag: "", url: "/" };
+}
+
+/** The app path a notification opens, or the app's top for anything that is
+ * not a path of this origin. */
+function appPathOf(value) {
+  if (typeof value !== "string") return "/";
+  if (!value.startsWith("/") || value.startsWith("//")) return "/";
+  return value;
 }
 
 /** Whether a window of this app is on screen right now. `includeUncontrolled`
@@ -157,7 +166,7 @@ self.addEventListener("push", (event) => {
         // Replacing a notification of the same tag must still alert: the
         // newer message is the one the user needs to see.
         renotify: message.tag !== "",
-        data: { url: "/" },
+        data: { url: message.url },
         icon: "/pwa/icon-192.png",
         badge: "/pwa/icon-192.png",
       });
@@ -167,6 +176,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const url = appPathOf(event.notification.data?.url);
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({
@@ -175,11 +185,19 @@ self.addEventListener("notificationclick", (event) => {
       });
       // An existing window is focused rather than a second one opened: the
       // app restores its own tabs, and a duplicate window would show the
-      // same session twice.
+      // same session twice. The page moves to the notification's address
+      // through its own router, the same way the desktop shell asks it to.
       for (const client of windows) {
-        if ("focus" in client) return await client.focus();
+        if (!("focus" in client)) continue;
+        try {
+          await client.focus();
+        } catch {
+          // The window still exists when the browser refuses to focus it.
+        }
+        client.postMessage({ type: "lumisca:navigate", url });
+        return client;
       }
-      return await self.clients.openWindow("/");
+      return await self.clients.openWindow(url);
     })(),
   );
 });

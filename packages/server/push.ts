@@ -101,6 +101,7 @@ export function buildPushNotification(
   event: NotifiableEvent,
   name: string,
   language: Locale,
+  url: string,
 ): PushNotification {
   const tr = (key: MessageKey, params?: { [name: string]: string }) =>
     translate(language, key, params);
@@ -118,6 +119,7 @@ export function buildPushNotification(
           title: name,
           body: reply === "" ? tr("notify.push.finished") : reply,
           tag: `session:${event.sessionId}`,
+          url,
         },
         urgency: "normal",
       };
@@ -138,6 +140,7 @@ export function buildPushNotification(
           // The same tag as the completion: the answer prompt replaces the
           // "finished" toast of the same session instead of stacking on it.
           tag: `session:${event.sessionId}`,
+          url,
         },
         // The run is blocked until the user answers, so the device is woken.
         urgency: "high",
@@ -149,6 +152,7 @@ export function buildPushNotification(
           title: name,
           body: tr("notify.push.error"),
           tag: `session:${event.sessionId}`,
+          url,
         },
         urgency: "normal",
       };
@@ -165,6 +169,7 @@ export function buildPushNotification(
           // The same tag as the completion: the request replaces the
           // "finished" toast of the same session instead of stacking on it.
           tag: `session:${event.sessionId}`,
+          url,
         },
         // The run is blocked at the screen until the user acts (or the
         // deadline passes), so the device is woken.
@@ -184,6 +189,7 @@ export function buildPushNotification(
           // The same tag as the completion: the request replaces the
           // "finished" toast of the same session instead of stacking on it.
           tag: `session:${event.sessionId}`,
+          url,
         },
         // The run is blocked on the card until the user lends a folder or
         // declines, so the device is woken.
@@ -198,6 +204,7 @@ export function buildPushNotification(
           // The same tag as the completion: the request replaces the
           // "finished" toast of the same session instead of stacking on it.
           tag: `session:${event.sessionId}`,
+          url,
         },
         // The run is blocked on the dialog until the user types the value
         // (or declines), so the device is woken.
@@ -224,6 +231,19 @@ export function notificationName(
   const name = (agent?.name ?? session?.name ?? "").trim();
   const label = name === "" ? translate(language, "notify.sessionName") : name;
   return Array.from(label).slice(0, MAX_NAME_CHARS).join("");
+}
+
+/** Where a click on the notification opens: the stella agent's conversation
+ * for a stella session, else the session's own code-mode screen. Pure, so
+ * the addresses are asserted without a push service. */
+export function notificationUrl(
+  session: SessionInfo | undefined,
+  sessionId: string,
+): string {
+  if (session?.personaId !== undefined) {
+    return `/agents/${encodeURIComponent(session.personaId)}`;
+  }
+  return `/code/s/${encodeURIComponent(sessionId)}`;
 }
 
 /** The slice of the core the notifier needs. Narrow rather than the whole
@@ -276,16 +296,17 @@ export function createPushNotifier({
 }: PushNotifierOptions): PushNotifier {
   let disposed = false;
 
-  /** The display name a notification is titled with (see
-   * notificationName): the agent's for a stella conversation, the session's
-   * name for everything else. */
-  const nameOf = (sessionId: string): string => {
+  /** The title and the click target of a session's notification. */
+  const placeOf = (sessionId: string): { name: string; url: string } => {
     const session = core.getSession(sessionId);
     const agent =
       session?.personaId === undefined
         ? undefined
         : core.getStellaAgent(session.personaId);
-    return notificationName(session, agent, language());
+    return {
+      name: notificationName(session, agent, language()),
+      url: notificationUrl(session, sessionId),
+    };
   };
 
   const deliver = async (
@@ -332,10 +353,12 @@ export function createPushNotifier({
     // Only the events with a notification; everything else (deltas, tool
     // traffic, `session_created`, which carries no id at all) is the UI's.
     if (!isNotifiable(event)) return;
+    const place = placeOf(event.sessionId);
     const built = buildPushNotification(
       event,
-      nameOf(event.sessionId),
+      place.name,
       language(),
+      place.url,
     );
     // Fire and forget: a notification must never delay the event the UI is
     // already applying, and its failure is not the run's failure.
@@ -351,6 +374,7 @@ export function createPushNotifier({
           title: "Lumisca",
           body: translate(language(), "settings.general.pushTestSent"),
           tag: "test",
+          url: "/",
         },
         "normal",
       ),

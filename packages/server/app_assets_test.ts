@@ -468,6 +468,12 @@ test("the PWA surface is installable and never secret", async () => {
   ]) {
     assertEquals(swBody.includes(listener), true, listener);
   }
+  // A click opens the conversation the notification came from: the worker
+  // reads the path from the payload and hands it to the focused page or to
+  // the window it opens.
+  assertEquals(swBody.includes("notification.data"), true);
+  assertEquals(swBody.includes('type: "lumisca:navigate"'), true);
+  assertEquals(swBody.includes("openWindow(url)"), true);
   // A notification is suppressed while the app is on screen, and that
   // decision is the worker's alone (see public/sw.js).
   assertEquals(swBody.includes("visibilityState"), true);

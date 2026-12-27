@@ -8,6 +8,7 @@ import {
   createPushNotifier,
   isNotifiable,
   notificationName,
+  notificationUrl,
 } from "./push.ts";
 
 /** A fake core: the events it emits are the ones a test drives, and the
@@ -25,7 +26,7 @@ function harness() {
       id: "s2",
       name: "最初のメッセージの題名",
       stella: true,
-      agentId: "a1",
+      personaId: "a2",
     },
   };
   const core = {
@@ -53,6 +54,13 @@ function harness() {
     },
   };
 }
+
+const built = (
+  event: Parameters<typeof buildPushNotification>[0],
+  name: string,
+  language: "ja" | "en",
+  url = "/code/s/s1",
+) => buildPushNotification(event, name, language, url);
 
 async function subscriber(endpoint = "https://push.example/a") {
   const pair = await crypto.subtle.generateKey(
@@ -141,7 +149,7 @@ test("a question is urgent and replaces the completion toast", () => {
   // The same `tag` is what makes the OS replace rather than stack: an answer
   // prompt arriving after "finished" is the newer, more useful message.
   const { core } = harness();
-  const question = buildPushNotification(
+  const question = built(
     {
       type: "question",
       sessionId: "s1",
@@ -158,7 +166,7 @@ test("a question is urgent and replaces the completion toast", () => {
     "リファクタ",
     "ja",
   );
-  const finished = buildPushNotification(
+  const finished = built(
     { type: "agent_end", sessionId: "s1" },
     "リファクタ",
     "ja",
@@ -185,8 +193,8 @@ test("a hand-over is urgent and carries the reason", () => {
     instructions: null,
     expiresAt: Date.now() + 15 * 60_000,
   };
-  const handover = buildPushNotification(event, "リファクタ", "ja");
-  const finished = buildPushNotification(
+  const handover = built(event, "リファクタ", "ja");
+  const finished = built(
     { type: "agent_end", sessionId: "s1" },
     "リファクタ",
     "ja",
@@ -201,7 +209,7 @@ test("a hand-over is urgent and carries the reason", () => {
     handover.message.body,
   );
 
-  const english = buildPushNotification(event, "Refactor", "en");
+  const english = built(event, "Refactor", "en");
   assert(
     english.message.body.includes("waiting for you at the screen"),
     english.message.body,
@@ -210,12 +218,12 @@ test("a hand-over is urgent and carries the reason", () => {
 });
 
 test("an error notification is titled with the name", () => {
-  const japanese = buildPushNotification(
+  const japanese = built(
     { type: "session_error", sessionId: "s1", message: "boom" },
     "リファクタ",
     "ja",
   );
-  const english = buildPushNotification(
+  const english = built(
     { type: "session_error", sessionId: "s1", message: "boom" },
     "Refactor",
     "en",
@@ -229,7 +237,7 @@ test("an error notification is titled with the name", () => {
 test("a finished run carries its reply", () => {
   // "Finished" alone does not say whether opening the app is worth it: the
   // answer is what the notification is for.
-  const finished = buildPushNotification(
+  const finished = built(
     {
       type: "agent_end",
       sessionId: "s2",
@@ -249,7 +257,7 @@ test("a finished run with nothing to show says it finished", () => {
   // A silent turn, or a message that carried only a card or files: there are
   // no words to put in the body, so the wording says the run is done.
   for (const reply of [undefined, "", "   \n "]) {
-    const finished = buildPushNotification(
+    const finished = built(
       reply === undefined
         ? { type: "agent_end", sessionId: "s1" }
         : { type: "agent_end", sessionId: "s1", reply },
@@ -261,12 +269,26 @@ test("a finished run with nothing to show says it finished", () => {
 });
 
 test("a long reply is cut to one line of a toast", () => {
-  const finished = buildPushNotification(
+  const finished = built(
     { type: "agent_end", sessionId: "s1", reply: "あ".repeat(300) },
     "リファクタ",
     "ja",
   );
   assertEquals(Array.from(finished.message.body).length, 120);
+});
+
+test("a notification opens the conversation it came from", () => {
+  const { core } = harness();
+  assertEquals(notificationUrl(core.getSession("s1"), "s1"), "/code/s/s1");
+  assertEquals(notificationUrl(core.getSession("s2"), "s2"), "/agents/a2");
+  assertEquals(notificationUrl(undefined, "gone"), "/code/s/gone");
+  const finished = buildPushNotification(
+    { type: "agent_end", sessionId: "s2" },
+    "朝の番人",
+    "ja",
+    "/agents/a2",
+  );
+  assertEquals(finished.message.url, "/agents/a2");
 });
 
 test("a stella conversation is notified under its agent's name", () => {
