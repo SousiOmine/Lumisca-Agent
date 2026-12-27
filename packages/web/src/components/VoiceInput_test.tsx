@@ -20,6 +20,21 @@ test("ComposerActions: the recording button becomes the stop button", () => {
   assert(!html.includes("tabler-icon-microphone"));
 });
 
+test("ComposerActions: a transcribing voice button spins its loader", () => {
+  initLocale("ja");
+  const html = renderToString(
+    createElement(ComposerActions, {
+      onSubmit: () => {},
+      submitLabel: "送信",
+      voice: { phase: "transcribing", onStart: () => {}, onStop: () => {} },
+    }),
+  );
+  assertStringIncludes(html, 'aria-label="文字起こし中…"');
+  assertStringIncludes(html, "tabler-icon-loader-2");
+  assertStringIncludes(html, "spin");
+  assert(!html.includes("tabler-icon-microphone"));
+});
+
 test("ComposerActions: an idle voice button starts the microphone", () => {
   initLocale("ja");
   const html = renderToString(

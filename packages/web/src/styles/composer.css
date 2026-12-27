@@ -155,7 +155,7 @@
   color: var(--error);
 }
 
-/* Voice input: the recording/transcribing line above the field and the
+/* Voice input: the error and empty-result line above the field and the
  * microphone button that replaces Send while the field is empty. */
 .input-voice-status {
   display: flex;
@@ -168,11 +168,6 @@
 
 .input-voice-status.error {
   color: var(--error);
-}
-
-.input-voice-label {
-  flex: 1;
-  min-width: 0;
 }
 
 .input-voice-error,

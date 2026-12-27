@@ -222,13 +222,14 @@ export function Composer({
   const showVoice =
     voice && value.trim() === "" && images.length === 0 && files.length === 0;
   const recording = voiceInput.phase === "recording";
-  const voiceAction: VoiceAction | undefined = showVoice
-    ? {
-        phase: voiceInput.phase,
-        onStart: voiceInput.start,
-        onStop: voiceInput.stop,
-      }
-    : undefined;
+  const voiceAction: VoiceAction | undefined =
+    showVoice || voiceInput.phase === "transcribing"
+      ? {
+          phase: voiceInput.phase,
+          onStart: voiceInput.start,
+          onStop: voiceInput.stop,
+        }
+      : undefined;
   // The two lists above the caret (an `@` path, a `/` command) and what a pick
   // does to the text (see hooks/useComposerPalettes).
   const palettes = useComposerPalettes({
@@ -362,30 +363,21 @@ export function Composer({
         onRemoveFile={attachments.remove}
         onRemoveReading={attachments.removeReading}
       />
-      {(voiceInput.phase === "transcribing" ||
-        voiceInput.error !== null ||
-        voiceInput.empty) && (
+      {(voiceInput.error !== null || voiceInput.empty) && (
         <div
           className={`input-voice-status${
             voiceInput.error !== null ? " error" : ""
           }`}
           role={voiceInput.error !== null ? "alert" : "status"}
         >
-          {voiceInput.phase === "transcribing" && (
-            <span className="input-voice-label">
-              {t("chat.composer.voice.transcribing")}
-            </span>
-          )}
-          {voiceInput.phase === "idle" && voiceInput.error !== null && (
+          {voiceInput.error !== null && (
             <span className="input-voice-error">{voiceInput.error}</span>
           )}
-          {voiceInput.phase === "idle" &&
-            voiceInput.error === null &&
-            voiceInput.empty && (
-              <span className="input-voice-note">
-                {t("chat.composer.voice.empty")}
-              </span>
-            )}
+          {voiceInput.error === null && voiceInput.empty && (
+            <span className="input-voice-note">
+              {t("chat.composer.voice.empty")}
+            </span>
+          )}
         </div>
       )}
       {value.length > MAX_PROMPT_TEXT_LENGTH * 0.9 && (
