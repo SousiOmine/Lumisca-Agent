@@ -919,6 +919,71 @@ test("OpenDesign Go resolves its env API keys", async () => {
   }
 });
 
+const ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID = "routerplus-deepseek-pass";
+const ROUTERPLUS_DEEPSEEK_PASS_BASE_URL = "https://api.routerplus.com/v1";
+
+test("RouterPlus DeepSeek Pass is registered with its pass model", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID), true);
+
+  const provider = builtinProvider(ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID)!;
+  assertEquals(provider.id, ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID);
+  assertEquals(provider.name, "RouterPlus DeepSeek Pass");
+  assertEquals(provider.baseUrl, ROUTERPLUS_DEEPSEEK_PASS_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+  const models = provider.getModels();
+  assertEquals(models.length, 1);
+
+  const model = models[0]!;
+  assertEquals(model.id, "deepseek/deepseek-v4.1-flash-1214");
+  assertEquals(model.name, "DeepSeek V4.1 Flash 1214");
+  assertEquals(model.api, "openai-completions");
+  assertEquals(model.provider, ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID);
+  assertEquals(model.baseUrl, ROUTERPLUS_DEEPSEEK_PASS_BASE_URL);
+  assertEquals(model.reasoning, true);
+  assertEquals(model.input, ["text", "image"]);
+  assertEquals(model.cost, {
+    input: 0.3,
+    output: 1.2,
+    cacheRead: 0.006,
+    cacheWrite: 0,
+  });
+  assertEquals(model.contextWindow, 1048576);
+  assertEquals(model.maxTokens, 393216);
+  assertEquals(model.thinkingLevelMap, {
+    off: "none",
+    minimal: null,
+    low: "low",
+    medium: null,
+    high: "high",
+    xhigh: null,
+    max: "max",
+  });
+});
+
+test("RouterPlus DeepSeek Pass resolves its env API keys", async () => {
+  for (const [source, value] of [
+    ["ROUTERPLUS_API_KEY", "routerplus-env-key"],
+    ["TM_API_KEY", "tm-env-key"],
+  ] as const) {
+    const core = forTestingCore([], envOf({ [source]: value }));
+    try {
+      assertEquals(
+        await core.services.models.hasProviderAuth(
+          ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID,
+        ),
+        true,
+      );
+      const check = await core.services.models.checkAuth(
+        ROUTERPLUS_DEEPSEEK_PASS_PROVIDER_ID,
+      );
+      assertEquals(check?.source, source);
+    } finally {
+      core.close();
+    }
+  }
+});
+
 const BASETEN_PROVIDER_ID = "baseten";
 const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
 const CRUSOE_PROVIDER_ID = "crusoe";

@@ -46,6 +46,7 @@ const CHEAPER_INFERENCE_BASE_URL = "https://api.cheaperinference.com/v1";
 const OPENGATEWAY_BASE_URL = "https://apis.opengateway.ai/v1";
 const OPENKODO_BASE_URL = "https://api.openkodo.ai/v1";
 const SARASHINA_BASE_URL = "https://api.sarashina.ai/v1";
+const ROUTERPLUS_DEEPSEEK_PASS_BASE_URL = "https://api.routerplus.com/v1";
 
 // Visible text models with tool calling and a chat-completions endpoint, from
 // GET https://api.cheaperinference.com/public/models (2026-12-20).
@@ -2963,6 +2964,45 @@ export function openDesignGoProvider(): Provider {
   });
 }
 
+const ROUTERPLUS_DEEPSEEK_PASS_THINKING: ThinkingLevelMap = {
+  off: "none",
+  minimal: null,
+  low: "low",
+  medium: null,
+  high: "high",
+  xhigh: null,
+  max: "max",
+};
+
+/** RouterPlus DeepSeek Pass: the monthly pass's DeepSeek V4.1 Flash 1214 model
+ * on RouterPlus's OpenAI-compatible gateway. The pass covers this model only. */
+export function routerplusDeepSeekPassProvider(): Provider {
+  return buildProvider({
+    id: "routerplus-deepseek-pass",
+    name: "RouterPlus DeepSeek Pass",
+    baseUrl: ROUTERPLUS_DEEPSEEK_PASS_BASE_URL,
+    auth: envApiKeyAuth("RouterPlus API key", [
+      "ROUTERPLUS_API_KEY",
+      "TM_API_KEY",
+    ]),
+    models: [
+      {
+        id: "deepseek/deepseek-v4.1-flash-1214",
+        name: "DeepSeek V4.1 Flash 1214",
+        api: "openai-completions",
+        provider: "routerplus-deepseek-pass",
+        baseUrl: ROUTERPLUS_DEEPSEEK_PASS_BASE_URL,
+        reasoning: true,
+        input: ["text", "image"],
+        cost: costOf(0.3, 1.2, 0.006, 0),
+        contextWindow: 1048576,
+        maxTokens: 393216,
+        thinkingLevelMap: ROUTERPLUS_DEEPSEEK_PASS_THINKING,
+      },
+    ],
+  });
+}
+
 /** The built-in providers whose catalogs Lumisca ships itself because
  * models.dev does not list them yet. */
 export function directProviders(): Provider[] {
@@ -2972,5 +3012,6 @@ export function directProviders(): Provider[] {
     openKodoProvider(),
     sarashinaProvider(),
     openDesignGoProvider(),
+    routerplusDeepSeekPassProvider(),
   ];
 }
