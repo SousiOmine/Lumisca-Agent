@@ -1,11 +1,12 @@
 import { newestPreview } from "@lumisca/core/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api.ts";
-import type { StellaConversationState } from "../stella-state.ts";
+import type { EntryMatch, StellaConversationState } from "../stella-state.ts";
 import type {
   PendingFile,
   PendingImage,
   PromptUploader,
+  ReplyTarget,
   StellaAgent,
   StellaAgentSummary,
 } from "../types.ts";
@@ -61,6 +62,7 @@ export type StellaHook = {
     text: string,
     images?: PendingImage[],
     files?: PendingFile[],
+    replyTo?: ReplyTarget,
   ) => Promise<void>;
   /** Start one attached file's transfer to this conversation's agent. The
    * composer calls it when the file is picked; the prompt then names the id
@@ -89,7 +91,7 @@ export type StellaHook = {
   loadOlder: () => boolean;
   /** Read back until a search hit's entry is loaded, then report whether it
    * is in the conversation now (see useStellaConversation). */
-  loadOlderUntil: (key: string) => Promise<boolean>;
+  loadOlderUntil: (match: EntryMatch) => Promise<boolean>;
   /** Whether an older read is still in flight. */
   loadingOlder: boolean;
   /** Why the conversation could not be opened, or null. A failed prompt or

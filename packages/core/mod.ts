@@ -68,6 +68,8 @@ export type {
   NotificationKind,
   NotificationMessage,
   NotificationStatus,
+  ReplyReference,
+  ReplyTarget,
   TextContent,
   ToolCall,
 } from "./domain/message.ts";

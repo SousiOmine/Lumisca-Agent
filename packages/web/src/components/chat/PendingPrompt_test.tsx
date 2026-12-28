@@ -89,3 +89,32 @@ test("PendingPrompt: a stella prompt with a picture and a file draws both", () =
   assertStringIncludes(html, 'src="data:image/png;base64,AAAA"');
   assertStringIncludes(html, "log.txt");
 });
+
+test("PendingPrompt: a reply target is drawn above the words", () => {
+  const html = render({
+    text: "来週でお願いします",
+    images: [],
+    variant: "stella",
+    agentName: "Aide",
+    replyTo: {
+      role: "assistant",
+      timestamp: 1,
+      text: "納期は来週金曜日です。",
+    },
+  });
+  assertStringIncludes(html, "msg-reply-quote");
+  assertStringIncludes(html, "Aide");
+  assertStringIncludes(html, "納期は来週金曜日です。");
+  assertStringIncludes(html, "来週でお願いします");
+});
+
+test("PendingPrompt: an attachment-only reply target names what it carried", () => {
+  const html = render({
+    text: "これについて",
+    images: [],
+    variant: "stella",
+    replyTo: { role: "user", timestamp: 2, text: "" },
+  });
+  assertStringIncludes(html, "あなた");
+  assertStringIncludes(html, "添付ファイル");
+});

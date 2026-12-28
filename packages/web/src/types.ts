@@ -8,7 +8,7 @@
  * list is not repeated.
  */
 import type * as core from "@lumisca/core";
-import type { Message, ToolCall } from "@lumisca/core";
+import type { Message, ReplyTarget, ToolCall } from "@lumisca/core";
 import type { PendingQuestionLike } from "@lumisca/core/shared";
 
 /** Shared domain types; single source of truth in packages/core. */
@@ -44,6 +44,8 @@ export type {
   ProviderLoginMethod,
   ProviderLoginPrompt,
   ProviderLoginSnapshot,
+  ReplyReference,
+  ReplyTarget,
   SavedPrompt,
   SessionInfo,
   SkillInfo,
@@ -129,6 +131,8 @@ export interface PendingPrompt {
    * server entry's own files. Absent for code mode, which has none. */
   files?: PendingFile[];
   modeLabel?: string;
+  /** The message this prompt replies to (stella). */
+  replyTo?: ReplyTarget;
   /** Number of attachments the server message will carry: pictures in code
    * mode, files and pictures in stella. */
   attachments: number;

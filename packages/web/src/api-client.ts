@@ -1,5 +1,10 @@
 import { apiPath, enc, paths, stripDataUrlHeader } from "@lumisca/core/shared";
-import type { ModePrompt, PendingFile, PendingImage } from "./types.ts";
+import type {
+  ModePrompt,
+  PendingFile,
+  PendingImage,
+  ReplyTarget,
+} from "./types.ts";
 
 declare global {
   /** Embedded by the server when LUMISCA_TOKEN auth is enabled. */
@@ -468,9 +473,19 @@ export function promptBody(
   images?: PendingImage[],
   mode?: ModePrompt,
   files?: PendingFile[],
+  replyTo?: ReplyTarget,
 ) {
   return {
     text,
+    ...(replyTo === undefined
+      ? {}
+      : {
+          replyTo: {
+            role: replyTo.role,
+            timestamp: replyTo.timestamp,
+            text: replyTo.text,
+          },
+        }),
     ...(images && images.length > 0
       ? {
           images: images.map((image) => ({

@@ -1,10 +1,18 @@
 import {
+  entryMatchesReply,
+  replyNoticeOf,
+  replyTargetOf,
+} from "../agent/reply-context.ts";
+import {
   conversationEntriesOf,
   stellaEntriesOf,
   stellaEntryCursorOf,
 } from "../agent/stella-stream.ts";
-import type { AgentMessage } from "../domain/message.ts";
-
+import type {
+  AgentMessage,
+  ReplyReference,
+  ReplyTarget,
+} from "../domain/message.ts";
 import type { StellaEntry } from "../domain/stella-conversation.ts";
 import { CoreError } from "../errors.ts";
 import { readTranscriptPage } from "../session/transcript-pager.ts";
@@ -14,8 +22,11 @@ import {
   type WindowPage,
   type WindowQuery,
 } from "../session/transcript-window.ts";
+import { REPLY_TEXT_CHARS } from "../shared/content.ts";
 import type { ContextUsageSummary } from "../shared/context-usage.ts";
 import { summarizeContextUsage } from "../shared/context-usage.ts";
+import { stellaEntryText } from "../tools/history.ts";
+import { truncateHead } from "../tools/truncate.ts";
 import type { SessionServiceDeps } from "./session-deps.ts";
 
 type Deps = Pick<SessionServiceDeps, "messages" | "pool" | "sessions">;
@@ -117,6 +128,98 @@ export class SessionTranscript {
       }
     }
     return matches;
+  }
+
+  /** Resolve the message a prompt replies to, and the model-only block that
+   * names it. The reference is checked against this conversation's visible
+   * entries: a message from another conversation, a tool row or a rewind's
+   * deleted message resolves to undefined. */
+  resolveStellaReply(
+    id: string,
+    reference: ReplyReference,
+  ): { replyTo: ReplyTarget; notice: string } | undefined {
+    const agentId = this.mainAgentIdOf(id);
+    const rows = this.deps.messages.listBetween(agentId, {
+      from: reference.timestamp,
+      to: reference.timestamp,
+    });
+    const entries = conversationEntriesOf(rows.map((row) => row.message));
+    const tail = conversationEntriesOf(this.unpersistedTail(id)).filter(
+      (entry) => entry.timestamp === reference.timestamp,
+    );
+    const entry = [...entries, ...tail].find(
+      (candidate) =>
+        candidate.routine === undefined &&
+        entryMatchesReply(candidate, reference),
+    );
+    if (entry === undefined) return undefined;
+    const modelText = truncateHead(stellaEntryText(entry), REPLY_TEXT_CHARS);
+    return {
+      replyTo: replyTargetOf(entry),
+      notice: replyNoticeOf({
+        role: entry.role,
+        timestamp: entry.timestamp,
+        text: modelText.text,
+        ...(modelText.truncated ? { truncated: true } : {}),
+      }),
+    };
+  }
+
+  /** The conversation entries around one timestamp, in transcript order, up
+   * to `before` entries before the first entry at that instant and `after`
+   * after it. `found` is false when the conversation shows no entry there. */
+  stellaEntriesAround(
+    id: string,
+    anchor: number,
+    before: number,
+    after: number,
+  ): { entries: StellaEntry[]; found: boolean } {
+    const agentId = this.mainAgentIdOf(id);
+    const tail = conversationEntriesOf(this.unpersistedTail(id));
+    const pos = this.deps.messages.positionOf(
+      agentId,
+      (row) =>
+        row.timestamp === anchor && stellaEntriesOf(row.message).length > 0,
+      "conversation",
+      anchor,
+    );
+    if (pos !== undefined) {
+      const total = this.deps.messages.count(agentId, "conversation");
+      const end = pos + after + 1;
+      const rows = this.deps.messages.listWindow(agentId, {
+        beforeIndex: end >= total ? null : end,
+        limit: before + after + 1,
+        rows: "conversation",
+      });
+      const entries = conversationEntriesOf(rows.map((row) => row.message));
+      const center = entries.findIndex((entry) => entry.timestamp === anchor);
+      if (center !== -1) {
+        return {
+          found: true,
+          entries: entries.slice(
+            Math.max(0, center - before),
+            center + after + 1,
+          ),
+        };
+      }
+    }
+    if (tail.some((entry) => entry.timestamp === anchor)) {
+      const rows = this.deps.messages.listWindow(agentId, {
+        beforeIndex: null,
+        limit: before + after + 1,
+        rows: "conversation",
+      });
+      const stored = conversationEntriesOf(rows.map((row) => row.message));
+      const all = stored.concat(tail);
+      const center = all.findIndex((entry) => entry.timestamp === anchor);
+      if (center !== -1) {
+        return {
+          found: true,
+          entries: all.slice(Math.max(0, center - before), center + after + 1),
+        };
+      }
+    }
+    return { found: false, entries: [] };
   }
 
   /** The stored page of a conversation, before the live tail.

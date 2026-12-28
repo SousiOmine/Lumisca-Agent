@@ -7,7 +7,11 @@ import type { CompactionResult } from "../ai/context-compaction.ts";
 import type { ContextProvider } from "../ai/context-providers.ts";
 import type { StreamFn } from "../ai/transport.ts";
 import type { ClientEvent } from "../domain/event.ts";
-import type { AgentMessage, ImageContent } from "../domain/message.ts";
+import type {
+  AgentMessage,
+  ImageContent,
+  ReplyTarget,
+} from "../domain/message.ts";
 import type { ModePrompt } from "../domain/mode-message.ts";
 import type { Api } from "../domain/model.ts";
 import type { McpAttachment } from "../mcp/attachment.ts";
@@ -581,6 +585,7 @@ export class SessionAgent {
     modelOnly?: string,
     prepare?: () => Promise<void>,
     abandon?: () => void,
+    replyTo?: ReplyTarget,
   ): void {
     this.runs.promptWhileRunning(
       text,
@@ -591,6 +596,7 @@ export class SessionAgent {
       modelOnly,
       prepare,
       abandon,
+      replyTo,
     );
   }
 

@@ -4,8 +4,10 @@ import {
   applyStellaEvent,
   emptyStellaState,
   entryKey,
+  entryMatchesReplyTarget,
   prependOlderEntries,
   readBackToEntry,
+  replyTargetOfEntry,
   type StellaConversationState,
   stellaEntryMatchesPending,
   stellaStateOf,
@@ -900,4 +902,48 @@ test("stellaEntryMatchesPending: an older entry is never the echo", () => {
     stellaEntryMatchesPending(pending, { ...old, timestamp: 11 }),
     true,
   );
+});
+
+test("replyTargetOfEntry: keeps the words up to the reply bound", () => {
+  const short = entry("assistant", "了解しました", 10);
+  assertEquals(replyTargetOfEntry(short), {
+    role: "assistant",
+    timestamp: 10,
+    text: "了解しました",
+  });
+  const long = entry("user", "あ".repeat(1005), 20);
+  const target = replyTargetOfEntry(long);
+  assertEquals(target.text.length, 1000);
+  assertEquals(target.truncated, true);
+});
+
+test("entryMatchesReplyTarget: role, timestamp and text prefix identify the target", () => {
+  const target = entry("assistant", "了解しました。明日にします。", 30);
+  const ref = { role: "assistant" as const, timestamp: 30, text: "了解" };
+  assertEquals(entryMatchesReplyTarget(target, ref), true);
+  assertEquals(
+    entryMatchesReplyTarget(target, { ...ref, role: "user" }),
+    false,
+  );
+  assertEquals(
+    entryMatchesReplyTarget(target, { ...ref, timestamp: 31 }),
+    false,
+  );
+  assertEquals(
+    entryMatchesReplyTarget(target, { ...ref, text: "承知" }),
+    false,
+  );
+});
+
+test("readBackToEntry: accepts a predicate as well as a key", async () => {
+  const start = { entries: [entry("user", "今の文", 20)], older: "cursor" };
+  const page = { entries: [entry("assistant", "昔の文", 10)], older: null };
+  const found = await readBackToEntry(
+    start,
+    (candidate) => candidate.text === "昔の文",
+    () => Promise.resolve(page),
+    () => {},
+    3,
+  );
+  assertEquals(found, true);
 });

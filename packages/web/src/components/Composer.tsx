@@ -133,6 +133,10 @@ interface ComposerProps {
   /** Offer voice input when the field has no content (an ASR model is set
    * and nothing else stops the send). False/omitted keeps the send button. */
   voice?: boolean;
+  /** A row above the field (stella's reply target). */
+  replyBar?: ReactNode;
+  /** Bumped when the field should take focus (choosing a reply target). */
+  focusToken?: number;
 }
 
 /** Shared chat input: textarea + model picker + submit, in one rounded box.
@@ -174,6 +178,8 @@ export function Composer({
   sharing = false,
   visible = true,
   voice = false,
+  replyBar,
+  focusToken,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -192,6 +198,9 @@ export function Composer({
     }
     wasVisible.current = visible;
   }, [autoFocus, visible]);
+  useEffect(() => {
+    if (focusToken !== undefined) textareaRef.current?.focus();
+  }, [focusToken]);
   /** Message lookup of the app language (the composer's own labels). */
   const t = useT();
   const sendShortcut = useSendShortcut();
@@ -354,6 +363,7 @@ export function Composer({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {replyBar}
       <ComposerAttachments
         error={attachments.error}
         files={files}

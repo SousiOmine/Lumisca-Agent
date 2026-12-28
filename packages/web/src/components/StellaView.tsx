@@ -16,7 +16,10 @@ import { usePresence } from "../hooks/usePresence.ts";
 import { useT } from "../i18n.ts";
 import { inDesktopShell } from "../shell.ts";
 import {
+  type EntryMatch,
   entryKey,
+  entryMatchesReplyTarget,
+  replyTargetOfEntry,
   type StellaConversationState,
   stellaEntryMatchesPending,
 } from "../stella-state.ts";
@@ -29,12 +32,15 @@ import type {
   PendingImage,
   PendingPrompt,
   PromptUploader,
+  ReplyTarget,
   StellaAgentSummary,
+  StellaEntry,
   StellaStatus,
 } from "../types.ts";
 import { Composer } from "./Composer.tsx";
 import { LoadingSkeleton } from "./LoadingSkeleton.tsx";
 import { StellaPane } from "./StellaPane.tsx";
+import { ReplyComposeBar } from "./stella/ReplyQuote.tsx";
 import { ShareFolderDialog } from "./stella/ShareFolderDialog.tsx";
 import { StellaSearchBar } from "./stella/StellaSearchBar.tsx";
 import { StellaTranscript } from "./stella/StellaTranscript.tsx";
@@ -89,6 +95,7 @@ interface StellaViewProps {
     text: string,
     images: PendingImage[],
     files: PendingFile[],
+    replyTo?: ReplyTarget,
   ) => Promise<void>;
   onAbort: () => void;
   /** Switch an agent back on. The conversation draws this beside the
@@ -103,7 +110,7 @@ interface StellaViewProps {
   /** Read back until a search hit's entry is loaded. A conversation holds one
    * window while search reads the whole history, so a hit can name a message
    * the transcript has not drawn; this is how the jump reaches it. */
-  onLoadOlderUntil: (key: string) => Promise<boolean>;
+  onLoadOlderUntil: (match: EntryMatch) => Promise<boolean>;
   /** Whether an older read is still in flight. */
   loadingOlder: boolean;
   /** The user answered a pending ask (an ACP permission request). */
@@ -203,6 +210,10 @@ export function StellaView({
   // The prompt just sent, drawn at the tail until its server entry arrives.
   const [pending, setPending] = useState<PendingPrompt | null>(null);
   const pendingRef = useRef<PendingPrompt | null>(null);
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  const [focusToken, setFocusToken] = useState(0);
+  const entriesRef = useRef<StellaEntry[]>([]);
+  entriesRef.current = conversation?.entries ?? [];
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -240,6 +251,7 @@ export function StellaView({
     if (pendingAgentRef.current === id) return;
     pendingAgentRef.current = id;
     if (pendingRef.current !== null) clearPending();
+    setReplyTarget(null);
   }, [agent?.id]);
   const pendingMatched =
     pending !== null &&
@@ -375,6 +387,36 @@ export function StellaView({
   const reduceMotion = useReducedMotion();
   const pane = usePresence(showScreen, { instant: reduceMotion });
 
+  /** Make one message the reply target and put the caret in the field, the
+   * way a message app does when its reply is chosen. */
+  const handleReply = (entry: StellaEntry) => {
+    setReplyTarget(replyTargetOfEntry(entry));
+    setFocusToken((token) => token + 1);
+  };
+
+  /** Scroll to the message a reply points at, reading older pages when it
+   * is not in the loaded window yet. */
+  const jumpToReplyTarget = async (target: ReplyTarget): Promise<void> => {
+    const locate = (): boolean => {
+      const entry = entriesRef.current.find((candidate) =>
+        entryMatchesReplyTarget(candidate, target),
+      );
+      return entry === undefined ? false : scrollToEntry(entryKey(entry));
+    };
+    if (locate()) return;
+    if (
+      !(await onLoadOlderUntil((entry) =>
+        entryMatchesReplyTarget(entry, target),
+      ))
+    ) {
+      return;
+    }
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      await nextFrame();
+      if (locate()) return;
+    }
+  };
+
   /** Draw the prompt at the tail, clear what leaves the composer, and send
    * it. A failure takes the row back and restores the draft when the prompt
    * came from the composer (a card's answer has no draft to restore); the
@@ -384,6 +426,7 @@ export function StellaView({
     pendingImages: PendingImage[],
     pendingFiles: PendingFile[],
     restore: string | null,
+    reply: ReplyTarget | null = null,
   ) => {
     // An image alone is a prompt (the model can look at it and answer), the
     // same rule the server applies to the body it receives.
@@ -405,6 +448,7 @@ export function StellaView({
       text,
       images: pendingImages,
       files: pendingFiles,
+      ...(reply === null ? {} : { replyTo: reply }),
       attachments: pendingImages.length + pendingFiles.length,
       knownKeys: new Set(conversation.entries.map(entryKey)),
       since: latestTimestamp(conversation.entries),
@@ -420,14 +464,18 @@ export function StellaView({
         current.filter((image) => !pendingImages.includes(image)),
       );
       onFilesChange([]);
+      if (reply !== null) setReplyTarget(null);
     }
     void (async () => {
       try {
-        await onPrompt(text, pendingImages, pendingFiles);
+        await onPrompt(text, pendingImages, pendingFiles, reply ?? undefined);
       } catch {
         if (pendingRef.current?.id !== optimistic.id) return;
         clearPending();
         if (restore === null) return;
+        if (reply !== null) {
+          setReplyTarget((current) => current ?? reply);
+        }
         // Words and files added while the request was in flight are a newer
         // draft: put the failed prompt back only when the field is empty and
         // merge the attachments around what is there now.
@@ -460,7 +508,7 @@ export function StellaView({
     ) {
       return;
     }
-    sendPrompt(text, images, files, input);
+    sendPrompt(text, images, files, input, replyTarget);
   };
 
   const onComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -475,6 +523,7 @@ export function StellaView({
    * prompt can be sent without retyping it. */
   const handleRewind = async (timestamp: number, text: string) => {
     await onRewind(timestamp);
+    setReplyTarget(null);
     onInputChange(text);
   };
 
@@ -536,6 +585,7 @@ export function StellaView({
           <StellaTranscript
             conversation={conversation}
             pending={pendingVisible ? (pending ?? undefined) : undefined}
+            agentName={agent?.name ?? ""}
             visualBase={visualBase}
             attachBase={attachBase}
             uploadBase={uploadBase}
@@ -543,6 +593,8 @@ export function StellaView({
             // rewrite a transcript the server refuses to open, and a card's
             // answer would be a message nobody can send.
             onRewind={disabled ? undefined : handleRewind}
+            onReply={disabled ? undefined : handleReply}
+            onJumpToReply={(target) => void jumpToReplyTarget(target)}
             onSend={
               disabled
                 ? undefined
@@ -629,10 +681,22 @@ export function StellaView({
               value={input}
               onChange={onInputChange}
               onKeyDown={onComposerKeyDown}
+              replyBar={
+                replyTarget === null ? undefined : (
+                  <ReplyComposeBar
+                    replyTo={replyTarget}
+                    agentName={agent?.name ?? ""}
+                    onCancel={() => setReplyTarget(null)}
+                  />
+                )
+              }
+              focusToken={focusToken}
               placeholder={
                 agent === null
                   ? t("chat.stella.noAgent")
-                  : t("chat.stella.placeholder")
+                  : replyTarget === null
+                    ? t("chat.stella.placeholder")
+                    : t("chat.message.reply.placeholder")
               }
               // No model line here. A stella conversation is one ongoing
               // chat, so its model belongs to the AGENT and is set once in the

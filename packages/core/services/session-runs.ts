@@ -1,4 +1,4 @@
-import type { ImageContent } from "../domain/message.ts";
+import type { ImageContent, ReplyTarget } from "../domain/message.ts";
 
 import type { ModePrompt } from "../domain/mode-message.ts";
 import type { AskAnswer, PromptFileRef } from "../shared/mod.ts";
@@ -30,6 +30,8 @@ export class SessionRuns {
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
     abandon?: () => void,
+    modelOnly?: string,
+    replyTo?: ReplyTarget,
   ): void {
     const agent = this.deps.pool.require(id);
     this.deps.sessions.touch(id);
@@ -39,9 +41,10 @@ export class SessionRuns {
       mode,
       undefined,
       files,
-      undefined,
+      modelOnly,
       prepare,
       abandon,
+      replyTo,
     );
   }
 

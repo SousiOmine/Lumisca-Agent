@@ -1,6 +1,7 @@
 import type { SessionPool } from "../agent/pool.ts";
 import { conversationEntriesOf } from "../agent/stella-stream.ts";
 import type { SessionInfo } from "../domain/session.ts";
+import type { StellaEntry } from "../domain/stella-conversation.ts";
 import type { Workspace } from "../domain/workspace.ts";
 import { CoreError } from "../errors.ts";
 import type { RoutineRepo } from "../routine/repo.ts";
@@ -91,6 +92,13 @@ export class StellaMachineService {
         provider?: string,
         modelId?: string,
       ): Promise<{ provider: string; modelId: string }>;
+      /** Entries around one message timestamp (history_search's around). */
+      stellaEntriesAround(
+        sessionId: string,
+        anchor: number,
+        before: number,
+        after: number,
+      ): { entries: StellaEntry[]; found: boolean };
       createStellaAgent(input: {
         name: string;
         role: string;
@@ -564,6 +572,8 @@ export class StellaMachineService {
               .listBetween(session.mainAgentId, window)
               .map((row) => row.message),
           ),
+        around: (anchor, before, after) =>
+          this.deps.stellaEntriesAround(session.id, anchor, before, after),
       }),
       // The identity belongs to this agent: the tool reads and writes it,
       // and the system prompt carries the written text from the next

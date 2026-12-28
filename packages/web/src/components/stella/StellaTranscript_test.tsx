@@ -16,6 +16,7 @@ import { StellaTranscript } from "./StellaTranscript.tsx";
 function render(
   state: Partial<StellaConversationState>,
   pending?: PendingPrompt,
+  extra: Record<string, unknown> = {},
 ): string {
   initLocale("ja");
   return renderToString(
@@ -34,6 +35,7 @@ function render(
       onDeclineShare: () => Promise.resolve(),
       onLoadOlder: () => false,
       loadingOlder: false,
+      ...extra,
     }),
   );
 }
@@ -513,4 +515,33 @@ test("StellaTranscript: a pending file-only prompt is drawn, not the empty note"
   assertStringIncludes(html, "data-pending");
   // The empty-conversation note must not sit beside the prompt.
   assertEquals(html.includes("stella-loading"), false, html);
+});
+
+test("StellaTranscript: a reply shows the quoted target above the words", () => {
+  const html = render(
+    {
+      entries: [
+        {
+          role: "user",
+          text: "来週でお願いします。",
+          segments: [{ type: "text", text: "来週でお願いします。" }],
+          attachments: [],
+          files: [],
+          replyTo: {
+            role: "assistant",
+            timestamp: 1,
+            text: "納期は来週金曜日を予定しています。",
+          },
+          timestamp: 2,
+        },
+      ],
+    },
+    undefined,
+    { agentName: "Aide", onReply: () => {} },
+  );
+  assertStringIncludes(html, "msg-reply-quote");
+  assertStringIncludes(html, "Aide");
+  assertStringIncludes(html, "納期は来週金曜日を予定しています。");
+  assertStringIncludes(html, "来週でお願いします。");
+  assertStringIncludes(html, 'aria-label="返信"');
 });

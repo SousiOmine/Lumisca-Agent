@@ -432,13 +432,33 @@ export function stellaRoutes(
    * accepted on one and silently dropped on the other. */
   app.post(routePath(paths.conversationPrompt), async (c) => {
     const body = await parseBody<PromptBody>(c);
-    const { text, images, uploads } = parsePromptBody(body ?? {});
+    const {
+      text,
+      images,
+      uploads,
+      replyTo: replyRef,
+    } = parsePromptBody(body ?? {});
     const agentId = c.req.param("agentId");
     // Refused BEFORE anything is written into the machine or started: a
     // disabled agent has no run to send to, and the preparation below would
     // bring the whole machine up for a message nobody can deliver.
     requireEnabledAgent(core, agentId);
     const session = requireConversation(core, agentId);
+    // The message being answered is resolved against this conversation's
+    // visible entries before anything is written or announced: a reference
+    // to a deleted or foreign message is the request's fault, not the
+    // run's. The snapshot kept on the prompt and the model-only notice are
+    // built here, from one lookup, so the screen and the model agree.
+    const reply =
+      replyRef === undefined
+        ? undefined
+        : core.resolveStellaReply(session.id, replyRef);
+    if (replyRef !== undefined && reply === undefined) {
+      throw new AppError(
+        "The message being replied to is no longer in this conversation",
+        400,
+      );
+    }
     // Pictures and files take one path: both end up in the machine and the
     // model is told their paths. A picture kept as a byte block in the message
     // would put it in the database for the life of the conversation, and a
@@ -484,6 +504,8 @@ export function stellaRoutes(
         // closed session all leave the thumbnail read waiting: this releases
         // it (see SessionAssets.resolvePromptUpload).
         () => pictures?.abandon?.(),
+        reply?.notice,
+        reply?.replyTo,
       );
     } catch (error) {
       // startPrompt can refuse before anything is announced (the session is

@@ -148,6 +148,7 @@ export {
   MAX_PROMPT_TEXT_LENGTH,
   PROMPT_UPLOAD_CHUNK_BYTES,
   PROMPT_UPLOAD_CHUNK_HEADER,
+  REPLY_TEXT_CHARS,
   stripDataUrlHeader,
   toDataUrl,
 } from "./content.ts";

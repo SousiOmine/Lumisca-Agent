@@ -358,6 +358,8 @@ export function createApp(
           sessions.readStellaConversationFromStore(sessionId, query),
         searchStellaConversation: (sessionId, query, limit) =>
           sessions.searchStellaConversation(sessionId, query, limit),
+        resolveStellaReply: (sessionId, reference) =>
+          sessions.resolveStellaReply(sessionId, reference),
         getPendingQuestions: (sessionId) =>
           sessions.getPendingQuestions(sessionId),
         getPendingHandover: (sessionId) =>
@@ -392,7 +394,17 @@ export function createApp(
         getAgent: (sessionId) => sessions.getAgent(sessionId),
         getStellaAgent: (id) => core.services.stellaAgents.getStellaAgent(id),
         openSession: (sessionId) => sessions.openSession(sessionId),
-        startPrompt: (sessionId, text, images, mode, files, prepare, abandon) =>
+        startPrompt: (
+          sessionId,
+          text,
+          images,
+          mode,
+          files,
+          prepare,
+          abandon,
+          modelOnly,
+          replyTo,
+        ) =>
           sessions.startPrompt(
             sessionId,
             text,
@@ -401,6 +413,8 @@ export function createApp(
             files,
             prepare,
             abandon,
+            modelOnly,
+            replyTo,
           ),
         planPromptImages: (sessionId, uploads) =>
           sessions.planPromptImages(sessionId, uploads),

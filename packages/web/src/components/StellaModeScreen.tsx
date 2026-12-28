@@ -152,8 +152,8 @@ export function StellaModeScreen({
         files={files}
         onFilesChange={onFilesChange}
         onUploadFile={stella.uploadFile}
-        onPrompt={(text, promptImages, promptFiles) =>
-          stella.prompt(text, promptImages, promptFiles)
+        onPrompt={(text, promptImages, promptFiles, replyTo) =>
+          stella.prompt(text, promptImages, promptFiles, replyTo)
         }
         onAbort={() => stella.abort()}
         onAnswer={(toolCallId, answers) => stella.answer(toolCallId, answers)}

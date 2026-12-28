@@ -23,6 +23,7 @@ import {
 } from "../stella-conversation-cache.ts";
 import {
   applyStellaEvent,
+  type EntryMatch,
   prependOlderEntries,
   readBackToEntry,
   type StellaConversationState,
@@ -34,6 +35,7 @@ import type {
   PendingImage,
   PromptUploader,
   PromptUploadHandle,
+  ReplyTarget,
   StellaEvent,
 } from "../types.ts";
 import { readOlderPage } from "./readOlderPage.ts";
@@ -84,6 +86,7 @@ export type StellaConversationHook = {
     text: string,
     images?: PendingImage[],
     files?: PendingFile[],
+    replyTo?: ReplyTarget,
   ) => Promise<void>;
   uploadFile: PromptUploader;
   abort: () => void;
@@ -102,7 +105,7 @@ export type StellaConversationHook = {
    * search hit can name an entry the transcript has not drawn (the window is
    * 40 entries, the search reads the whole history); jumping there reads the
    * pages between. True when the entry is now in the conversation. */
-  loadOlderUntil: (key: string) => Promise<boolean>;
+  loadOlderUntil: (match: EntryMatch) => Promise<boolean>;
   loadingOlder: boolean;
   /** The open is in flight (the server starts the machine on it). */
   loading: boolean;
@@ -415,6 +418,7 @@ export function useStellaConversation(
       text: string,
       images?: PendingImage[],
       files?: PendingFile[],
+      replyTo?: ReplyTarget,
     ): Promise<void> => {
       const agentId = requireAgent();
       // The failure is the CONVERSATION's, not the hook's: a send that
@@ -423,7 +427,7 @@ export function useStellaConversation(
       // throw away the history the user retries from. It is rethrown as
       // well, so the composer can put the text back (see ChatView.submit).
       try {
-        await stellaApi.prompt(agentId, text, images, files);
+        await stellaApi.prompt(agentId, text, images, files, replyTo);
       } catch (failure) {
         // The state in hand may still be the previous agent's: a cached copy
         // is on screen, and the read that replaces it is in flight. The
@@ -696,7 +700,7 @@ export function useStellaConversation(
 
   /** Read back until a search hit is loaded (see StellaConversationHook). */
   const loadOlderUntil = useCallback(
-    async (key: string): Promise<boolean> => {
+    async (match: EntryMatch): Promise<boolean> => {
       const agentId = activeAgentId;
       const start = conversationRef.current;
       if (
@@ -711,7 +715,7 @@ export function useStellaConversation(
       try {
         return await readBackToEntry(
           start,
-          key,
+          match,
           (older) =>
             stellaApi.getSnapshot(agentId, {
               older,

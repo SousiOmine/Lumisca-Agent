@@ -63,6 +63,12 @@ export const DEFAULT_HISTORY_LIMIT = 10;
 /** Most messages one call returns. */
 export const MAX_HISTORY_LIMIT = 100;
 
+/** Messages returned on each side of an `around` anchor when none is named. */
+export const DEFAULT_AROUND_COUNT = 3;
+
+/** Most messages one `around` call includes on either side. */
+export const MAX_AROUND_COUNT = 10;
+
 /** Characters kept of one message's body. */
 const MAX_MESSAGE_CHARS = 1_000;
 
@@ -90,6 +96,9 @@ const historySchema: SchemaObject<{
   from: SchemaOptional<SchemaString>;
   to: SchemaOptional<SchemaString>;
   limit: SchemaOptional<SchemaInteger>;
+  around: SchemaOptional<SchemaInteger>;
+  before: SchemaOptional<SchemaInteger>;
+  after: SchemaOptional<SchemaInteger>;
 }> = object({
   query: optional(
     string(
@@ -116,6 +125,26 @@ const historySchema: SchemaObject<{
         `${DEFAULT_HISTORY_LIMIT}, max ${MAX_HISTORY_LIMIT}).`,
     ),
   ),
+  around: optional(
+    integer(
+      "Timestamp of a message (epoch ms). Returns that message and the " +
+        "messages around it in transcript order. The [Replying to] block " +
+        "of a prompt shows the timestamp. Do not combine it with query, " +
+        "from or to.",
+    ),
+  ),
+  before: optional(
+    integer(
+      `With around: how many earlier messages to include (default ` +
+        `${DEFAULT_AROUND_COUNT}, max ${MAX_AROUND_COUNT}).`,
+    ),
+  ),
+  after: optional(
+    integer(
+      `With around: how many later messages to include (default ` +
+        `${DEFAULT_AROUND_COUNT}, max ${MAX_AROUND_COUNT}).`,
+    ),
+  ),
 });
 
 export interface HistorySearchTarget {
@@ -123,6 +152,13 @@ export interface HistorySearchTarget {
    * oldest first. Read from the store rather than from the model's view —
    * the turns a checkpoint replaced are exactly what this tool is for. */
   entries(window: MessageWindow): StellaEntry[];
+  /** Entries around one message timestamp, in transcript order. Optional so
+   * a caller that only searches by words keeps working. */
+  around?(
+    anchor: number,
+    before: number,
+    after: number,
+  ): { entries: StellaEntry[]; found: boolean };
 }
 
 /** Build the tool that searches this conversation's saved history. */
@@ -143,9 +179,60 @@ export function createHistorySearchTool(
       "by date (YYYY-MM-DD, local time, both inclusive); omit the query to " +
       "list what happened in it. Returns the newest matching messages " +
       `(default ${DEFAULT_HISTORY_LIMIT}, max ${MAX_HISTORY_LIMIT}); a ` +
-      "result that would be too long is cut and says so.",
+      "result that would be too long is cut and says so. `around` takes the " +
+      "timestamp of a message (the [Replying to] block of a prompt shows " +
+      "one) and returns that message with the messages around it: `before` " +
+      "and `after` entries, default 3 each, max 10. Do not combine around " +
+      "with query, from or to.",
     parameters: historySchema,
     execute: (_toolCallId, params): Promise<ToolResult> => {
+      if (params.around !== undefined) {
+        const anchor = params.around;
+        if (!Number.isSafeInteger(anchor) || anchor < 0) {
+          throw new CoreError(
+            `around must be a message timestamp (non-negative integer), got ${anchor}`,
+            "invalid",
+          );
+        }
+        const hasQuery = termsOf(params.query ?? "").length > 0;
+        if (
+          hasQuery ||
+          cleanDay(params.from) !== null ||
+          cleanDay(params.to) !== null
+        ) {
+          throw new CoreError(
+            "around cannot be combined with query, from or to",
+            "invalid",
+          );
+        }
+        const before = requireIntegerInRange(
+          "before",
+          params.before ?? DEFAULT_AROUND_COUNT,
+          0,
+          MAX_AROUND_COUNT,
+        );
+        const after = requireIntegerInRange(
+          "after",
+          params.after ?? DEFAULT_AROUND_COUNT,
+          0,
+          MAX_AROUND_COUNT,
+        );
+        const around = target.around?.(anchor, before, after) ?? {
+          entries: [],
+          found: false,
+        };
+        return Promise.resolve({
+          content: [{ type: "text", text: renderAround(anchor, around) }],
+          details: {
+            around: anchor,
+            found: around.found,
+            shown: around.entries.length,
+          },
+        });
+      }
+      if (params.before !== undefined || params.after !== undefined) {
+        throw new CoreError("before and after require around", "invalid");
+      }
       const limit = requireIntegerInRange(
         "limit",
         params.limit ?? DEFAULT_HISTORY_LIMIT,
@@ -216,6 +303,27 @@ function render(input: {
   }
   lines.push("", blocks.join("\n\n"));
   return lines.join("\n");
+}
+
+/** The body of an `around` answer: the target and its neighbours, in
+ * transcript order, or the sentence that says nothing was found there. */
+function renderAround(
+  anchor: number,
+  result: { entries: readonly StellaEntry[]; found: boolean },
+): string {
+  if (!result.found) {
+    return (
+      `No message was found at ${formatTime(anchor)} ` +
+      `(timestamp ${anchor}) in this conversation. ` +
+      "Use from/to or query to search by date or words."
+    );
+  }
+  const blocks = result.entries.map((entry) => formatEntry(entry));
+  return [
+    `Messages around ${formatTime(anchor)} (timestamp ${anchor}):`,
+    "",
+    blocks.join("\n\n"),
+  ].join("\n");
 }
 
 /** What the model reads when nothing matched: it has no "close enough" mode,

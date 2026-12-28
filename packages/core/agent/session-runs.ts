@@ -14,7 +14,11 @@ import type { Agent } from "../ai/agent.ts";
 import type { NotificationPayload } from "../ai/notification.ts";
 import { notificationMessage } from "../ai/notification.ts";
 import type { ClientEvent } from "../domain/event.ts";
-import type { AgentMessage, ImageContent } from "../domain/message.ts";
+import type {
+  AgentMessage,
+  ImageContent,
+  ReplyTarget,
+} from "../domain/message.ts";
 import type { ModePrompt } from "../domain/mode-message.ts";
 import { errorMessage } from "../errors.ts";
 import type { PromptFileRef } from "../shared/mod.ts";
@@ -202,6 +206,7 @@ export class SessionRuns {
     modelOnly?: string,
     prepare?: () => Promise<void>,
     abandon?: () => void,
+    replyTo?: ReplyTarget,
   ): void {
     const host = this.host;
     // The first prompt of a session names it, whichever path delivered it.
@@ -220,6 +225,7 @@ export class SessionRuns {
         ...(routine !== undefined ? { routine } : {}),
         ...(files !== undefined ? { files } : {}),
         ...(modelOnly !== undefined ? { modelOnly } : {}),
+        ...(replyTo !== undefined ? { replyTo } : {}),
       },
       host.agent.nextTimestamp(),
     );

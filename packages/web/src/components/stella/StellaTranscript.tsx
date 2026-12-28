@@ -1,5 +1,5 @@
 import { Fragment } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { formatDaySeparator, startOfDay } from "../../format.ts";
 import type { TranscriptPositionStore } from "../../hooks/transcript-positions.ts";
 import { useArrivals } from "../../hooks/useArrivals.ts";
@@ -13,6 +13,8 @@ import {
 import type {
   AskAnswer,
   PendingPrompt as PendingPromptData,
+  ReplyTarget,
+  StellaEntry,
 } from "../../types.ts";
 import { AppCard } from "../chat/AppCard.tsx";
 import { PendingPrompt } from "../chat/PendingPrompt.tsx";
@@ -23,6 +25,7 @@ import { QuestionPanel } from "../QuestionPanel.tsx";
 import { EnvRequestCard } from "./EnvRequestCard.tsx";
 import { ShareRequestCard } from "./ShareRequestCard.tsx";
 import { StellaMessage } from "./StellaMessage.tsx";
+import { StellaMessageMenu } from "./StellaMessageMenu.tsx";
 
 /**
  * A stella conversation: the user's words and the messages the agent sent,
@@ -40,11 +43,14 @@ import { StellaMessage } from "./StellaMessage.tsx";
 export function StellaTranscript({
   conversation,
   pending,
+  agentName = "",
   visualBase,
   attachBase,
   uploadBase,
   onRewind,
   onSend,
+  onReply,
+  onJumpToReply,
   onAnswer,
   onProvideEnv,
   onDeclineEnv,
@@ -60,6 +66,8 @@ export function StellaTranscript({
   conversation: StellaConversationState;
   /** A prompt sent whose server entry has not arrived yet. */
   pending?: PendingPromptData;
+  /** The agent's name, for quoting its messages in a reply. */
+  agentName?: string;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -75,6 +83,11 @@ export function StellaTranscript({
   /** Send a card's answer as the user's next message. Omitted for the same
    * reason: the card is history, and its choices are drawn inert. */
   onSend?: (text: string) => void;
+  /** Make this message the reply target. Omitted in a read-only
+   * conversation. */
+  onReply?: (entry: StellaEntry) => void;
+  /** Jump to the message a reply points at. */
+  onJumpToReply?: (target: ReplyTarget) => void;
   /** The user answered a pending ask (an ACP permission request): the answer
    * goes to the blocked run, and the card disappears when the server says
    * so. */
@@ -115,6 +128,11 @@ export function StellaTranscript({
   // and keeps the entry the reader was looking at in place.
   const t = useT();
   const locale = useLocale();
+  const [menu, setMenu] = useState<{
+    entry: StellaEntry;
+    x: number;
+    y: number;
+  } | null>(null);
   // The prompt a routine ran is not drawn (see transcriptEntries). Everything
   // below derives from the drawn list, not from the state: a hidden row would
   // otherwise open a day separator above nothing, break the avatar runs, and
@@ -196,11 +214,17 @@ export function StellaTranscript({
                   entering={entering.has(key)}
                   entryKeyAttr={key}
                   highlighted={highlightedKey === key}
+                  agentName={agentName}
                   visualBase={visualBase}
                   attachBase={attachBase}
                   uploadBase={uploadBase}
                   onRewind={onRewind}
                   onSend={onSend}
+                  onReply={onReply}
+                  onOpenMenu={(target, x, y) =>
+                    setMenu({ entry: target, x, y })
+                  }
+                  onJumpToReply={onJumpToReply}
                 />
               </Fragment>
             );
@@ -211,6 +235,8 @@ export function StellaTranscript({
               text={pending.text}
               images={pending.images}
               files={pending.files ?? []}
+              replyTo={pending.replyTo}
+              agentName={agentName}
               variant="stella"
             />
           )}
@@ -313,6 +339,18 @@ export function StellaTranscript({
         </div>
       </div>
       <ScrollToBottomButton open={scrolledUp} onClick={scrollToBottom} />
+      {menu !== null && (
+        <StellaMessageMenu
+          entry={menu.entry}
+          x={menu.x}
+          y={menu.y}
+          canReply={onReply !== undefined}
+          canRewind={onRewind !== undefined && menu.entry.role === "user"}
+          onReply={(entry) => onReply?.(entry)}
+          onRewind={(entry) => onRewind?.(entry.timestamp, entry.text)}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

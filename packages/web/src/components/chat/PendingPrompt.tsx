@@ -6,7 +6,8 @@
 
 import { formatAttachmentSize } from "@lumisca/core/shared";
 import { IconArrowBackUp, IconClipboard, IconFile } from "@tabler/icons-preact";
-import type { PendingFile, PendingImage } from "../../types.ts";
+import type { PendingFile, PendingImage, ReplyTarget } from "../../types.ts";
+import { ReplyQuote } from "../stella/ReplyQuote.tsx";
 import {
   type AttachmentView,
   MessageAttachments,
@@ -17,12 +18,16 @@ export function PendingPrompt({
   images,
   files = [],
   modeLabel,
+  replyTo,
+  agentName = "",
   variant = "code",
 }: {
   text: string;
   images: readonly PendingImage[];
   files?: readonly PendingFile[];
   modeLabel?: string;
+  replyTo?: ReplyTarget;
+  agentName?: string;
   /** Which mode's user row this stands in for: code mode has an action
    * row, stella has the time row under the bubble. */
   variant?: "code" | "stella";
@@ -35,12 +40,21 @@ export function PendingPrompt({
   }));
   return (
     <div className="msg-user-wrap" data-pending="true" aria-busy="true">
-      {text.length > 0 && (
+      {text.length > 0 ? (
         <div className="msg user">
           <div className="msg-body">
+            {replyTo !== undefined && (
+              <ReplyQuote replyTo={replyTo} agentName={agentName} />
+            )}
             <p className="msg-user-text">{text}</p>
           </div>
         </div>
+      ) : (
+        replyTo !== undefined && (
+          <div className="msg-reply-only">
+            <ReplyQuote replyTo={replyTo} agentName={agentName} />
+          </div>
+        )
       )}
       {items.length > 0 && <MessageAttachments items={items} />}
       {files.length > 0 && (

@@ -26,7 +26,12 @@
  */
 import { type AskAnswer, enc, paths } from "@lumisca/core/shared";
 import { apiPathOf, promptBody } from "./api-client.ts";
-import type { ModePrompt, PendingFile, PendingImage } from "./types.ts";
+import type {
+  ModePrompt,
+  PendingFile,
+  PendingImage,
+  ReplyTarget,
+} from "./types.ts";
 
 /** One family of conversations: where its five calls live, and what the tail of
  * its prompt is (`Tail`). `idParam` is the hole its id fills, named after the
@@ -46,6 +51,7 @@ export interface ConversationFamily<Tail> {
     text: string,
     images: PendingImage[] | undefined,
     tail: Tail | undefined,
+    replyTo: ReplyTarget | undefined,
   ) => object;
 }
 
@@ -69,7 +75,8 @@ export const stellaFamily: ConversationFamily<PendingFile[]> = {
   abort: paths.conversationAbort,
   rewind: paths.conversationRewind,
   answer: paths.conversationAnswer,
-  body: (text, images, files) => promptBody(text, images, undefined, files),
+  body: (text, images, files, replyTo) =>
+    promptBody(text, images, undefined, files, replyTo),
 };
 
 /** How one call reaches its conversation: the peer id of the machine that owns
@@ -107,10 +114,11 @@ export function conversationCalls<Tail>(
       text: string,
       images?: PendingImage[],
       tail?: Tail,
+      replyTo?: ReplyTarget,
     ) =>
       send<{ ok: true }>(peerId, pathOf(family.prompt, id), {
         method: "POST",
-        body: JSON.stringify(family.body(text, images, tail)),
+        body: JSON.stringify(family.body(text, images, tail, replyTo)),
       }),
 
     /** Stop the run. A no-op that still answers `ok` when nothing is running:

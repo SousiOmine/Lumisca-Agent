@@ -43,6 +43,19 @@ function setup() {
   const tool = createHistorySearchTool({
     entries: (window) =>
       entriesOf(repo.listBetween("s1", window).map((row) => row.message)),
+    around: (anchor, before, after) => {
+      const all = entriesOf(
+        repo
+          .listBetween("s1", { from: null, to: null })
+          .map((row) => row.message),
+      );
+      const center = all.findIndex((entry) => entry.timestamp === anchor);
+      if (center === -1) return { entries: [], found: false };
+      return {
+        entries: all.slice(Math.max(0, center - before), center + after + 1),
+        found: true,
+      };
+    },
   });
   return { db, repo, tool };
 }
@@ -383,6 +396,73 @@ test("history_search: what the agent sent is part of the conversation", async ()
     } as AgentMessage);
     const found = await run(tool, { query: "見積もり" });
     assert(found.includes("見積もりは 42 万円です。"), found);
+  } finally {
+    db.close();
+  }
+});
+
+test("history_search: around returns the message and its neighbours in order", async () => {
+  const { db, repo, tool } = setup();
+  try {
+    const day = "2026-10-01";
+    for (let i = 0; i < 7; i += 1) {
+      say(repo, `message ${i}`, localDay(day, 9) + i * 60_000);
+    }
+    const anchor = localDay(day, 9) + 3 * 60_000;
+    const result = await run(tool, { around: anchor });
+    assert(result.includes("[2026-10-01 09:03] user\nmessage 3"), result);
+    assert(result.includes("message 0"), result);
+    assert(result.includes("message 6"), result);
+    // Defaults: 3 before and 3 after.
+    assert(!result.includes("message 7"), result);
+
+    const narrow = await run(tool, { around: anchor, before: 1, after: 0 });
+    assert(narrow.includes("message 2"), narrow);
+    assert(narrow.includes("message 3"), narrow);
+    assert(!narrow.includes("message 4"), narrow);
+  } finally {
+    db.close();
+  }
+});
+
+test("history_search: around names a missing message and how to search instead", async () => {
+  const { db, repo, tool } = setup();
+  try {
+    say(repo, "message 0", localDay("2026-10-01", 9));
+    const result = await run(tool, { around: 12345 });
+    assert(result.includes("No message was found"), result);
+    assert(result.includes("from/to or query"), result);
+  } finally {
+    db.close();
+  }
+});
+
+test("history_search: around cannot be mixed with a query or a period", async () => {
+  const { db, repo, tool } = setup();
+  try {
+    say(repo, "hello", localDay("2026-10-01", 9));
+    assertThrows(
+      () =>
+        tool.execute(
+          "c",
+          { around: localDay("2026-10-01", 9), query: "hello" } as never,
+          undefined,
+        ),
+      CoreError,
+    );
+    assertThrows(
+      () =>
+        tool.execute(
+          "c",
+          { around: localDay("2026-10-01", 9), from: "2026-10-01" } as never,
+          undefined,
+        ),
+      CoreError,
+    );
+    assertThrows(
+      () => tool.execute("c", { before: 2 } as never, undefined),
+      CoreError,
+    );
   } finally {
     db.close();
   }

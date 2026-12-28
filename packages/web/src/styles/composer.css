@@ -875,3 +875,79 @@
     padding: 0 12px;
   }
 }
+
+/* ---- reply target ---------------------------------------------------------- */
+
+/* What the next message answers, above the field inside the composer. */
+.reply-compose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 6px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.reply-compose-icon {
+  flex: none;
+  display: flex;
+  color: var(--text-dim);
+}
+
+.reply-compose-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.reply-compose-name {
+  font-size: var(--type-xs);
+  line-height: 1.3;
+  color: var(--text-dim);
+}
+
+.reply-compose-text {
+  font-size: var(--type-sm);
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reply-compose-cancel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.reply-compose-cancel:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .reply-compose-cancel {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 600px) {
+  .reply-compose-cancel {
+    width: 38px;
+    height: 38px;
+  }
+}

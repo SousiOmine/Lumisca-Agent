@@ -8,7 +8,12 @@
  * narrower parser had become.
  */
 
-import type { AskAnswer, ImageContent, ModePrompt } from "@lumisca/core";
+import type {
+  AskAnswer,
+  ImageContent,
+  ModePrompt,
+  ReplyReference,
+} from "@lumisca/core";
 import { base64ToBytes } from "@lumisca/core";
 import { bytesToBase64 } from "@lumisca/core/base64";
 import { prepareStoredImage } from "@lumisca/core/media/stored-image";
@@ -16,6 +21,7 @@ import {
   MAX_PROMPT_FILES,
   MAX_PROMPT_IMAGE_BASE64_LENGTH,
   MAX_PROMPT_TEXT_LENGTH,
+  REPLY_TEXT_CHARS,
   rasterExtensionOfMimeType,
   stripDataUrlHeader,
 } from "@lumisca/core/shared";
@@ -46,6 +52,8 @@ export interface PromptBody {
    * dropping its files would send a message without what the reader attached. */
   files?: unknown;
   mode?: unknown;
+  /** The message this prompt replies to (stella only). */
+  replyTo?: unknown;
 }
 
 interface AnswerBody {
@@ -91,7 +99,44 @@ export function parsePromptBody(body: PromptBody): {
   images?: ImageContent[];
   uploads?: string[];
   mode?: ModePrompt;
+  replyTo?: ReplyReference;
 } {
+  let replyTo: ReplyReference | undefined;
+  if (body.replyTo !== undefined) {
+    if (typeof body.replyTo !== "object" || body.replyTo === null) {
+      throw new AppError("replyTo must be an object", 400);
+    }
+    const reply = body.replyTo as Record<string, unknown>;
+    if (reply.role !== "user" && reply.role !== "assistant") {
+      throw new AppError("replyTo.role must be user or assistant", 400);
+    }
+    if (
+      typeof reply.timestamp !== "number" ||
+      !Number.isSafeInteger(reply.timestamp) ||
+      reply.timestamp < 0
+    ) {
+      throw new AppError(
+        "replyTo.timestamp must be a message timestamp (integer)",
+        400,
+      );
+    }
+    if (reply.text !== undefined) {
+      if (typeof reply.text !== "string") {
+        throw new AppError("replyTo.text must be a string", 400);
+      }
+      if (reply.text.length > REPLY_TEXT_CHARS) {
+        throw new AppError(
+          `replyTo.text is longer than ${REPLY_TEXT_CHARS} characters`,
+          400,
+        );
+      }
+    }
+    replyTo = {
+      role: reply.role,
+      timestamp: reply.timestamp,
+      ...(reply.text === undefined ? {} : { text: reply.text }),
+    };
+  }
   let mode: ModePrompt | undefined;
   if (body.mode !== undefined) {
     if (typeof body.mode !== "object" || body.mode === null) {
@@ -191,6 +236,7 @@ export function parsePromptBody(body: PromptBody): {
     images: images.length > 0 ? images : undefined,
     uploads: uploads.length > 0 ? uploads : undefined,
     mode,
+    ...(replyTo === undefined ? {} : { replyTo }),
   };
 }
 

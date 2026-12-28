@@ -1038,6 +1038,25 @@ export const chat = {
   "chat.message.rewind": { ja: "入力欄に戻す", en: "Restore to composer" },
   "chat.message.copy": { ja: "コピー", en: "Copy" },
   "chat.message.copied": { ja: "コピーしました", en: "Copied" },
+  "chat.message.reply": { ja: "返信", en: "Reply" },
+  "chat.message.reply.cancel": { ja: "返信をやめる", en: "Cancel reply" },
+  "chat.message.reply.you": { ja: "あなた", en: "You" },
+  "chat.message.reply.attachment": {
+    ja: "添付ファイル",
+    en: "Attachment",
+  },
+  "chat.message.reply.jump": {
+    ja: "返信先のメッセージへ移動",
+    en: "Go to the replied-to message",
+  },
+  "chat.message.reply.placeholder": {
+    ja: "返信を入力…",
+    en: "Write a reply…",
+  },
+  "chat.message.menu": {
+    ja: "メッセージの操作",
+    en: "Message actions",
+  },
   /** The control in a code block's header that wraps long lines. It stays
    * pressed while the block is wrapped, so the label names the state. */
   "chat.message.wrap": { ja: "折り返し", en: "Wrap" },

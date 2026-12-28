@@ -1,12 +1,14 @@
-import { IconArrowBackUp } from "@tabler/icons-preact";
+import { IconArrowBackUp, IconCornerUpLeft } from "@tabler/icons-preact";
 import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { formatClockTime } from "../../format.ts";
 import { useLocale, useT } from "../../i18n.ts";
-import type { StellaEntry } from "../../types.ts";
+import type { ReplyTarget, StellaEntry } from "../../types.ts";
 import { AttachmentCard } from "../chat/AttachmentCard.tsx";
 import { MessageCopyButton } from "../chat/MessageCopyButton.tsx";
 import { SegmentView } from "../chat/SegmentView.tsx";
 import { PromptAttachments } from "./PromptAttachments.tsx";
+import { ReplyQuote } from "./ReplyQuote.tsx";
 
 /**
  * One message of a stella conversation, as a message app draws it: the
@@ -33,11 +35,15 @@ export function StellaMessage({
   entering,
   entryKeyAttr,
   highlighted,
+  agentName,
   visualBase,
   attachBase,
   uploadBase,
   onRewind,
   onSend,
+  onReply,
+  onOpenMenu,
+  onJumpToReply,
 }: {
   entry: StellaEntry;
   /** True when the previous entry was the same speaker: a continuation
@@ -54,6 +60,8 @@ export function StellaMessage({
   entryKeyAttr?: string;
   /** Temporarily true right after jumping here from search results. */
   highlighted?: boolean;
+  /** The agent's name, shown on a quoted reply to its own message. */
+  agentName: string;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -67,6 +75,13 @@ export function StellaMessage({
   /** Send a card's answer as the user's next message. Omitted for the same
    * reason: the card's controls are drawn inert. */
   onSend?: (text: string) => void;
+  /** Make this message the reply target. Omitted in a read-only
+   * conversation. */
+  onReply?: (entry: StellaEntry) => void;
+  /** Open the long-press / right-click menu at a point. */
+  onOpenMenu?: (entry: StellaEntry, x: number, y: number) => void;
+  /** Jump to the message this entry replies to. */
+  onJumpToReply?: (target: ReplyTarget) => void;
 }) {
   const locale = useLocale();
   /** The time under the bubble: the clock alone, because the day is the
@@ -89,6 +104,10 @@ export function StellaMessage({
         uploadBase={uploadBase}
         entryKeyAttr={entryKeyAttr}
         highlighted={highlighted}
+        agentName={agentName}
+        onReply={onReply}
+        onOpenMenu={onOpenMenu}
+        onJumpToReply={onJumpToReply}
       />
     );
   }
@@ -99,12 +118,68 @@ export function StellaMessage({
       entering={entering}
       entryKeyAttr={entryKeyAttr}
       highlighted={highlighted}
+      agentName={agentName}
       visualBase={visualBase}
       attachBase={attachBase}
       onSend={onSend}
+      onReply={onReply}
+      onOpenMenu={onOpenMenu}
+      onJumpToReply={onJumpToReply}
       time={time}
     />
   );
+}
+
+/** Pointer handlers for a message's long-press menu: a half-second hold on
+ * a touch screen, or a right click, opens the menu. Moving the pointer
+ * cancels the hold so scrolling through the conversation never opens it. */
+function useMessagePress(
+  entry: StellaEntry,
+  onOpenMenu?: (entry: StellaEntry, x: number, y: number) => void,
+) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const clear = () => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    origin.current = null;
+  };
+  useEffect(() => clear, []);
+  if (onOpenMenu === undefined) return {};
+  return {
+    onPointerDown: (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("button, a")) return;
+      clear();
+      const x = event.clientX;
+      const y = event.clientY;
+      origin.current = { x, y };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        origin.current = null;
+        onOpenMenu(entry, x, y);
+      }, 500);
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const start = origin.current;
+      if (
+        start !== null &&
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10
+      ) {
+        clear();
+      }
+    },
+    onPointerUp: clear,
+    onPointerCancel: clear,
+    onContextMenu: (event: MouseEvent) => {
+      event.preventDefault();
+      clear();
+      onOpenMenu(entry, event.clientX, event.clientY);
+    },
+  };
 }
 
 /** The reader's own message: the shared capsule, then its attachments, then
@@ -121,6 +196,10 @@ function UserBubble({
   uploadBase,
   entryKeyAttr,
   highlighted,
+  agentName,
+  onReply,
+  onOpenMenu,
+  onJumpToReply,
 }: {
   entry: StellaEntry;
   onRewind?: (timestamp: number, text: string) => void;
@@ -128,20 +207,43 @@ function UserBubble({
   uploadBase: string;
   entryKeyAttr?: string;
   highlighted?: boolean;
+  agentName: string;
+  onReply?: (entry: StellaEntry) => void;
+  onOpenMenu?: (entry: StellaEntry, x: number, y: number) => void;
+  onJumpToReply?: (target: ReplyTarget) => void;
 }) {
   const t = useT();
+  const press = useMessagePress(entry, onOpenMenu);
   return (
     <div
       className="msg-user-wrap"
       data-entry-key={entryKeyAttr}
       data-highlight={highlighted ? "true" : undefined}
+      {...press}
     >
-      {entry.text && (
+      {entry.text ? (
         <div className="msg user">
           <div className="msg-body">
+            {entry.replyTo && (
+              <ReplyQuote
+                replyTo={entry.replyTo}
+                agentName={agentName}
+                onJump={onJumpToReply}
+              />
+            )}
             <p className="msg-user-text">{entry.text}</p>
           </div>
         </div>
+      ) : (
+        entry.replyTo && (
+          <div className="msg-reply-only">
+            <ReplyQuote
+              replyTo={entry.replyTo}
+              agentName={agentName}
+              onJump={onJumpToReply}
+            />
+          </div>
+        )
       )}
       {/* A prompt's pictures and files are what came with the words, so they
           are a block of their own under the capsule, not a list inside it.
@@ -153,6 +255,17 @@ function UserBubble({
         {/* An attachment-only prompt has no words to restore. Its files live
             in the machine and cannot be put back into the composer, so the
             control would open an empty field. */}
+        {onReply && (
+          <button
+            type="button"
+            className="msg-action-btn"
+            aria-label={t("chat.message.reply")}
+            title={t("chat.message.reply")}
+            onClick={() => onReply(entry)}
+          >
+            <IconCornerUpLeft size={16} stroke={1.5} />
+          </button>
+        )}
         {entry.text && onRewind !== undefined && (
           <button
             type="button"
@@ -178,9 +291,13 @@ function AgentBubble({
   entering,
   entryKeyAttr,
   highlighted,
+  agentName,
   visualBase,
   attachBase,
   onSend,
+  onReply,
+  onOpenMenu,
+  onJumpToReply,
   time,
 }: {
   entry: StellaEntry;
@@ -189,17 +306,24 @@ function AgentBubble({
   entering: boolean;
   entryKeyAttr?: string;
   highlighted?: boolean;
+  agentName: string;
   visualBase: string;
   attachBase: string;
   onSend?: (text: string) => void;
+  onReply?: (entry: StellaEntry) => void;
+  onOpenMenu?: (entry: StellaEntry, x: number, y: number) => void;
+  onJumpToReply?: (target: ReplyTarget) => void;
   time: ComponentChildren;
 }) {
+  const t = useT();
+  const press = useMessagePress(entry, onOpenMenu);
   return (
     <div
       className={`stella-msg${continued ? " continued" : ""}`}
       data-enter={entering || undefined}
       data-entry-key={entryKeyAttr}
       data-highlight={highlighted ? "true" : undefined}
+      {...press}
     >
       <div className="stella-msg-main">
         <div className="stella-msg-bubble">
@@ -211,6 +335,13 @@ function AgentBubble({
            * stretched the column and made the whole transcript scroll
            * sideways instead of the code block scrolling inside itself. */}
           <div className="stella-msg-body msg-body markdown">
+            {entry.replyTo && (
+              <ReplyQuote
+                replyTo={entry.replyTo}
+                agentName={agentName}
+                onJump={onJumpToReply}
+              />
+            )}
             {/* The message in the order it was written: its words and the
              * cards the agent put between them (see
              * shared/chat-ui/segments.ts). */}
@@ -236,6 +367,17 @@ function AgentBubble({
          * waiting for a hover had no wrapper here to wait on. */}
         <div className="msg-meta start">
           {time}
+          {onReply && (
+            <button
+              type="button"
+              className="msg-action-btn rest"
+              aria-label={t("chat.message.reply")}
+              title={t("chat.message.reply")}
+              onClick={() => onReply(entry)}
+            >
+              <IconCornerUpLeft size={16} stroke={1.5} />
+            </button>
+          )}
           {entry.text && <MessageCopyButton text={entry.text} rest />}
         </div>
       </div>

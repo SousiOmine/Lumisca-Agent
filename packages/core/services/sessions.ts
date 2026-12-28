@@ -1,5 +1,10 @@
 import type { SessionAgent } from "../agent/session-agent.ts";
-import type { AgentMessage, ImageContent } from "../domain/message.ts";
+import type {
+  AgentMessage,
+  ImageContent,
+  ReplyReference,
+  ReplyTarget,
+} from "../domain/message.ts";
 import type { ModePrompt } from "../domain/mode-message.ts";
 import type { SessionInfo } from "../domain/session.ts";
 import type { StellaEntry } from "../domain/stella-conversation.ts";
@@ -227,6 +232,26 @@ export class SessionService {
     return this.transcript.searchStellaConversation(id, query, limit);
   }
 
+  /** Resolve the message a prompt replies to, or undefined when this
+   * conversation has no such entry. */
+  resolveStellaReply(
+    id: string,
+    reference: ReplyReference,
+  ): { replyTo: ReplyTarget; notice: string } | undefined {
+    return this.transcript.resolveStellaReply(id, reference);
+  }
+
+  /** Entries around one timestamp of the conversation (history_search's
+   * around). */
+  stellaEntriesAround(
+    id: string,
+    anchor: number,
+    before: number,
+    after: number,
+  ): { entries: StellaEntry[]; found: boolean } {
+    return this.transcript.stellaEntriesAround(id, anchor, before, after);
+  }
+
   getSessionUsage(id: string): ContextUsageSummary {
     return this.transcript.getSessionUsage(id);
   }
@@ -291,8 +316,20 @@ export class SessionService {
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
     abandon?: () => void,
+    modelOnly?: string,
+    replyTo?: ReplyTarget,
   ): void {
-    this.runs.startPrompt(id, text, images, mode, files, prepare, abandon);
+    this.runs.startPrompt(
+      id,
+      text,
+      images,
+      mode,
+      files,
+      prepare,
+      abandon,
+      modelOnly,
+      replyTo,
+    );
   }
 
   /** Start a stella conversation's setup turn (see

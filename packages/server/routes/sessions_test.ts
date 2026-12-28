@@ -218,3 +218,29 @@ test("preparePromptImages: a payload that is not base64 is a 400", async () => {
   assert(error instanceof AppError, "must be an AppError");
   assertEquals((error as AppError).status, 400);
 });
+
+test("parsePromptBody passes a reply reference through", () => {
+  const { replyTo } = parsePromptBody({
+    text: "これについて",
+    replyTo: { role: "assistant", timestamp: 1798432980123, text: "元の文" },
+  });
+  assertEquals(replyTo, {
+    role: "assistant",
+    timestamp: 1798432980123,
+    text: "元の文",
+  });
+});
+
+test("parsePromptBody rejects a malformed reply reference", () => {
+  const expect400 = (replyTo: unknown) => {
+    const thrown = assertThrows(() => parsePromptBody({ text: "x", replyTo }));
+    assert(thrown instanceof AppError, "must be an AppError");
+    assertEquals((thrown as AppError).status, 400);
+  };
+  expect400("assistant");
+  expect400({ role: "toolResult", timestamp: 1 });
+  expect400({ role: "user", timestamp: -1 });
+  expect400({ role: "user", timestamp: "1" });
+  expect400({ role: "user", timestamp: 1, text: 5 });
+  expect400({ role: "user", timestamp: 1, text: "a".repeat(1001) });
+});

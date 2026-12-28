@@ -70,6 +70,28 @@ export type StopReason =
   | "error"
   | "aborted";
 
+/** Names the message a prompt replies to, as the client saw it. `text` is
+ * the start of the message's words when the client sent one, and only tells
+ * two entries of the same millisecond apart (see stellaEntriesOf). */
+export interface ReplyReference {
+  role: "user" | "assistant";
+  timestamp: number;
+  text?: string;
+}
+
+/** The reply target kept with the prompt: what the conversation draws above
+ * the prompt and what the model is told about the message it answers. A
+ * snapshot taken when the prompt was sent, so a later rewind of the target
+ * cannot leave the reference pointing at nothing. */
+export interface ReplyTarget {
+  role: "user" | "assistant";
+  timestamp: number;
+  /** The target's visible text, cut to REPLY_TEXT_CHARS. */
+  text: string;
+  /** True when `text` is the head of a longer message. */
+  truncated?: boolean;
+}
+
 export interface UserMessage {
   role: "user";
   content: string | (TextContent | ImageContent)[];
@@ -123,6 +145,11 @@ export interface UserMessage {
    * right text.
    */
   modelContent?: string;
+  /** The message this prompt replies to. Only stella conversations have
+   * reply references; absent on every other prompt. Never provider-facing:
+   * the model reads the reply as part of `modelContent` (see
+   * agent/reply-context.ts). */
+  replyTo?: ReplyTarget;
   timestamp: number;
 }
 

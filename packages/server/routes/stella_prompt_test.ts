@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import type { PromptFileRef } from "@lumisca/core";
+import type { PromptFileRef, ReplyReference, ReplyTarget } from "@lumisca/core";
 /**
  * The conversation's prompt takes the same attachments code mode's prompt
  * does, and puts them where the agent can reach them.
@@ -36,6 +36,11 @@ interface Received {
   readyFails: boolean;
   /** When true, startPrompt refuses like a session that is not open. */
   startPromptFails: boolean;
+  /** The reference the route resolved, and what the core answered. */
+  replyRefs: ReplyReference[];
+  resolvedReply: { replyTo: ReplyTarget; notice: string } | undefined;
+  notices: (string | undefined)[];
+  replyTargets: (ReplyTarget | undefined)[];
 }
 
 /** The slice of the core the prompt route touches, recording what it gets. */
@@ -82,6 +87,10 @@ function fakeCore(received: Received): StellaApi {
       received.order.push("skills");
       return Promise.resolve();
     },
+    resolveStellaReply: (_sessionId: string, reference: ReplyReference) => {
+      received.replyRefs.push(reference);
+      return received.resolvedReply;
+    },
     planPromptImages: (
       _sessionId: string,
       uploads: readonly { name: string; bytes: Uint8Array }[],
@@ -117,6 +126,8 @@ function fakeCore(received: Received): StellaApi {
       files?: PromptFileRef[],
       prepare?: () => Promise<void>,
       abandon?: () => void,
+      modelOnly?: string,
+      replyTo?: ReplyTarget,
     ) => {
       if (received.startPromptFails) {
         throw new Error("Session is not open: s1");
@@ -127,6 +138,8 @@ function fakeCore(received: Received): StellaApi {
       if (files !== undefined) received.saved = files;
       if (prepare !== undefined) received.prepares.push(prepare);
       if (abandon !== undefined) received.abandons.push(abandon);
+      received.notices.push(modelOnly);
+      received.replyTargets.push(replyTo);
     },
   });
 }
@@ -146,6 +159,10 @@ function setup(uploads?: PromptUploadSink): {
     abandoned: 0,
     readyFails: false,
     startPromptFails: false,
+    replyRefs: [],
+    resolvedReply: undefined,
+    notices: [],
+    replyTargets: [],
   };
   const app =
     uploads === undefined
@@ -348,4 +365,48 @@ test("stella prompt: the file notice is for the model, not the screen", async ()
   assertEquals(received.texts, ["このログを見て"]);
   assertEquals(received.saved.length, 1);
   assertEquals(received.saved[0]!.name, "run.log");
+});
+
+test("stella prompt: a reply resolves the target and passes its notice to the model", async () => {
+  const { app, received } = setup();
+  const target: ReplyTarget = {
+    role: "assistant",
+    timestamp: 1700000000000,
+    text: "元の返事",
+  };
+  received.resolvedReply = { replyTo: target, notice: "[Replying to]\n..." };
+  const response = await app.request("/stella/conversations/a1/prompt", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text: "それについて",
+      replyTo: {
+        role: "assistant",
+        timestamp: 1700000000000,
+        text: "元の返事",
+      },
+    }),
+  });
+  assertEquals(response.status, 200);
+  assertEquals(received.replyRefs, [
+    { role: "assistant", timestamp: 1700000000000, text: "元の返事" },
+  ]);
+  assertEquals(received.notices, ["[Replying to]\n..."]);
+  assertEquals(received.replyTargets, [target]);
+});
+
+test("stella prompt: a reply to a message that is gone is refused before sending", async () => {
+  const { app, received } = setup();
+  received.resolvedReply = undefined;
+  const response = await app.request("/stella/conversations/a1/prompt", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text: "それについて",
+      replyTo: { role: "user", timestamp: 1700000000000 },
+    }),
+  });
+  assertEquals(response.status, 400);
+  assertEquals(received.texts, []);
+  assertEquals(received.order, []);
 });

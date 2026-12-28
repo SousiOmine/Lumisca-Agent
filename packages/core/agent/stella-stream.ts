@@ -130,6 +130,7 @@ export function stellaEntriesOf(message: AgentMessage): StellaEntry[] {
       // told apart from the same words typed (see entryKey) and what the agent
       // list's second line shows (see StellaEntry.routine).
       const routine = message.role === "mode" ? undefined : message.routine;
+      const replyTo = message.role === "mode" ? undefined : message.replyTo;
       return [
         {
           role: "user",
@@ -138,6 +139,7 @@ export function stellaEntriesOf(message: AgentMessage): StellaEntry[] {
           attachments: [],
           files,
           ...(routine === undefined ? {} : { routine }),
+          ...(replyTo === undefined ? {} : { replyTo }),
           timestamp: message.timestamp,
         },
       ];

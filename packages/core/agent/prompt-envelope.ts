@@ -13,6 +13,7 @@
 import type {
   AgentMessage,
   ImageContent,
+  ReplyTarget,
   TextContent,
 } from "../domain/message.ts";
 import { buildModeMessage, type ModePrompt } from "../domain/mode-message.ts";
@@ -49,6 +50,8 @@ export interface PromptEnvelope {
   files?: PromptFileRef[];
   /** Text only the MODEL reads, after the visible text. */
   modelOnly?: string;
+  /** The message this prompt replies to (a stella conversation's reply). */
+  replyTo?: ReplyTarget;
 }
 
 /** Build the message one prompt path delivers. */
@@ -56,7 +59,8 @@ export function buildPromptEnvelope(
   envelope: PromptEnvelope,
   timestamp: number,
 ): AgentMessage {
-  const { text, images, steered, mode, routine, files, modelOnly } = envelope;
+  const { text, images, steered, mode, routine, files, modelOnly, replyTo } =
+    envelope;
   if (mode !== undefined) {
     return buildModeMessage(mode, text, images ?? [], timestamp, steered);
   }
@@ -82,6 +86,7 @@ export function buildPromptEnvelope(
     ...(steered ? { steered } : {}),
     ...(routine !== undefined && routine !== "" ? { routine } : {}),
     ...(files !== undefined && files.length > 0 ? { files } : {}),
+    ...(replyTo !== undefined ? { replyTo } : {}),
     timestamp,
   };
 }

@@ -48,6 +48,11 @@ export const PROMPT_UPLOAD_CHUNK_HEADER = "x-chunk-sha256";
  * and by the API (a client that ignores the field gets a 400 that says why). */
 export const MAX_PROMPT_TEXT_LENGTH = 200_000;
 
+/** Characters kept of a message shown as a reply target. The history search
+ * keeps the same number of one message, so the excerpt the model reads and
+ * the entry it finds by searching agree. */
+export const REPLY_TEXT_CHARS = 1_000;
+
 /** Build a `data:<mime>;base64,<data>` URL (previews, rewind restore). */
 export function toDataUrl(mimeType: string, data: string): string {
   return `data:${mimeType};base64,${data}`;

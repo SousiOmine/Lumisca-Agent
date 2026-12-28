@@ -5,6 +5,8 @@ import type {
   PromptFileRef,
   PromptImageFile,
   PromptImagePlan,
+  ReplyReference,
+  ReplyTarget,
   SessionInfo,
   StellaAgent,
   StellaAgentSummary,
@@ -128,6 +130,12 @@ export interface StellaApi {
     query: string,
     limit?: number,
   ): StellaEntry[];
+  /** Resolve the message a prompt replies to, with the model-only notice
+   * that names it. Undefined when this conversation has no such entry. */
+  resolveStellaReply(
+    sessionId: string,
+    reference: ReplyReference,
+  ): { replyTo: ReplyTarget; notice: string } | undefined;
   /** The questions the run is waiting on (the ask tool). */
   getPendingQuestions(sessionId: string): StellaQuestion[];
   /** The screen hand-over the run is blocked on, or null. */
@@ -182,6 +190,8 @@ export interface StellaApi {
     files?: PromptFileRef[],
     prepare?: () => Promise<void>,
     abandon?: () => void,
+    modelOnly?: string,
+    replyTo?: ReplyTarget,
   ): void;
   /** Plan a prompt's attached pictures: the refs the message records now,
    * and the write that puts them into the machine later. */

@@ -21,6 +21,7 @@ import type { AttachmentRef, PromptFileRef } from "../shared/attachments.ts";
 import type { UiSegment } from "../shared/chat-ui/types.ts";
 import type { AskTurn } from "../shared/interaction.ts";
 import type { ThinkingLevel } from "../shared/providers.ts";
+import type { ReplyTarget } from "./message.ts";
 import type { FolderShare } from "./share.ts";
 
 /** One thing the user or the agent said, as the conversation shows it.
@@ -67,6 +68,9 @@ export interface StellaEntry {
    * travels — it is part of the entry's identity and what rewind and the
    * cursor key on. Absent for everything they typed. */
   routine?: string;
+  /** The message this prompt replies to, as it was when the prompt was
+   * sent. A user entry only; the agent's replies never carry one. */
+  replyTo?: ReplyTarget;
   /** Epoch ms, from the message itself: rewind names a message by it. */
   timestamp: number;
 }

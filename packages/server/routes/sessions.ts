@@ -315,12 +315,20 @@ export function sessionRoutes(core: SessionApi): Hono {
 
   app.post(routePath(paths.sessionPrompt), async (c) => {
     const body = await parseBody<PromptBody>(c);
-    const { text, images, uploads, mode } = parsePromptBody(body ?? {});
+    const { text, images, uploads, mode, replyTo } = parsePromptBody(
+      body ?? {},
+    );
     const id = c.req.param("id");
     requireSession(id);
     if (uploads !== undefined) {
       throw new AppError(
         "uploads are only accepted in a stella conversation",
+        400,
+      );
+    }
+    if (replyTo !== undefined) {
+      throw new AppError(
+        "replyTo is only accepted in a stella conversation",
         400,
       );
     }

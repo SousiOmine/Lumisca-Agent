@@ -256,6 +256,8 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     requireWorkspace: deps.requireWorkspace,
     resolveDefaultModel: deps.resolveDefaultModel,
     createStellaAgent: (input) => stellaAgents.createStellaAgent(input),
+    stellaEntriesAround: (sessionId, anchor, before, after) =>
+      sessions.stellaEntriesAround(sessionId, anchor, before, after),
   });
   return {
     sessions,

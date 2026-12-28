@@ -1,4 +1,4 @@
-import { sameAsks } from "@lumisca/core/shared";
+import { REPLY_TEXT_CHARS, sameAsks } from "@lumisca/core/shared";
 import {
   type MergeRules,
   mergeWindow,
@@ -7,6 +7,7 @@ import {
 import type {
   FolderShare,
   PendingPrompt,
+  ReplyTarget,
   StellaActivity,
   StellaConversationSnapshot,
   StellaEntry,
@@ -205,26 +206,58 @@ export function prependOlderEntries(
  * walk is in flight, and a state rebuilt from `start` would drop them.
  * `readPage` returns the page before its cursor, with the cursor that
  * follows it (see StellaConversationSnapshot). */
+/** An entry to walk back to: its key, or a predicate (a reply jump knows
+ * the target's role, time and words rather than a full entry key). */
+export type EntryMatch = string | ((entry: StellaEntry) => boolean);
+
+function matchesEntry(entry: StellaEntry, match: EntryMatch): boolean {
+  return typeof match === "string" ? entryKey(entry) === match : match(entry);
+}
+
 export async function readBackToEntry(
   start: Pick<StellaConversationState, "entries" | "older">,
-  key: string,
+  match: EntryMatch,
   readPage: (
     cursor: string,
   ) => Promise<{ entries: StellaEntry[]; older: string | null }>,
   apply: (cursor: string, entries: StellaEntry[], older: string | null) => void,
   maxPages: number,
 ): Promise<boolean> {
-  if (start.entries.some((entry) => entryKey(entry) === key)) return true;
+  if (start.entries.some((entry) => matchesEntry(entry, match))) return true;
   let cursor = start.older;
   for (let page = 0; page < maxPages; page += 1) {
     if (cursor === null) return false;
     const read = await readPage(cursor);
     if (read.entries.length === 0) return false;
     apply(cursor, read.entries, read.older);
-    if (read.entries.some((entry) => entryKey(entry) === key)) return true;
+    if (read.entries.some((entry) => matchesEntry(entry, match))) return true;
     cursor = read.older;
   }
   return false;
+}
+
+/** The reply reference a client sends for one entry: its role and time,
+ * and the start of its words to tell entries of one millisecond apart. */
+export function replyTargetOfEntry(entry: StellaEntry): ReplyTarget {
+  const text = entry.text.slice(0, REPLY_TEXT_CHARS);
+  return {
+    role: entry.role,
+    timestamp: entry.timestamp,
+    text,
+    ...(entry.text.length > REPLY_TEXT_CHARS ? { truncated: true } : {}),
+  };
+}
+
+/** Whether an entry is the message a stored reply reference names. */
+export function entryMatchesReplyTarget(
+  entry: StellaEntry,
+  target: ReplyTarget,
+): boolean {
+  return (
+    entry.role === target.role &&
+    entry.timestamp === target.timestamp &&
+    entry.text.startsWith(target.text)
+  );
 }
 
 /** Identity of an entry for dedup.
