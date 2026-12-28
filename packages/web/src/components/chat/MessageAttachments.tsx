@@ -140,6 +140,7 @@ export function MessageAttachments({
       <Lightbox
         src={open === null ? null : (open.fullSrc ?? open.src)}
         alt={open?.name}
+        downloadName={open?.name}
         onClose={() => setOpen(null)}
       />
     </div>

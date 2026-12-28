@@ -21,12 +21,15 @@
  * teleported (hooks/usePresence). The travel is `play()` (motion.ts), which
  * cancels itself for a reader who asked for less motion; the fades stay.
  */
+import { IconDownload, IconLoader2 } from "@tabler/icons-preact";
 import { createPortal } from "preact";
-import { useCallback, useEffect, useRef } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useClickOutside } from "../hooks/useClickOutside.ts";
 import { useReducedMotion } from "../hooks/useMediaQuery.ts";
 import { useModalKeyboard } from "../hooks/useModalKeyboard.ts";
 import { usePresence } from "../hooks/usePresence.ts";
 import { useT } from "../i18n.ts";
+import { downloadImage, imageDownloadName } from "../image-download.ts";
 import {
   type Box,
   clampOffset,
@@ -50,6 +53,8 @@ export interface LightboxProps {
   src: string | null;
   /** What the picture is called (the attachment's name), for the label. */
   alt?: string;
+  /** The name the picture is saved under, when it is not the URL's. */
+  downloadName?: string;
   onClose: () => void;
 }
 
@@ -60,6 +65,16 @@ const DRAG_SLOP = 3;
 /** Where a click on the picture lands it: close enough to read text a
  * thumbnail could not show, without a second click to get back. */
 const CLICK_SCALE = 2;
+
+/** How long a fingertip stays down before the picture's menu opens. The
+ * platforms' own long press is about half a second. */
+const LONG_PRESS_MS = 500;
+
+/** How far a finger may travel during that wait and still be the same press. */
+const LONG_PRESS_SLOP_PX = 10;
+
+/** Gap the menu keeps from the viewport's edges. */
+const MENU_MARGIN = 8;
 
 /** Longer than the smooth-zoom transition (`--lum-dur-fast`, 120ms): the
  * attribute must outlive it, or the transition is cut before its last frame. */
@@ -87,19 +102,24 @@ interface Gesture {
   suppressClick: boolean;
 }
 
-export function Lightbox({ src, alt, onClose }: LightboxProps) {
+export function Lightbox({ src, alt, downloadName, onClose }: LightboxProps) {
   const reduceMotion = useReducedMotion();
   const presence = usePresence(src !== null, { instant: reduceMotion });
   // Closing clears `src`, but the picture is still on screen while it shrinks
   // back: the overlay keeps drawing the one it was opened with.
-  const last = useRef<{ src: string; alt?: string } | null>(null);
-  if (src !== null) last.current = { src, alt };
+  const last = useRef<{
+    src: string;
+    alt?: string;
+    downloadName?: string;
+  } | null>(null);
+  if (src !== null) last.current = { src, alt, downloadName };
   const shown = last.current;
   if (!presence.mounted || shown === null) return null;
   return (
     <LightboxSurface
       src={shown.src}
       alt={shown.alt}
+      downloadName={shown.downloadName}
       exiting={presence.exiting}
       onExitDone={presence.done}
       onClose={onClose}
@@ -110,12 +130,14 @@ export function Lightbox({ src, alt, onClose }: LightboxProps) {
 function LightboxSurface({
   src,
   alt,
+  downloadName,
   exiting,
   onClose,
   onExitDone,
 }: {
   src: string;
   alt?: string;
+  downloadName?: string;
   /** On its way out: play the exit, then call `onExitDone` (see usePresence). */
   exiting: boolean;
   onClose: () => void;
@@ -146,6 +168,92 @@ function LightboxSurface({
   // gesture that lands between the close and the unmount does nothing.
   const exitingRef = useRef(exiting);
   exitingRef.current = exiting;
+
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    status: "idle" | "saving" | "failed" | "gone";
+  } | null>(null);
+  const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menu !== null;
+  const longPress = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPress.current !== null) clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  }, []);
+
+  const openMenuAt = useCallback((x: number, y: number) => {
+    setMenu({ x, y, status: "idle" });
+    setMenuPos({ x, y });
+    gesture.current.suppressClick = true;
+    gesture.current.drag = null;
+  }, []);
+
+  const menuOpen = menu !== null;
+  useClickOutside(menuRef, closeMenu, menuOpen);
+
+  useEffect(() => {
+    if (menu === null) return;
+    const element = menuRef.current;
+    if (element === null) return;
+    const rect = element.getBoundingClientRect();
+    setMenuPos({
+      x: Math.max(
+        MENU_MARGIN,
+        Math.min(menu.x, globalThis.innerWidth - rect.width - MENU_MARGIN),
+      ),
+      y: Math.max(
+        MENU_MARGIN,
+        Math.min(menu.y, globalThis.innerHeight - rect.height - MENU_MARGIN),
+      ),
+    });
+  }, [menu]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(null);
+      overlayRef.current?.focus();
+    };
+    globalThis.addEventListener("keydown", onKey, true);
+    return () => globalThis.removeEventListener("keydown", onKey, true);
+  }, [menuOpen]);
+
+  const startDownload = () => {
+    if (menu === null || menu.status === "saving") return;
+    const name = imageDownloadName(src, downloadName);
+    setMenu((current) =>
+      current === null ? null : { ...current, status: "saving" },
+    );
+    void downloadImage(src, name).then((result) => {
+      if (result === "saved" || result === "cancelled") {
+        setMenu(null);
+        overlayRef.current?.focus();
+        return;
+      }
+      setMenu((current) =>
+        current === null ? null : { ...current, status: result },
+      );
+    });
+  };
 
   const applyZoom = useCallback((next: ZoomState) => {
     zoom.current = next;
@@ -237,8 +345,19 @@ function LightboxSurface({
 
     const onPointerDown = (event: PointerEvent) => {
       if (exitingRef.current) return;
-      if (event.pointerType === "mouse" && event.button !== 0) return;
       const state = gesture.current;
+      if (menuOpenRef.current) {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(".lightbox-menu") !== null
+        ) {
+          return;
+        }
+        state.suppressClick = true;
+        setMenu(null);
+        return;
+      }
+      if (event.pointerType === "mouse" && event.button !== 0) return;
       if (state.pointers.size === 0) state.suppressClick = false;
       state.pointers.set(event.pointerId, {
         x: event.clientX,
@@ -248,6 +367,7 @@ function LightboxSurface({
       if (state.pointers.size >= 2) {
         // The second finger turns a press into a gesture: nothing is being
         // dragged any more, and the click that ends it is not a tap.
+        cancelLongPress();
         state.drag = null;
         state.suppressClick = true;
         if (state.pointers.size > 2) return;
@@ -265,15 +385,28 @@ function LightboxSurface({
       state.pinch = null;
       // Only a press that lands on the picture can pan it; a press on the
       // backdrop is the click that closes.
-      state.drag =
-        event.target instanceof HTMLImageElement
-          ? {
-              pointerId: event.pointerId,
-              from: { x: event.clientX, y: event.clientY },
-              origin: { x: zoom.current.x, y: zoom.current.y },
-              moved: false,
-            }
-          : null;
+      const onImage = event.target instanceof HTMLImageElement;
+      state.drag = onImage
+        ? {
+            pointerId: event.pointerId,
+            from: { x: event.clientX, y: event.clientY },
+            origin: { x: zoom.current.x, y: zoom.current.y },
+            moved: false,
+          }
+        : null;
+      if (event.pointerType !== "mouse" && onImage) {
+        cancelLongPress();
+        const pointerId = event.pointerId;
+        const x = event.clientX;
+        const y = event.clientY;
+        const timer = setTimeout(() => {
+          longPress.current = null;
+          if (exitingRef.current) return;
+          state.drag = null;
+          openMenuAt(x, y);
+        }, LONG_PRESS_MS);
+        longPress.current = { pointerId, x, y, timer };
+      }
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -283,6 +416,15 @@ function LightboxSurface({
         x: event.clientX,
         y: event.clientY,
       });
+      const waiting = longPress.current;
+      if (waiting !== null && waiting.pointerId === event.pointerId) {
+        if (
+          Math.abs(event.clientX - waiting.x) > LONG_PRESS_SLOP_PX ||
+          Math.abs(event.clientY - waiting.y) > LONG_PRESS_SLOP_PX
+        ) {
+          cancelLongPress();
+        }
+      }
       const boxes = frame();
       const origin = centre();
       if (boxes === null || origin === null) return;
@@ -332,6 +474,10 @@ function LightboxSurface({
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      const waiting = longPress.current;
+      if (waiting !== null && waiting.pointerId === event.pointerId) {
+        cancelLongPress();
+      }
       const state = gesture.current;
       if (!state.pointers.delete(event.pointerId)) return;
       const image = imageRef.current;
@@ -363,6 +509,7 @@ function LightboxSurface({
     globalThis.addEventListener("pointercancel", onPointerUp);
     globalThis.addEventListener("resize", onResize);
     return () => {
+      cancelLongPress();
       overlay.removeEventListener("wheel", onWheel);
       overlay.removeEventListener("pointerdown", onPointerDown);
       globalThis.removeEventListener("pointermove", onPointerMove);
@@ -370,7 +517,15 @@ function LightboxSurface({
       globalThis.removeEventListener("pointercancel", onPointerUp);
       globalThis.removeEventListener("resize", onResize);
     };
-  }, [applyZoom, centre, frame, unsmoothZoom, zoomAt]);
+  }, [
+    applyZoom,
+    cancelLongPress,
+    centre,
+    frame,
+    openMenuAt,
+    unsmoothZoom,
+    zoomAt,
+  ]);
 
   useEffect(() => () => clearTimeout(smoothTimer.current), []);
 
@@ -442,6 +597,41 @@ function LightboxSurface({
     zoomAt({ x: event.clientX, y: event.clientY }, CLICK_SCALE);
   };
 
+  const onContextMenu = (event: MouseEvent) => {
+    if (exiting) return;
+    const onImage = event.target instanceof HTMLImageElement;
+    const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+    if (!onImage && !(fromKeyboard && event.target === overlayRef.current)) {
+      return;
+    }
+    event.preventDefault();
+    if (fromKeyboard) {
+      const rect = imageRef.current?.getBoundingClientRect();
+      if (rect !== undefined) {
+        openMenuAt(
+          Math.min(
+            rect.left + rect.width / 2,
+            globalThis.innerWidth - MENU_MARGIN,
+          ),
+          Math.min(
+            rect.top + rect.height / 2,
+            globalThis.innerHeight - MENU_MARGIN,
+          ),
+        );
+      } else {
+        openMenuAt(globalThis.innerWidth / 2, globalThis.innerHeight / 2);
+      }
+      return;
+    }
+    openMenuAt(event.clientX, event.clientY);
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || menu === null) return;
+    event.preventDefault();
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  };
+
   const overlay = (
     <div
       ref={overlayRef}
@@ -451,6 +641,8 @@ function LightboxSurface({
       aria-label={alt ?? t("common.imagePreview")}
       tabIndex={-1}
       onClick={onClick}
+      onContextMenu={onContextMenu}
+      onKeyDown={onKeyDown}
     >
       <img
         ref={imageRef}
@@ -461,6 +653,41 @@ function LightboxSurface({
         // handlers: the browser starts its own drag with the picture.
         draggable={false}
       />
+      {menu !== null && (
+        <div
+          ref={menuRef}
+          className="lightbox-menu"
+          role="menu"
+          aria-label={alt ?? t("common.imagePreview")}
+          style={{ left: menuPos.x, top: menuPos.y }}
+          onClick={(event) => event.stopPropagation()}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          <button
+            type="button"
+            className="lightbox-menu-item"
+            role="menuitem"
+            disabled={menu.status === "saving"}
+            onClick={startDownload}
+          >
+            {menu.status === "saving" ? (
+              <IconLoader2 size={14} className="spin" />
+            ) : (
+              <IconDownload size={14} />
+            )}
+            <span>
+              {menu.status === "failed"
+                ? t("chat.attach.downloadFailed")
+                : menu.status === "gone"
+                  ? t("chat.attach.gone")
+                  : t("chat.attach.download")}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
   // The overlay belongs to the window, not to the message that opened it.

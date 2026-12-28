@@ -3,6 +3,7 @@ import { Component } from "preact";
 import { createRoot } from "preact/compat/client";
 import { App } from "./App.tsx";
 import { initCodeMode } from "./codeMode.ts";
+import { installContextMenuGuard } from "./context-menu-guard.ts";
 import {
   adoptDesktopLaunch,
   applyInitialData,
@@ -113,6 +114,10 @@ async function start(): Promise<void> {
   // (see drop-guard.ts). Installed once, before the first render, so a drop
   // during startup is already covered.
   installFileDropGuard(document);
+
+  // A right click in the app is the app's own: the browser menu would offer a
+  // page's actions over a message or a picture (see context-menu-guard.ts).
+  installContextMenuGuard(document);
 
   const root = document.getElementById("root");
   if (!root) throw new Error("root element not found");
