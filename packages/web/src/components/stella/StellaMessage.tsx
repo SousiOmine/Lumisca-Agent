@@ -221,29 +221,21 @@ function UserBubble({
       data-highlight={highlighted ? "true" : undefined}
       {...press}
     >
-      {entry.text ? (
+      {entry.replyTo && (
+        <div className="msg-reply-outside">
+          <ReplyQuote
+            replyTo={entry.replyTo}
+            agentName={agentName}
+            onJump={onJumpToReply}
+          />
+        </div>
+      )}
+      {entry.text && (
         <div className="msg user">
           <div className="msg-body">
-            {entry.replyTo && (
-              <ReplyQuote
-                replyTo={entry.replyTo}
-                agentName={agentName}
-                onJump={onJumpToReply}
-              />
-            )}
             <p className="msg-user-text">{entry.text}</p>
           </div>
         </div>
-      ) : (
-        entry.replyTo && (
-          <div className="msg-reply-only">
-            <ReplyQuote
-              replyTo={entry.replyTo}
-              agentName={agentName}
-              onJump={onJumpToReply}
-            />
-          </div>
-        )
       )}
       {/* A prompt's pictures and files are what came with the words, so they
           are a block of their own under the capsule, not a list inside it.

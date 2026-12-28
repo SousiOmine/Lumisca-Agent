@@ -2305,9 +2305,18 @@
 
 /* ---- reply ---------------------------------------------------------------- */
 
-/* The quoted target inside a replying bubble: a small block above the words,
- * the way a message app draws what a message answers. Tapping it jumps to
- * the original. */
+/* The quoted target of a reply: a small block above the replying message,
+ * outside its own capsule. Tapping it jumps to the original. */
+.msg-reply-outside {
+  max-width: 85%;
+  width: fit-content;
+}
+
+.msg-reply-outside .msg-reply-quote {
+  width: 100%;
+  margin: 0;
+}
+
 .msg-reply-quote {
   display: flex;
   flex-direction: column;
@@ -2344,36 +2353,8 @@
   white-space: pre-wrap;
 }
 
-/* On the reader's own capsule the quote takes the capsule's ink as a tint,
- * so it reads on both the light and the dark theme's capsule. */
-.msg.user .msg-reply-quote {
-  background: color-mix(in srgb, currentColor 15%, transparent);
-  border-left-color: color-mix(in srgb, currentColor 50%, transparent);
-  color: inherit;
-}
-
-.msg.user .msg-reply-quote-name,
-.msg.user .msg-reply-quote-text {
-  color: inherit;
-}
-
-.msg.user .msg-reply-quote-text {
-  opacity: 0.9;
-}
-
 .msg-reply-quote:active {
   opacity: 0.85;
-}
-
-/* A prompt that carried only files and answers a reply has no capsule of
- * its own; the quote is then a block of the same width above the files. */
-.msg-reply-only {
-  width: 100%;
-  max-width: 85%;
-}
-
-.msg-reply-only .msg-reply-quote {
-  margin: 0;
 }
 
 /* The long-press / right-click menu of a message. */

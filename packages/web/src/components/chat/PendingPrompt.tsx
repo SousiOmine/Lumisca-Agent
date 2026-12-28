@@ -40,21 +40,17 @@ export function PendingPrompt({
   }));
   return (
     <div className="msg-user-wrap" data-pending="true" aria-busy="true">
-      {text.length > 0 ? (
+      {replyTo !== undefined && (
+        <div className="msg-reply-outside">
+          <ReplyQuote replyTo={replyTo} agentName={agentName} />
+        </div>
+      )}
+      {text.length > 0 && (
         <div className="msg user">
           <div className="msg-body">
-            {replyTo !== undefined && (
-              <ReplyQuote replyTo={replyTo} agentName={agentName} />
-            )}
             <p className="msg-user-text">{text}</p>
           </div>
         </div>
-      ) : (
-        replyTo !== undefined && (
-          <div className="msg-reply-only">
-            <ReplyQuote replyTo={replyTo} agentName={agentName} />
-          </div>
-        )
       )}
       {items.length > 0 && <MessageAttachments items={items} />}
       {files.length > 0 && (
