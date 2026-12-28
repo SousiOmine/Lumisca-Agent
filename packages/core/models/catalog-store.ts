@@ -281,6 +281,7 @@ export class CatalogStore {
           this.userProviderIds.has(provider.id) ||
           provider.id === "vercel-token-pass" ||
           provider.id === "routerplus-deepseek-pass" ||
+          provider.id === "fireworks-nexus" ||
           provider.auth.apiKey === undefined ||
           !provider.getModels().some((m) => m.api === "openai-completions")
         ) {

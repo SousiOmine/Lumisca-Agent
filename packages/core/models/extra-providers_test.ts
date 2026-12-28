@@ -984,6 +984,101 @@ test("RouterPlus DeepSeek Pass resolves its env API keys", async () => {
   }
 });
 
+const FIREWORKS_NEXUS_PROVIDER_ID = "fireworks-nexus";
+const FIREWORKS_NEXUS_BASE_URL = "https://api.fireworks.ai/inference/v1";
+
+test("Fireworks Nexus is registered with auto and its open models", () => {
+  const ids = builtinProviders().map((p) => p.id);
+  assertEquals(ids.includes(FIREWORKS_NEXUS_PROVIDER_ID), true);
+
+  const provider = builtinProvider(FIREWORKS_NEXUS_PROVIDER_ID)!;
+  assertEquals(provider.id, FIREWORKS_NEXUS_PROVIDER_ID);
+  assertEquals(provider.name, "Fireworks Nexus");
+  assertEquals(provider.baseUrl, FIREWORKS_NEXUS_BASE_URL);
+  assertEquals(provider.auth.apiKey !== undefined, true);
+
+  const models = provider.getModels();
+  const byId = new Map(models.map((m) => [m.id, m]));
+  for (const model of models) {
+    assertEquals(model.api, "openai-completions", model.id);
+    assertEquals(model.provider, FIREWORKS_NEXUS_PROVIDER_ID, model.id);
+    assertEquals(model.baseUrl, FIREWORKS_NEXUS_BASE_URL, model.id);
+    assertEquals(model.reasoning, true, model.id);
+    assertEquals(model.id.includes("/"), false, model.id);
+  }
+
+  const auto = byId.get("auto")!;
+  assertEquals(auto.name, "Nexus Auto");
+  assertEquals(auto.input, ["text", "image"]);
+  assertEquals(auto.contextWindow, 1048575);
+  assertEquals(auto.maxTokens, 131072);
+  assertEquals(getSupportedThinkingLevels(auto), [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+  ]);
+
+  const deepseek = byId.get("deepseek-v4p1-flash-1214")!;
+  assertEquals(deepseek.name, "DeepSeek V4.1 Flash 1214");
+  assertEquals(deepseek.input, ["text", "image"]);
+  assertEquals(deepseek.cost, {
+    input: 0.15,
+    output: 0.6,
+    cacheRead: 0.003,
+    cacheWrite: 0,
+  });
+  assertEquals(deepseek.contextWindow, 1048576);
+  assertEquals(deepseek.maxTokens, 384000);
+  assertEquals(getSupportedThinkingLevels(deepseek), [
+    "off",
+    "low",
+    "high",
+    "max",
+  ]);
+
+  const glm = byId.get("glm-latest")!;
+  assertEquals(glm.name, "GLM Latest");
+  assertEquals(glm.input, ["text"]);
+  assertEquals(getSupportedThinkingLevels(glm), ["low", "high", "max"]);
+
+  const kimi = byId.get("kimi-latest")!;
+  assertEquals(kimi.input, ["text", "image"]);
+  assertEquals(getSupportedThinkingLevels(kimi), [
+    "off",
+    "low",
+    "medium",
+    "high",
+    "max",
+  ]);
+
+  const minimax = byId.get("minimax-m3")!;
+  assertEquals(minimax.input, ["text"]);
+  assertEquals(getSupportedThinkingLevels(minimax), ["low", "medium", "high"]);
+});
+
+test("Fireworks Nexus resolves its env API keys", async () => {
+  for (const [source, value] of [
+    ["FIREWORKS_NEXUS_API_KEY", "fw-nexus-env-key"],
+    ["FIREWORKS_API_KEY", "fw-env-key"],
+  ] as const) {
+    const core = forTestingCore([], envOf({ [source]: value }));
+    try {
+      assertEquals(
+        await core.services.models.hasProviderAuth(FIREWORKS_NEXUS_PROVIDER_ID),
+        true,
+      );
+      const check = await core.services.models.checkAuth(
+        FIREWORKS_NEXUS_PROVIDER_ID,
+      );
+      assertEquals(check?.source, source);
+    } finally {
+      core.close();
+    }
+  }
+});
+
 const BASETEN_PROVIDER_ID = "baseten";
 const BASETEN_BASE_URL = "https://inference.baseten.co/v1";
 const CRUSOE_PROVIDER_ID = "crusoe";

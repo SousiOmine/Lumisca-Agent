@@ -3003,6 +3003,319 @@ export function routerplusDeepSeekPassProvider(): Provider {
   });
 }
 
+const FIREWORKS_NEXUS_BASE_URL = "https://api.fireworks.ai/inference/v1";
+
+type FireworksNexusRow = [
+  id: string,
+  name: string,
+  vision: Tier,
+  toggle: Tier,
+  efforts: string,
+  contextWindow: number,
+  maxTokens: number,
+  input: number,
+  output: number,
+  cacheRead: number,
+];
+
+// The Nexus model catalog and its aliases (Fireworks Nexus docs, 2026-12-25).
+// Limits, prices and reasoning options come from the matching models.dev
+// Fireworks entries; "auto" takes its limits from the Nexus CLI's OpenCode
+// provider entry.
+const FIREWORKS_NEXUS_MODELS: readonly FireworksNexusRow[] = [
+  [
+    "auto",
+    "Nexus Auto",
+    1,
+    0,
+    "low,medium,high,xhigh,max",
+    1048575,
+    131072,
+    0,
+    0,
+    0,
+  ],
+  [
+    "deepseek-v4p1-flash-1214",
+    "DeepSeek V4.1 Flash 1214",
+    1,
+    1,
+    "low,high,max",
+    1048576,
+    384000,
+    0.15,
+    0.6,
+    0.003,
+  ],
+  [
+    "deepseek-v4p1-flash-1017",
+    "DeepSeek V4.1 Flash 1017",
+    1,
+    1,
+    "low,high,max",
+    1048576,
+    384000,
+    0.3,
+    1.2,
+    0.006,
+  ],
+  [
+    "deepseek-flash-latest",
+    "DeepSeek Flash Latest",
+    1,
+    1,
+    "low,high,max",
+    1000000,
+    384000,
+    0.3,
+    1.2,
+    0.006,
+  ],
+  [
+    "deepseek-v4p1-flash",
+    "DeepSeek V4.1 Flash",
+    1,
+    1,
+    "low,high,max",
+    1048576,
+    384000,
+    0.3,
+    1.2,
+    0.006,
+  ],
+  [
+    "ember-1",
+    "Ember-1",
+    1,
+    1,
+    "low,medium,high,max",
+    1048576,
+    131072,
+    3,
+    15,
+    0.3,
+  ],
+  ["glm-5p3", "GLM 5.3", 0, 0, "low,high,max", 1048573, 262144, 1.4, 4.4, 0.26],
+  [
+    "glm-latest",
+    "GLM Latest",
+    0,
+    0,
+    "low,high,max",
+    1048573,
+    262144,
+    1.4,
+    4.4,
+    0.26,
+  ],
+  [
+    "glm-fast-latest",
+    "GLM Fast Latest",
+    0,
+    0,
+    "low,high,max",
+    1048572,
+    262144,
+    2.1,
+    6.6,
+    0.39,
+  ],
+  [
+    "glm-5p3-flash",
+    "GLM 5.3 Flash",
+    1,
+    0,
+    "low,high,max",
+    1048573,
+    131072,
+    0.15,
+    0.5,
+    0.03,
+  ],
+  [
+    "glm-flash-latest",
+    "GLM Flash Latest",
+    1,
+    0,
+    "low,high,max",
+    1048573,
+    131072,
+    0.15,
+    0.5,
+    0.03,
+  ],
+  [
+    "kimi-k3p1-pro",
+    "Kimi K3.1 Pro",
+    1,
+    1,
+    "low,medium,high,max",
+    1048576,
+    1048576,
+    2,
+    10,
+    0.2,
+  ],
+  [
+    "kimi-latest",
+    "Kimi Latest",
+    1,
+    1,
+    "low,medium,high,max",
+    1048576,
+    1048576,
+    2,
+    10,
+    0.2,
+  ],
+  [
+    "kimi-k3",
+    "Kimi K3",
+    1,
+    1,
+    "low,medium,high,max",
+    1048576,
+    1048576,
+    3,
+    15,
+    0.3,
+  ],
+  [
+    "kimi-fast-latest",
+    "Kimi Fast Latest",
+    1,
+    1,
+    "low,medium,high,max",
+    1048576,
+    1048576,
+    4.5,
+    22.5,
+    0.45,
+  ],
+  [
+    "minimax-m4",
+    "MiniMax M4",
+    1,
+    0,
+    "low,medium,high,xhigh,max",
+    1048576,
+    262144,
+    0.8,
+    3.1,
+    0.05,
+  ],
+  [
+    "minimax-m3p1-flash",
+    "MiniMax M3.1 Flash",
+    1,
+    0,
+    "low,medium,high,xhigh,max",
+    1048576,
+    524288,
+    0.15,
+    0.6,
+    0.015,
+  ],
+  [
+    "minimax-m3",
+    "MiniMax M3",
+    0,
+    0,
+    "low,medium,high",
+    512000,
+    512000,
+    0.3,
+    1.2,
+    0.06,
+  ],
+  [
+    "minimax-latest",
+    "MiniMax Latest",
+    0,
+    0,
+    "low,medium,high",
+    512000,
+    512000,
+    0.3,
+    1.2,
+    0.06,
+  ],
+  [
+    "muse-spark-open",
+    "Muse Spark Open",
+    1,
+    0,
+    "low,medium,high,xhigh",
+    1048576,
+    131072,
+    1.25,
+    4.25,
+    0.15,
+  ],
+];
+
+function fireworksNexusThinkingMap(
+  efforts: string,
+  toggle: Tier,
+): ThinkingLevelMap {
+  const accepted = new Map<ModelThinkingLevel, string>();
+  if (toggle === 1) accepted.set("off", "off");
+  for (const effort of efforts.split(",")) {
+    if (effort.length > 0) {
+      accepted.set(effort as ModelThinkingLevel, effort);
+    }
+  }
+  const map: ThinkingLevelMap = {};
+  for (const level of THINKING_LEVEL_ORDER) {
+    map[level] = accepted.get(level) ?? null;
+  }
+  return map;
+}
+
+/** Fireworks Nexus: Fireworks' coding-model subscription gateway with the
+ * short model IDs (`auto`, `glm-latest`, ...). It uses the Fireworks
+ * inference endpoint and an `fw_` key, but Nexus accounts and keys are
+ * separate from the Fireworks platform ones. */
+export function fireworksNexusProvider(): Provider {
+  const models: Model<Api>[] = FIREWORKS_NEXUS_MODELS.map((row) => {
+    const [
+      id,
+      name,
+      vision,
+      toggle,
+      efforts,
+      contextWindow,
+      maxTokens,
+      input,
+      output,
+      cacheRead,
+    ] = row;
+    return {
+      id,
+      name,
+      api: "openai-completions",
+      provider: "fireworks-nexus",
+      baseUrl: FIREWORKS_NEXUS_BASE_URL,
+      reasoning: true,
+      input: vision === 1 ? ["text", "image"] : ["text"],
+      cost: costOf(input, output, cacheRead, 0),
+      contextWindow,
+      maxTokens,
+      thinkingLevelMap: fireworksNexusThinkingMap(efforts, toggle),
+    };
+  });
+  return buildProvider({
+    id: "fireworks-nexus",
+    name: "Fireworks Nexus",
+    baseUrl: FIREWORKS_NEXUS_BASE_URL,
+    auth: envApiKeyAuth("Fireworks Nexus API key", [
+      "FIREWORKS_NEXUS_API_KEY",
+      "FIREWORKS_API_KEY",
+    ]),
+    models,
+  });
+}
+
 /** The built-in providers whose catalogs Lumisca ships itself because
  * models.dev does not list them yet. */
 export function directProviders(): Provider[] {
@@ -3013,5 +3326,6 @@ export function directProviders(): Provider[] {
     sarashinaProvider(),
     openDesignGoProvider(),
     routerplusDeepSeekPassProvider(),
+    fireworksNexusProvider(),
   ];
 }
