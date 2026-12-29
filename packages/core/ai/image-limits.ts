@@ -28,6 +28,10 @@ export const PROVIDER_IMAGE_LIMITS: Readonly<
     maxImagesPerRequest: 120,
     maxImageBase64Bytes: 10_000_000,
   },
+  "fireworks-nexus": {
+    maxImagesPerRequest: 120,
+    maxImageBase64Bytes: 10_000_000,
+  },
 };
 
 /** Once a limit is crossed, trim down to this share of it. The gap keeps

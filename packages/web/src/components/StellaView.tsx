@@ -690,7 +690,7 @@ export function StellaView({
                   />
                 )
               }
-              focusToken={focusToken}
+              focusToken={focusToken === 0 ? undefined : focusToken}
               placeholder={
                 agent === null
                   ? t("chat.stella.noAgent")

@@ -460,13 +460,25 @@
   background: var(--surface-2);
 }
 
-.lightbox-menu-item:disabled {
+.lightbox-menu-item[aria-disabled="true"] {
   color: var(--text-faint);
   cursor: default;
 }
 
-.lightbox-menu-item:disabled:hover {
+.lightbox-menu-item[aria-disabled="true"]:hover {
   background: transparent;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .lightbox-menu-item {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .lightbox-menu-item {
+    min-height: 44px;
+  }
 }
 
 /* ---- a prompt's attachments ---------------------------------------------- */

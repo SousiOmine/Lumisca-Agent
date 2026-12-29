@@ -256,7 +256,9 @@ export function entryMatchesReplyTarget(
   return (
     entry.role === target.role &&
     entry.timestamp === target.timestamp &&
-    entry.text.startsWith(target.text)
+    (target.text === ""
+      ? entry.text === ""
+      : entry.text.startsWith(target.text))
   );
 }
 

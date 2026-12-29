@@ -185,19 +185,33 @@ function LightboxSurface({
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
 
-  const closeMenu = useCallback(() => setMenu(null), []);
+  /** Bumped whenever the menu opens or closes, so a slow download started
+   * from one menu does not write its outcome into the next one. */
+  const menuSession = useRef(0);
+
+  const closeMenu = useCallback(() => {
+    menuSession.current += 1;
+    setMenu(null);
+  }, []);
 
   const cancelLongPress = useCallback(() => {
     if (longPress.current !== null) clearTimeout(longPress.current.timer);
     longPress.current = null;
   }, []);
 
-  const openMenuAt = useCallback((x: number, y: number) => {
-    setMenu({ x, y, status: "idle" });
-    setMenuPos({ x, y });
-    gesture.current.suppressClick = true;
-    gesture.current.drag = null;
-  }, []);
+  const openMenuAt = useCallback(
+    (x: number, y: number) => {
+      // A touch device may fire its own contextmenu before the long-press
+      // timer; the timer must not reopen the menu afterwards.
+      cancelLongPress();
+      menuSession.current += 1;
+      setMenu({ x, y, status: "idle" });
+      setMenuPos({ x, y });
+      gesture.current.suppressClick = true;
+      gesture.current.drag = null;
+    },
+    [cancelLongPress],
+  );
 
   const menuOpen = menu !== null;
   useClickOutside(menuRef, closeMenu, menuOpen);
@@ -240,10 +254,12 @@ function LightboxSurface({
   const startDownload = () => {
     if (menu === null || menu.status === "saving") return;
     const name = imageDownloadName(src, downloadName);
+    const session = menuSession.current;
     setMenu((current) =>
       current === null ? null : { ...current, status: "saving" },
     );
     void downloadImage(src, name).then((result) => {
+      if (menuSession.current !== session) return;
       if (result === "saved" || result === "cancelled") {
         setMenu(null);
         overlayRef.current?.focus();
@@ -658,7 +674,7 @@ function LightboxSurface({
           ref={menuRef}
           className="lightbox-menu"
           role="menu"
-          aria-label={alt ?? t("common.imagePreview")}
+          aria-label={t("common.imageMenu")}
           style={{ left: menuPos.x, top: menuPos.y }}
           onClick={(event) => event.stopPropagation()}
           onContextMenu={(event) => {
@@ -670,7 +686,7 @@ function LightboxSurface({
             type="button"
             className="lightbox-menu-item"
             role="menuitem"
-            disabled={menu.status === "saving"}
+            aria-disabled={menu.status === "saving"}
             onClick={startDownload}
           >
             {menu.status === "saving" ? (

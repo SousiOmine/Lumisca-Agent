@@ -45,6 +45,18 @@ test("provider formats: a stored WebP is converted to PNG for Fireworks", async 
   assertEquals(source.mimeType, "image/webp");
 });
 
+test("provider formats: Fireworks Nexus converts a stored WebP like Fireworks", async () => {
+  const original = imageMessage(webpBase64(), "image/webp");
+  const normalized = await normalizeProviderImages("fireworks-nexus", [
+    original,
+  ]);
+  const block = (
+    normalized[0]!.content as unknown as Array<Record<string, unknown>>
+  )[1]!;
+  assertEquals(block.type, "image");
+  assertEquals(block.mimeType, "image/png");
+});
+
 test("provider formats: an accepted image and the array keep their identity", async () => {
   const messages = [imageMessage("AAAA", "image/png")];
   assertEquals(

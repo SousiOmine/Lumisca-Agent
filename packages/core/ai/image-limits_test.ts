@@ -44,6 +44,14 @@ test("provider image limit: Fireworks keeps the newest 90 of 121 images", () => 
   }
 });
 
+test("provider image limit: Fireworks Nexus shares the Fireworks budget", () => {
+  const messages = messagesWithImages(121);
+  assertEquals(
+    imageCount(limitProviderImages("fireworks-nexus", messages)),
+    90,
+  );
+});
+
 test("provider image limit: exactly 120 images pass unchanged", () => {
   const messages = messagesWithImages(120);
   assertEquals(limitProviderImages("fireworks-ai", messages), messages);

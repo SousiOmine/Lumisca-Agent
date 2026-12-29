@@ -59,9 +59,12 @@ test("PendingPrompt: stella files are drawn with their name and size", () => {
   assertStringIncludes(html, "notes.txt");
   assertStringIncludes(html, formatAttachmentSize(1536));
   assertStringIncludes(html, "msg-attachment-file");
-  // The time row the confirmed entry has is held too.
+  // The time row the confirmed entry has is held too, including the reply
+  // button's slot the confirmed user row always carries.
   assertStringIncludes(html, "msg-meta");
   assertStringIncludes(html, "msg-time");
+  const meta = html.slice(html.indexOf('class="msg-meta"'));
+  assertEquals((meta.match(/class="msg-action-btn"/g) ?? []).length, 1);
 });
 
 test("PendingPrompt: a stella prompt with a picture and a file draws both", () => {
@@ -108,7 +111,7 @@ test("PendingPrompt: a reply target is drawn above the words", () => {
   assertStringIncludes(html, "来週でお願いします");
 });
 
-test("PendingPrompt: an attachment-only reply target names what it carried", () => {
+test("PendingPrompt: a reply target with no words says so", () => {
   const html = render({
     text: "これについて",
     images: [],
@@ -116,5 +119,5 @@ test("PendingPrompt: an attachment-only reply target names what it carried", () 
     replyTo: { role: "user", timestamp: 2, text: "" },
   });
   assertStringIncludes(html, "あなた");
-  assertStringIncludes(html, "添付ファイル");
+  assertStringIncludes(html, "本文なし");
 });

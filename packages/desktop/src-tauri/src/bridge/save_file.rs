@@ -136,6 +136,82 @@ pub(super) fn save(app: &AppHandle, params: &Params) -> BridgeReply {
     }
 }
 
+/// Largest payload one `save-bytes` request may carry. A picture in a
+/// message is bounded well below this; the cap keeps the shell from holding
+/// an arbitrary amount of page data in memory.
+const MAX_SAVE_BYTES: usize = 64 * 1024 * 1024;
+
+/// Decode the base64 a `save-bytes` request carries.
+fn decode_save_bytes(data: &str) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.as_bytes())
+        .ok()?;
+    if bytes.len() > MAX_SAVE_BYTES {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Save bytes the page already holds (a data-URL picture), asking the OS
+/// for a destination. Parameters: `data` (standard base64 without the
+/// data-URL header) and `name`.
+pub(super) fn save_bytes(app: &AppHandle, params: &Params) -> BridgeReply {
+    let Some(data) = params.get("data") else {
+        return bridge_error(StatusCode::BAD_REQUEST, "data is required");
+    };
+    let Some(name) = params.get("name") else {
+        return bridge_error(StatusCode::BAD_REQUEST, "name is required");
+    };
+    let Some(bytes) = decode_save_bytes(&data) else {
+        return bridge_error(StatusCode::BAD_REQUEST, "data is not valid base64");
+    };
+    let suggested = safe_file_name(&name);
+    let parent = params
+        .get("window")
+        .and_then(|label| crate::window::app_window(app, &label).ok())
+        .or_else(|| app.get_webview_window(crate::window::MAIN_WINDOW_LABEL));
+    let picked = match parent {
+        Some(window) => window
+            .dialog()
+            .file()
+            .set_title("保存先の選択")
+            .set_file_name(&suggested)
+            .blocking_save_file(),
+        None => app
+            .dialog()
+            .file()
+            .set_title("保存先の選択")
+            .set_file_name(&suggested)
+            .blocking_save_file(),
+    };
+    let Some(destination) = picked.and_then(|path| path.into_path().ok()) else {
+        return outcome("cancelled");
+    };
+
+    match write_bytes_to(&bytes, &destination) {
+        Ok(()) => saved(&destination),
+        Err(error) => failed(error.to_string()),
+    }
+}
+
+/// Write bytes to `destination` through a sibling `.part` file, the way
+/// [`write_to`] does for a response body.
+fn write_bytes_to(bytes: &[u8], destination: &Path) -> io::Result<()> {
+    let part = part_path(destination);
+    let result = (|| {
+        let mut file = std::fs::File::create(&part)?;
+        file.write_all(bytes)?;
+        file.flush()?;
+        drop(file);
+        replace(&part, destination)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    result
+}
+
 /// Write the response body to `destination` through a sibling `.part` file.
 /// A failed transfer leaves no half file at the name the reader picked.
 fn write_to(
@@ -227,6 +303,24 @@ mod tests {
         // A name that is only dots or spaces has nothing to save under.
         assert_eq!(safe_file_name("..."), "download");
         assert_eq!(safe_file_name("   "), "download");
+    }
+
+    #[test]
+    fn save_bytes_decodes_standard_base64() {
+        assert_eq!(decode_save_bytes("aGVsbG8=").unwrap(), b"hello");
+        assert!(decode_save_bytes("not base64!").is_none());
+    }
+
+    #[test]
+    fn save_bytes_writes_and_replaces_the_destination() {
+        let dir = std::env::temp_dir().join(format!("lumisca-save-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("picture.png");
+        std::fs::write(&target, b"old").unwrap();
+        write_bytes_to(b"new", &target).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
+        assert!(!part_path(&target).exists());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

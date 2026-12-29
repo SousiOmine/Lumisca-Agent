@@ -4,7 +4,7 @@ import {
   IconClipboard,
   IconCornerUpLeft,
 } from "@tabler/icons-preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { useCopy } from "../../hooks/useSave.ts";
 import { useT } from "../../i18n.ts";
 import type { StellaEntry } from "../../types.ts";
@@ -33,6 +33,10 @@ export function StellaMessageMenu({
 }) {
   const t = useT();
   const { copied, copy } = useCopy(entry.text);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -61,6 +65,7 @@ export function StellaMessageMenu({
   const top = Math.max(8, Math.min(y, viewportHeight - height - 8));
   return (
     <div
+      ref={menuRef}
       className="stella-msg-menu"
       role="menu"
       aria-label={t("chat.message.menu")}
@@ -87,8 +92,9 @@ export function StellaMessageMenu({
           role="menuitem"
           className="stella-msg-menu-item"
           onClick={() => {
-            void copy();
-            onClose();
+            void copy().then(() => {
+              setTimeout(onClose, 650);
+            });
           }}
         >
           {copied ? (

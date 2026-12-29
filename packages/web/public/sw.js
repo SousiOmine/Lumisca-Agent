@@ -139,7 +139,17 @@ function pushMessageOf(event) {
 function appPathOf(value) {
   if (typeof value !== "string") return "/";
   if (!value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  // The URL parser strips tabs/newlines and turns a backslash into a slash,
+  // so "/\\evil.example" and "/\n/evil.example" would resolve to another
+  // origin. Check the resolved origin instead of trusting the prefix.
+  if (/[\u0000-\u001f\u007f\\]/.test(value)) return "/";
+  try {
+    const url = new URL(value, self.location.origin);
+    if (url.origin !== self.location.origin) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
 }
 
 /** Whether a window of this app is on screen right now. `includeUncontrolled`

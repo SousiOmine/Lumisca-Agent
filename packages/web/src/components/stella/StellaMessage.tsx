@@ -1,6 +1,7 @@
 import { IconArrowBackUp, IconCornerUpLeft } from "@tabler/icons-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { allowsNativeContextMenu } from "../../context-menu-guard.ts";
 import { formatClockTime } from "../../format.ts";
 import { useLocale, useT } from "../../i18n.ts";
 import type { ReplyTarget, StellaEntry } from "../../types.ts";
@@ -118,13 +119,11 @@ export function StellaMessage({
       entering={entering}
       entryKeyAttr={entryKeyAttr}
       highlighted={highlighted}
-      agentName={agentName}
       visualBase={visualBase}
       attachBase={attachBase}
       onSend={onSend}
       onReply={onReply}
       onOpenMenu={onOpenMenu}
-      onJumpToReply={onJumpToReply}
       time={time}
     />
   );
@@ -150,9 +149,16 @@ function useMessagePress(
   if (onOpenMenu === undefined) return {};
   return {
     onPointerDown: (event: PointerEvent) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
+      // A mouse opens the menu with a right click; holding the left button
+      // down is how a reader selects text.
+      if (event.pointerType === "mouse") return;
       const target = event.target;
-      if (target instanceof Element && target.closest("button, a")) return;
+      if (
+        target instanceof Element &&
+        (target.closest("button, a") || allowsNativeContextMenu(target))
+      ) {
+        return;
+      }
       clear();
       const x = event.clientX;
       const y = event.clientY;
@@ -175,6 +181,7 @@ function useMessagePress(
     onPointerUp: clear,
     onPointerCancel: clear,
     onContextMenu: (event: MouseEvent) => {
+      if (allowsNativeContextMenu(event.target)) return;
       event.preventDefault();
       clear();
       onOpenMenu(entry, event.clientX, event.clientY);
@@ -283,13 +290,11 @@ function AgentBubble({
   entering,
   entryKeyAttr,
   highlighted,
-  agentName,
   visualBase,
   attachBase,
   onSend,
   onReply,
   onOpenMenu,
-  onJumpToReply,
   time,
 }: {
   entry: StellaEntry;
@@ -298,13 +303,11 @@ function AgentBubble({
   entering: boolean;
   entryKeyAttr?: string;
   highlighted?: boolean;
-  agentName: string;
   visualBase: string;
   attachBase: string;
   onSend?: (text: string) => void;
   onReply?: (entry: StellaEntry) => void;
   onOpenMenu?: (entry: StellaEntry, x: number, y: number) => void;
-  onJumpToReply?: (target: ReplyTarget) => void;
   time: ComponentChildren;
 }) {
   const t = useT();
@@ -327,13 +330,6 @@ function AgentBubble({
            * stretched the column and made the whole transcript scroll
            * sideways instead of the code block scrolling inside itself. */}
           <div className="stella-msg-body msg-body markdown">
-            {entry.replyTo && (
-              <ReplyQuote
-                replyTo={entry.replyTo}
-                agentName={agentName}
-                onJump={onJumpToReply}
-              />
-            )}
             {/* The message in the order it was written: its words and the
              * cards the agent put between them (see
              * shared/chat-ui/segments.ts). */}

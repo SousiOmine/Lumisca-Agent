@@ -31,7 +31,7 @@ export function replyNoticeOf(target: ReplyTarget): string {
     lines.push(
       "",
       "The message above is shortened. Call history_search with around " +
-        `${target.timestamp} to read it in full and see the messages around it.`,
+        `${target.timestamp} to read more of it and see the messages around it.`,
     );
   }
   return lines.join("\n");
@@ -41,8 +41,9 @@ export function replyNoticeOf(target: ReplyTarget): string {
  *
  * A reference is the pair the transcript uses (role and millisecond). Two
  * entries of one program can share that millisecond, so the start of the
- * words the client saw, when it sent one, tells them apart. A reference
- * without words takes the first entry at that millisecond. */
+ * words the client saw, when it sent one, tells them apart. An empty
+ * string names an entry that showed no words, and a reference without the
+ * field takes the first entry at that millisecond. */
 export function entryMatchesReply(
   entry: StellaEntry,
   reference: ReplyReference,
@@ -54,5 +55,6 @@ export function entryMatchesReply(
     return false;
   }
   if (reference.text === undefined) return true;
+  if (reference.text === "") return entry.text === "";
   return entry.text.startsWith(reference.text);
 }

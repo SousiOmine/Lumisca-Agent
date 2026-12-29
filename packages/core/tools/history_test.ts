@@ -463,6 +463,31 @@ test("history_search: around cannot be mixed with a query or a period", async ()
       () => tool.execute("c", { before: 2 } as never, undefined),
       CoreError,
     );
+    assertThrows(
+      () =>
+        tool.execute(
+          "c",
+          { around: localDay("2026-10-01", 9), limit: 5 } as never,
+          undefined,
+        ),
+      CoreError,
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("history_search: around shows longer body for the anchored message", async () => {
+  const { db, repo, tool } = setup();
+  try {
+    const long = "あ".repeat(2500);
+    say(repo, long, localDay("2026-10-01", 9));
+    const result = await run(tool, { around: localDay("2026-10-01", 9) });
+    assert(result.includes("あ".repeat(2400)), result.slice(0, 200));
+    assert(!result.includes("truncated to the first"), result);
+    // A plain listing keeps the 1,000 character bound.
+    const found = await run(tool, { query: "あ" });
+    assert(found.includes("truncated to the first 1000"), found.slice(-200));
   } finally {
     db.close();
   }

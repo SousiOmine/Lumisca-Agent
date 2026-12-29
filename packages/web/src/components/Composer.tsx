@@ -373,6 +373,11 @@ export function Composer({
         onRemoveFile={attachments.remove}
         onRemoveReading={attachments.removeReading}
       />
+      {voiceInput.phase === "transcribing" && (
+        <span className="visually-hidden" role="status">
+          {t("chat.composer.voice.transcribing")}
+        </span>
+      )}
       {(voiceInput.error !== null || voiceInput.empty) && (
         <div
           className={`input-voice-status${

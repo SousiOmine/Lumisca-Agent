@@ -1041,9 +1041,12 @@ export const chat = {
   "chat.message.reply": { ja: "返信", en: "Reply" },
   "chat.message.reply.cancel": { ja: "返信をやめる", en: "Cancel reply" },
   "chat.message.reply.you": { ja: "あなた", en: "You" },
+  /** The agent's name when the agent record carries none yet. */
+  "chat.message.reply.agent": { ja: "エージェント", en: "Agent" },
+  /** The preview of a message that had no words (files or a card alone). */
   "chat.message.reply.attachment": {
-    ja: "添付ファイル",
-    en: "Attachment",
+    ja: "本文なし",
+    en: "No text",
   },
   "chat.message.reply.jump": {
     ja: "返信先のメッセージへ移動",

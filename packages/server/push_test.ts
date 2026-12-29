@@ -36,7 +36,7 @@ function harness() {
     },
     getSession: (id: string) => sessions[id] as never,
     getStellaAgent: (id: string) =>
-      id === "a1" ? ({ name: "朝の番人" } as never) : undefined,
+      id === "a2" ? ({ name: "朝の番人" } as never) : undefined,
     language: () => language,
     listPushSubscriptions: () => store.list(),
     pushVapidKeys: () => store.vapidKeys(),
@@ -297,7 +297,7 @@ test("a stella conversation is notified under its agent's name", () => {
   // the user recognizes, and the header shows it too.
   const { core } = harness();
   assertEquals(
-    notificationName(core.getSession("s2"), core.getStellaAgent("a1"), "ja"),
+    notificationName(core.getSession("s2"), core.getStellaAgent("a2"), "ja"),
     "朝の番人",
   );
   // An agent that cannot be read (deleted, or a build that had no agents)

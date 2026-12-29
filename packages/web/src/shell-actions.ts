@@ -54,6 +54,8 @@ export const SHELL_ACTIONS = [
   "pick-folder",
   // One file the displayed server serves, saved where the user picks.
   "save-file",
+  // Bytes the page already holds (a data-URL picture), saved the same way.
+  "save-bytes",
   // Background agent-event notification.
   "notify",
   "quit",

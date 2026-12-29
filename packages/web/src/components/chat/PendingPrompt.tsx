@@ -5,7 +5,12 @@
  * server's row carries the real ones. */
 
 import { formatAttachmentSize } from "@lumisca/core/shared";
-import { IconArrowBackUp, IconClipboard, IconFile } from "@tabler/icons-preact";
+import {
+  IconArrowBackUp,
+  IconClipboard,
+  IconCornerUpLeft,
+  IconFile,
+} from "@tabler/icons-preact";
 import type { PendingFile, PendingImage, ReplyTarget } from "../../types.ts";
 import { ReplyQuote } from "../stella/ReplyQuote.tsx";
 import {
@@ -74,6 +79,9 @@ export function PendingPrompt({
       )}
       {variant === "stella" ? (
         <div className="msg-meta">
+          <span className="msg-action-btn" aria-hidden="true">
+            <IconCornerUpLeft size={16} stroke={1.5} />
+          </span>
           {text.length > 0 && (
             <span className="msg-action-btn" aria-hidden="true">
               <IconArrowBackUp size={16} stroke={1.5} />

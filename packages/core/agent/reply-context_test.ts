@@ -66,7 +66,7 @@ test("replyNoticeOf: a shortened message points at history_search", () => {
   });
   assert(
     notice.includes(
-      `Call history_search with around ${timestamp} to read it in full and see the messages around it.`,
+      `Call history_search with around ${timestamp} to read more of it and see the messages around it.`,
     ),
   );
 });

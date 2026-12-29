@@ -3272,6 +3272,31 @@ function fireworksNexusThinkingMap(
   return map;
 }
 
+/** Nexus models that speak Fireworks' interleaved reasoning shape, where
+ * every earlier assistant turn must carry back its reasoning_content. The
+ * aliases route to the same reasoning families; `auto` and the one open
+ * non-reasoning model do not. */
+const FIREWORKS_NEXUS_REASONING_CONTENT: ReadonlySet<string> = new Set([
+  "deepseek-v4p1-flash-1214",
+  "deepseek-v4p1-flash-1017",
+  "deepseek-flash-latest",
+  "deepseek-v4p1-flash",
+  "ember-1",
+  "glm-5p3",
+  "glm-latest",
+  "glm-fast-latest",
+  "glm-5p3-flash",
+  "glm-flash-latest",
+  "kimi-k3p1-pro",
+  "kimi-latest",
+  "kimi-k3",
+  "kimi-fast-latest",
+  "minimax-m4",
+  "minimax-m3p1-flash",
+  "minimax-m3",
+  "minimax-latest",
+]);
+
 /** Fireworks Nexus: Fireworks' coding-model subscription gateway with the
  * short model IDs (`auto`, `glm-latest`, ...). It uses the Fireworks
  * inference endpoint and an `fw_` key, but Nexus accounts and keys are
@@ -3302,6 +3327,9 @@ export function fireworksNexusProvider(): Provider {
       contextWindow,
       maxTokens,
       thinkingLevelMap: fireworksNexusThinkingMap(efforts, toggle),
+      ...(FIREWORKS_NEXUS_REASONING_CONTENT.has(id)
+        ? { compat: { requiresReasoningContentOnAssistantMessages: true } }
+        : {}),
     };
   });
   return buildProvider({

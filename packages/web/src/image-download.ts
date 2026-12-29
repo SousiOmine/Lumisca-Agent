@@ -1,4 +1,4 @@
-import { saveFile, saveFileSupported } from "./shell.ts";
+import { saveBytes, saveFile, saveFileSupported } from "./shell.ts";
 
 /** The name an enlarged picture is saved under: the attachment's own name
  * when it has one, else the last segment of its URL, else a name from its
@@ -60,21 +60,22 @@ export async function downloadImage(
   try {
     // A data URL is not fetched: the page's CSP can refuse `connect-src`
     // for it even though the picture is already in the document. Its bytes
-    // are decoded here and handed to the browser as a blob.
+    // are decoded here and handed to the browser as a blob, or on the
+    // desktop to the shell's save dialog (the window has no download flow).
     if (src.startsWith("data:")) {
-      const blob = blobOfDataUrl(src);
-      if (blob === null) return "failed";
-      saveBlob(blob, name);
+      const payload = parseDataUrl(src);
+      if (payload === null) return "failed";
+      if (saveFileSupported()) {
+        return savedResultOf(
+          await saveBytes(base64OfBytes(payload.bytes), name),
+        );
+      }
+      saveBlob(new Blob([payload.bytes], { type: payload.mime }), name);
       return "saved";
     }
     const absolute = new URL(src, globalThis.location?.href).toString();
     if (saveFileSupported() && /^https?:/i.test(absolute)) {
-      const result = await saveFile(absolute, name);
-      return result.status === "saved" ||
-        result.status === "cancelled" ||
-        result.status === "gone"
-        ? result.status
-        : "failed";
+      return savedResultOf(await saveFile(absolute, name));
     }
     const response = await fetch(absolute, {
       signal: AbortSignal.timeout(30_000),
@@ -88,7 +89,21 @@ export async function downloadImage(
   }
 }
 
-function blobOfDataUrl(src: string): Blob | null {
+function savedResultOf(result: {
+  status: "saved" | "cancelled" | "gone" | "failed";
+}): ImageSaveResult {
+  return result.status === "saved" ||
+    result.status === "cancelled" ||
+    result.status === "gone"
+    ? result.status
+    : "failed";
+}
+
+/** The bytes and MIME type a data URL carries, or null when it is not one
+ * this app can decode. */
+export function parseDataUrl(
+  src: string,
+): { bytes: Uint8Array<ArrayBuffer>; mime: string } | null {
   const comma = src.indexOf(",");
   if (comma < 0) return null;
   const header = src.slice("data:".length, comma);
@@ -103,12 +118,23 @@ function blobOfDataUrl(src: string): Blob | null {
       for (let i = 0; i < binary.length; i += 1) {
         bytes[i] = binary.charCodeAt(i);
       }
-      return new Blob([bytes], { type: mime });
+      return { bytes, mime };
     }
-    return new Blob([decodeURIComponent(body)], { type: mime });
+    return { bytes: new TextEncoder().encode(decodeURIComponent(body)), mime };
   } catch {
     return null;
   }
+}
+
+/** Standard base64 of the bytes, in chunks so a large picture does not
+ * overflow the argument list of `String.fromCharCode`. */
+export function base64OfBytes(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
 }
 
 function saveBlob(blob: Blob, name: string): void {

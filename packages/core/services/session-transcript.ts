@@ -165,9 +165,11 @@ export class SessionTranscript {
     };
   }
 
-  /** The conversation entries around one timestamp, in transcript order, up
-   * to `before` entries before the first entry at that instant and `after`
-   * after it. `found` is false when the conversation shows no entry there. */
+  /** The conversation entries around one timestamp, in transcript order: up
+   * to `before` entries before the first entry at that instant, every entry
+   * at that instant (one program step can send several messages under one
+   * timestamp), and up to `after` entries after the last of them. `found` is
+   * false when the conversation shows no entry there. */
   stellaEntriesAround(
     id: string,
     anchor: number,
@@ -176,6 +178,20 @@ export class SessionTranscript {
   ): { entries: StellaEntry[]; found: boolean } {
     const agentId = this.mainAgentIdOf(id);
     const tail = conversationEntriesOf(this.unpersistedTail(id));
+    const pick = (
+      entries: readonly StellaEntry[],
+    ): StellaEntry[] | undefined => {
+      const first = entries.findIndex((entry) => entry.timestamp === anchor);
+      if (first === -1) return undefined;
+      let last = first;
+      while (
+        last + 1 < entries.length &&
+        entries[last + 1]!.timestamp === anchor
+      ) {
+        last += 1;
+      }
+      return entries.slice(Math.max(0, first - before), last + after + 1);
+    };
     const pos = this.deps.messages.positionOf(
       agentId,
       (row) =>
@@ -191,16 +207,11 @@ export class SessionTranscript {
         limit: before + after + 1,
         rows: "conversation",
       });
-      const entries = conversationEntriesOf(rows.map((row) => row.message));
-      const center = entries.findIndex((entry) => entry.timestamp === anchor);
-      if (center !== -1) {
-        return {
-          found: true,
-          entries: entries.slice(
-            Math.max(0, center - before),
-            center + after + 1,
-          ),
-        };
+      const stored = conversationEntriesOf(rows.map((row) => row.message));
+      const entries = end >= total ? stored.concat(tail) : stored;
+      const picked = pick(entries);
+      if (picked !== undefined) {
+        return { found: true, entries: picked };
       }
     }
     if (tail.some((entry) => entry.timestamp === anchor)) {
@@ -210,13 +221,9 @@ export class SessionTranscript {
         rows: "conversation",
       });
       const stored = conversationEntriesOf(rows.map((row) => row.message));
-      const all = stored.concat(tail);
-      const center = all.findIndex((entry) => entry.timestamp === anchor);
-      if (center !== -1) {
-        return {
-          found: true,
-          entries: all.slice(Math.max(0, center - before), center + after + 1),
-        };
+      const picked = pick(stored.concat(tail));
+      if (picked !== undefined) {
+        return { found: true, entries: picked };
       }
     }
     return { found: false, entries: [] };

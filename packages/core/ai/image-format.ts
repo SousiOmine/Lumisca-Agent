@@ -31,6 +31,7 @@ const FIREWORKS_IMAGE_TYPES: ReadonlySet<string> = new Set([
 /** Accepted inline image MIME types per provider id. */
 const PROVIDER_IMAGE_TYPES: Readonly<Record<string, ReadonlySet<string>>> = {
   "fireworks-ai": FIREWORKS_IMAGE_TYPES,
+  "fireworks-nexus": FIREWORKS_IMAGE_TYPES,
 };
 
 /** The text left in place of an image the provider cannot take and that

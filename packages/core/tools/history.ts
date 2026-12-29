@@ -72,6 +72,11 @@ export const MAX_AROUND_COUNT = 10;
 /** Characters kept of one message's body. */
 const MAX_MESSAGE_CHARS = 1_000;
 
+/** Characters kept of the anchored message in an `around` answer. The
+ * reply notice sends the model here to read past the shortened quote, so
+ * the anchor gets room to show the rest without promising the impossible. */
+const MAX_AROUND_MESSAGE_CHARS = 8_000;
+
 /** Total characters of all rendered messages. A count limit alone cannot
  * bound the result: 100 messages of 1,000 characters each would be a request
  * of its own. */
@@ -130,7 +135,7 @@ const historySchema: SchemaObject<{
       "Timestamp of a message (epoch ms). Returns that message and the " +
         "messages around it in transcript order. The [Replying to] block " +
         "of a prompt shows the timestamp. Do not combine it with query, " +
-        "from or to.",
+        "from, to or limit.",
     ),
   ),
   before: optional(
@@ -183,7 +188,7 @@ export function createHistorySearchTool(
       "timestamp of a message (the [Replying to] block of a prompt shows " +
       "one) and returns that message with the messages around it: `before` " +
       "and `after` entries, default 3 each, max 10. Do not combine around " +
-      "with query, from or to.",
+      "with query, from, to or limit.",
     parameters: historySchema,
     execute: (_toolCallId, params): Promise<ToolResult> => {
       if (params.around !== undefined) {
@@ -202,6 +207,12 @@ export function createHistorySearchTool(
         ) {
           throw new CoreError(
             "around cannot be combined with query, from or to",
+            "invalid",
+          );
+        }
+        if (params.limit !== undefined) {
+          throw new CoreError(
+            "around cannot be combined with limit",
             "invalid",
           );
         }
@@ -318,7 +329,12 @@ function renderAround(
       "Use from/to or query to search by date or words."
     );
   }
-  const blocks = result.entries.map((entry) => formatEntry(entry));
+  const blocks = result.entries.map((entry) =>
+    formatEntry(
+      entry,
+      entry.timestamp === anchor ? MAX_AROUND_MESSAGE_CHARS : MAX_MESSAGE_CHARS,
+    ),
+  );
   return [
     `Messages around ${formatTime(anchor)} (timestamp ${anchor}):`,
     "",
@@ -372,10 +388,10 @@ function searchableText(entry: StellaEntry): string {
 
 /** One rendered entry: the head line (local time and who) and the body, cut
  * to the length allowed and marked when it was cut. */
-function formatEntry(entry: StellaEntry): string {
+function formatEntry(entry: StellaEntry, maxChars = MAX_MESSAGE_CHARS): string {
   const { text: body, truncated } = truncateHead(
     stellaEntryText(entry),
-    MAX_MESSAGE_CHARS,
+    maxChars,
   );
   // The head names the routine when one asked: a listing that said "user"
   // would credit the user with a request they scheduled.
@@ -384,7 +400,7 @@ function formatEntry(entry: StellaEntry): string {
       ? `user (routine "${entry.routine}")`
       : entry.role;
   return `[${formatTime(entry.timestamp)}] ${who}\n${body}${
-    truncated ? truncatedHeadNote("message", MAX_MESSAGE_CHARS) : ""
+    truncated ? truncatedHeadNote("message", maxChars) : ""
   }`;
 }
 

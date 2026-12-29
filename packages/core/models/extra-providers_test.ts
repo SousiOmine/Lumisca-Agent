@@ -1056,6 +1056,16 @@ test("Fireworks Nexus is registered with auto and its open models", () => {
   const minimax = byId.get("minimax-m3")!;
   assertEquals(minimax.input, ["text"]);
   assertEquals(getSupportedThinkingLevels(minimax), ["low", "medium", "high"]);
+
+  // Fireworks' interleaved reasoning shape: earlier assistant turns must
+  // carry reasoning_content back on every request of the conversation.
+  assertEquals(
+    deepseek.compat?.requiresReasoningContentOnAssistantMessages,
+    true,
+  );
+  assertEquals(glm.compat?.requiresReasoningContentOnAssistantMessages, true);
+  assertEquals(auto.compat, undefined);
+  assertEquals(byId.get("muse-spark-open")!.compat, undefined);
 });
 
 test("Fireworks Nexus resolves its env API keys", async () => {

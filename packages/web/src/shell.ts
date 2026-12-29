@@ -259,6 +259,24 @@ export async function saveFile(
   return await shellCall<SaveFileResult>("save-file", params);
 }
 
+/** Save bytes the page already holds where the user picks. `data` is
+ * standard base64 without the data-URL header: a picture in a message lives
+ * only as a data URL, and the desktop window has no browser download flow. */
+export async function saveBytes(
+  data: string,
+  name: string,
+): Promise<SaveFileResult> {
+  // The payload is a whole picture: go through IPC when it exists instead
+  // of a query string, which a WebView caps well below a large image.
+  if (ipcInvoke() !== undefined) {
+    return await invokeShell<SaveFileResult>(
+      "save-bytes",
+      withWindowParam({ data, name }),
+    );
+  }
+  return await shellCall<SaveFileResult>("save-bytes", { data, name });
+}
+
 /** Auto-update state of the app the page belongs to. Two producers share
  * this shape: the desktop shell bridge (`update/status`) and the standalone
  * server's own updater (`/api/update/status`). The fields only one of them

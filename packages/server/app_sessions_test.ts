@@ -43,6 +43,17 @@ test("session prompt roundtrip via API", async () => {
     assertEquals(sessionRes.status, 201);
     const session = await sessionRes.json();
 
+    // A reply reference is a stella feature; the code-mode prompt route
+    // refuses it rather than dropping it silently.
+    const replyRes = await json(base, `/api/sessions/${session.id}/prompt`, {
+      method: "POST",
+      body: JSON.stringify({
+        text: "Hi",
+        replyTo: { role: "assistant", timestamp: 1 },
+      }),
+    });
+    assertEquals(replyRes.status, 400);
+
     const promptRes = await json(base, `/api/sessions/${session.id}/prompt`, {
       method: "POST",
       body: JSON.stringify({ text: "Hi" }),

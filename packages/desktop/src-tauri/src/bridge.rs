@@ -134,6 +134,7 @@ pub(crate) fn handle_shell_action(
         "pick-folder" => main_window::pick_folder(app, &params),
         // One of the displayed server's files, saved where the user picks.
         "save-file" => save_file::save(app, &params),
+        "save-bytes" => save_file::save_bytes(app, &params),
         "notify" => alerts::notify(app, &params),
         "quit" => main_window::quit(app),
         _ => bridge_error(StatusCode::NOT_FOUND, "unknown action"),

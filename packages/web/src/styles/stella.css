@@ -2357,6 +2357,14 @@
   opacity: 0.85;
 }
 
+.msg-reply-quote-static {
+  cursor: default;
+}
+
+.msg-reply-quote-static:active {
+  opacity: 1;
+}
+
 /* The long-press / right-click menu of a message. */
 .stella-msg-menu {
   position: fixed;

@@ -10,13 +10,13 @@ export function replySenderName(
   t: Translator,
 ): string {
   if (target.role === "assistant") {
-    return agentName.length > 0 ? agentName : t("chat.message.reply");
+    return agentName.length > 0 ? agentName : t("chat.message.reply.agent");
   }
   return t("chat.message.reply.you");
 }
 
-/** The target's words on one line. A message that carried only files or
- * cards has no words, so the preview names what came with it instead. */
+/** The target's words on one line. A message with no words (files or a card
+ * alone) has nothing to quote, so the preview says so. */
 export function replyPreviewText(target: ReplyTarget, t: Translator): string {
   const text = target.text.replace(/\s+/g, " ").trim();
   return text.length > 0 ? text : t("chat.message.reply.attachment");
@@ -34,23 +34,32 @@ export function ReplyQuote({
   onJump?: (target: ReplyTarget) => void;
 }) {
   const t = useT();
-  return (
-    <button
-      type="button"
-      className="msg-reply-quote"
-      aria-label={t("chat.message.reply.jump")}
-      title={t("chat.message.reply.jump")}
-      onClick={(event) => {
-        event.stopPropagation();
-        onJump?.(replyTo);
-      }}
-    >
+  const quote = (
+    <>
       <span className="msg-reply-quote-name">
         {replySenderName(replyTo, agentName, t)}
       </span>
       <span className="msg-reply-quote-text">
         {replyPreviewText(replyTo, t)}
       </span>
+    </>
+  );
+  if (onJump === undefined) {
+    return (
+      <div className="msg-reply-quote msg-reply-quote-static">{quote}</div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="msg-reply-quote"
+      title={t("chat.message.reply.jump")}
+      onClick={(event) => {
+        event.stopPropagation();
+        onJump(replyTo);
+      }}
+    >
+      {quote}
     </button>
   );
 }
