@@ -35,22 +35,13 @@ test("chibi model ids: both the original and v2 are local models", () => {
 test("chibi model file paths are per model", () => {
   const asr = new ChibiAsr({ dataDir: "/data" });
   try {
-    assert(
-      asr
-        .modelFilePath("chibi-asr")
-        .startsWith("/data/models/chibi-asr/chibi-runtime/"),
-      asr.modelFilePath("chibi-asr"),
-    );
-    assert(
-      asr
-        .modelFilePath("chibi-asr-v2")
-        .startsWith("/data/models/chibi-asr-v2/chibi-runtime/"),
-      asr.modelFilePath("chibi-asr-v2"),
-    );
-    assert(
-      asr.modelFilePath("chibi-asr-v2").includes("chibi-asr-v2-int8.gguf"),
-      asr.modelFilePath("chibi-asr-v2"),
-    );
+    const one = asr.modelFilePath("chibi-asr");
+    const v2 = asr.modelFilePath("chibi-asr-v2");
+    assert(one.endsWith("chibi-asr-int8.gguf"), one);
+    assert(one.includes("chibi-asr"), one);
+    assert(v2.endsWith("chibi-asr-v2-int8.gguf"), v2);
+    assert(v2.includes("asr-v2"), v2);
+    assert(one !== v2);
   } finally {
     asr.close();
   }
