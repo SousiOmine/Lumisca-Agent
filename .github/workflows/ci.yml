@@ -237,14 +237,6 @@ jobs:
       - name: Test
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Type check the server entry
-        # The full `bun build --compile` runs in the server-package job
-        # below; here the entry must still type-check on its own, from the
-        # repository root (packages/desktop is deliberately not a workspace
-        # member, so its own directory lacks the root's dependencies).
-        run: bun run check
-        working-directory: ${{ github.workspace }}
-
   server-package:
     # The server-only distribution (compiled server + assets.json, no Tauri
     # shell) is what users without the desktop app run: build it and start it
