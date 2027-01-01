@@ -11,6 +11,7 @@ import {
   IconPlayerPlay,
   IconPlus,
   IconRepeat,
+  IconStar,
   IconTrash,
   IconUser,
 } from "@tabler/icons-preact";
@@ -58,6 +59,8 @@ interface StellaSidebarProps {
    * conversation's read-only notice flips the same switch, and the two must
    * take the row the server answered (see hooks/useStella). */
   onSetEnabled: (id: string, enabled: boolean) => Promise<void>;
+  /** Make an agent the primary one, or clear the choice with null. */
+  onSetPrimary: (id: string | null) => Promise<void>;
 }
 
 /** Whether a row's menu offers the identity editor, from the stored value of
@@ -167,6 +170,7 @@ export function StellaSidebar({
   onAgentChanged,
   onNewAgent,
   onSetEnabled,
+  onSetPrimary,
 }: StellaSidebarProps) {
   const t = useT();
   const locale = useLocale();
@@ -312,6 +316,16 @@ export function StellaSidebar({
     }
   };
 
+  /** Make the row the primary agent, or clear the primary if it already is. */
+  const setPrimary = async (agent: StellaAgentSummary) => {
+    setMenu(null);
+    try {
+      await onSetPrimary(agent.isPrimary ? null : agent.id);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  };
+
   // The two lists the sidebar draws. A disabled agent is not hidden: its
   // conversation stays readable, so its row stays in the list, under a fold
   // at the bottom that says why nothing runs there.
@@ -450,6 +464,11 @@ export function StellaSidebar({
            * the conversation). */}
           <span className="stella-agent-head">
             <span className="stella-agent-label">{agent.name}</span>
+            {agent.isPrimary && (
+              <span className="stella-agent-primary">
+                {t("chat.stella.agents.primary")}
+              </span>
+            )}
             {agent.preview !== null && (
               <time
                 className="stella-agent-time"
@@ -591,6 +610,23 @@ export function StellaSidebar({
             >
               <IconUser size={14} />
               <span>{t("chat.stella.agents.identity")}</span>
+            </button>
+          )}
+          {shownMenu.agent.disabledAt === null && (
+            <button
+              type="button"
+              className="app-menu-item"
+              role="menuitem"
+              onClick={() => void setPrimary(shownMenu.agent)}
+            >
+              <IconStar size={14} />
+              <span>
+                {t(
+                  shownMenu.agent.isPrimary
+                    ? "chat.stella.agents.clearPrimary"
+                    : "chat.stella.agents.setPrimary",
+                )}
+              </span>
             </button>
           )}
           <button

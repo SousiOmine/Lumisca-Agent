@@ -191,6 +191,18 @@ export function stellaRoutes(
     return c.json({ agents: core.listStellaAgentSummaries() });
   });
 
+  /** Choose the primary agent ({"agentId": "<id>"}) or clear the choice
+   * ({"agentId": null}). The primary is the only agent whose conversation
+   * carries the tools for messaging other agents. Answers the refreshed
+   * list so the caller needs no second read. */
+  app.put(routePath(paths.stellaPrimary), async (c) => {
+    const body = await parseBody<{ agentId?: unknown }>(c);
+    const raw = body?.agentId;
+    const agentId = raw === null ? null : requireNonEmptyString(raw, "agentId");
+    core.setStellaPrimaryAgent(agentId);
+    return c.json({ agents: core.listStellaAgentSummaries() });
+  });
+
   /** The list's event stream: the rows change as conversations other than
    * the open one are spoken in, and as agents are created, renamed or
    * deleted.

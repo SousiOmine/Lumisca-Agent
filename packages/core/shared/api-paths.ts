@@ -96,6 +96,8 @@ export const paths = {
    * segment rather than `/stella/agents/events`, which would be answered by
    * the `/stella/agents/{id}` route registered above it. */
   stellaAgentListEvents: "/stella/agent-list/events",
+  /** Read the primary agent choice or set it (PUT { agentId: string | null }). */
+  stellaPrimary: "/stella/primary",
   stellaAgent: agent,
   stellaAgentMachine: `${agent}/machine`,
   stellaAgentWake: `${agent}/wake`,

@@ -253,6 +253,13 @@ export type NotificationKind =
   | "background"
   | "task"
   | "message"
+  /** A message the primary agent sent to this conversation's agent: shown in
+   * the conversation as a message from that agent, and delivered to the
+   * model as a user-role message. */
+  | "agent"
+  /** A reply delivered back to the primary agent from another agent: the
+   * model reads it, but the primary's conversation does not draw it. */
+  | "agent_reply"
   | "retry"
   /** An advisory the loop or the session agent appends to the transcript
    * itself — the repeat guard's reminder (see ai/repeat-guard.ts) — rather
@@ -290,6 +297,10 @@ export interface NotificationMessage {
    * work, like a tool result, so it must not split the turn — the running
    * turn's work log would collapse mid-run. */
   steered?: boolean;
+  /** For kind "agent" and "agent_reply": the other agent that wrote the
+   * message. The recipient conversation draws an "agent" message as one from
+   * this agent; an "agent_reply" is model-only. */
+  fromAgent?: { id: string; name: string };
   timestamp: number;
 }
 

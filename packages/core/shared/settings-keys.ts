@@ -319,6 +319,12 @@ export function agentReadSettingsKey(agentId: string): string {
   return AGENT_READ_SETTINGS_PREFIX + agentId;
 }
 
+/** Settings-table key holding the id of the stella agent chosen as the
+ * installation's primary agent, or absent when none is chosen. Only that
+ * agent may message the others; the row summaries expose the choice as
+ * `isPrimary`. An id whose agent was deleted or switched off reads as none. */
+export const PRIMARY_STELLA_AGENT_KEY = "stella_primary_agent";
+
 /** Settings-table key holding the server-side connection registry. It
  * contains tokens, so it is protected from the generic settings surface. */
 export const CONNECTIONS_KEY = "connections";

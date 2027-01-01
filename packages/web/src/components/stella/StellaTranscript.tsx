@@ -194,12 +194,20 @@ export function StellaTranscript({
             previousDay = day;
             const previous = entries[index - 1];
             // A run of the agent's messages reads as one answer: the gap
-            // belongs to the first of the run only.
+            // belongs to the first of the run only. A message from another
+            // agent is a different speaker and starts its own run.
+            const speaker = (item: typeof entry) =>
+              item.role === "user"
+                ? "user"
+                : item.fromAgent !== undefined
+                  ? `agent:${item.fromAgent.id}`
+                  : "self";
             const continued =
               entry.role !== "user" &&
               !newDay &&
               previous !== undefined &&
-              previous.role !== "user";
+              previous.role !== "user" &&
+              speaker(previous) === speaker(entry);
             const key = entryKey(entry);
             return (
               <Fragment key={`${entry.role}-${entry.timestamp}-${index}`}>

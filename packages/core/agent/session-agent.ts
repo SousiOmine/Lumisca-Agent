@@ -5,6 +5,7 @@ import type { Model } from "../ai/catalog.ts";
 import type { CompactionStyle } from "../ai/compaction-style.ts";
 import type { CompactionResult } from "../ai/context-compaction.ts";
 import type { ContextProvider } from "../ai/context-providers.ts";
+import type { NotificationPayload } from "../ai/notification.ts";
 import type { StreamFn } from "../ai/transport.ts";
 import type { ClientEvent } from "../domain/event.ts";
 import type {
@@ -604,6 +605,12 @@ export class SessionAgent {
    * SessionRuns.startOnboarding). */
   startOnboarding(instruction: string): void {
     this.runs.startOnboarding(instruction);
+  }
+
+  /** Inject a system notification into the conversation. Steered into a
+   * running turn, or wakes an idle agent with a new run. */
+  injectNotification(payload: NotificationPayload): void {
+    this.runs.injectNotification(payload);
   }
 
   abort(): void {

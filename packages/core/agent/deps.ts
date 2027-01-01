@@ -12,6 +12,7 @@ import type { McpConfig } from "../mcp/config.ts";
 import type { MachineRunner } from "../mcp/machine.ts";
 import type { McpAdmin } from "../mcp/manage-tools.ts";
 import type { McpOAuthStore } from "../mcp/oauth.ts";
+import type { AgentMessagingHost } from "../ports/agent-messaging.ts";
 import type { BashApprovalRules } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { AgentRepo } from "../session/agents.ts";
@@ -147,6 +148,10 @@ export interface AgentRuntime {
    * hub's conversation map shares. Omitted → the acp_* tools are not
    * seeded (a pool built by hand without one). */
   acpAgents?: (agentId: string) => AcpAgentStore;
+  /** The primary agent's messaging host (see ports/agent-messaging.ts). A
+   * getter because the service is built after the pool; omitted only in a
+   * hand-built pool, which then has no primary messaging. */
+  agentMessaging?: () => AgentMessagingHost | undefined;
   /** Where MCP OAuth grants live: a session's connections use (and refresh)
    * the tokens the settings sign-in stored. Absent in tests that build the
    * pool by hand and never sign in. */

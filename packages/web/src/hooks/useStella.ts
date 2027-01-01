@@ -115,6 +115,8 @@ export type StellaHook = {
    * so the two cannot disagree about whether the agent is on. Rejects when
    * the server refused; the caller shows why. */
   setAgentEnabled: (id: string, enabled: boolean) => Promise<void>;
+  /** Make an agent the primary one, or clear the choice with null. */
+  setAgentPrimary: (id: string | null) => Promise<void>;
 };
 
 export function useStella(
@@ -134,6 +136,7 @@ export function useStella(
     applyAgentPreview,
     applyAgentUnread,
     setAgentEnabled,
+    setAgentPrimary,
   } = useStellaAgents(enabled, setError);
 
   // Whether the agent the address names is switched off, as the list knows
@@ -279,5 +282,6 @@ export function useStella(
     reloadAgents,
     applyAgent,
     setAgentEnabled,
+    setAgentPrimary,
   };
 }

@@ -36,7 +36,11 @@
  */
 
 import type { ClientEvent, MessageIdentity } from "../domain/event.ts";
-import type { AgentMessage, ToolResultMessage } from "../domain/message.ts";
+import type {
+  AgentMessage,
+  NotificationMessage,
+  ToolResultMessage,
+} from "../domain/message.ts";
 import type {
   StellaActivity,
   StellaEntry,
@@ -192,11 +196,36 @@ export function stellaEntriesOf(message: AgentMessage): StellaEntry[] {
       if (message.toolName === TOOL_EXECUTE) return sentEntriesOf(message);
       return [];
     }
-    // Notifications, context publications and compaction checkpoints are
-    // the model's, not the conversation's.
+    case "notification":
+      return entriesOfAgentNotification(message);
+    // Other notifications, context publications and compaction checkpoints
+    // are the model's, not the conversation's.
     default:
       return [];
   }
+}
+
+/** An incoming message from the primary agent is an ordinary entry on the
+ * agent's side, labelled with the sender. Replies addressed to the primary
+ * stay model-only: the primary's conversation must show only the user and
+ * itself. */
+function entriesOfAgentNotification(
+  message: NotificationMessage,
+): StellaEntry[] {
+  if (message.kind !== "agent" || message.fromAgent === undefined) return [];
+  const text = message.body;
+  if (text.length === 0) return [];
+  return [
+    {
+      role: "assistant",
+      text,
+      segments: [{ type: "text", text }],
+      attachments: [],
+      files: [],
+      fromAgent: { ...message.fromAgent },
+      timestamp: message.timestamp,
+    },
+  ];
 }
 
 /** The entries one sent message makes, or none when it carried nothing.
@@ -281,6 +310,10 @@ export function stellaEntryCursorOf(entry: StellaEntry): string {
     // A routine's prompt and the same words typed by the user are different
     // messages: the name is part of what tells them apart.
     entry.routine ?? "",
+    // Two agents can write at the same millisecond: the sender is part of
+    // what tells their messages apart. Appended only when present so the
+    // cursors of every older entry keep their old value.
+    ...(entry.fromAgent === undefined ? [] : [entry.fromAgent.id]),
   ]);
 }
 
@@ -304,7 +337,9 @@ function removedEntriesOf(
     const role =
       message.role === "user" || message.role === "mode"
         ? "user"
-        : message.role === "assistant" || message.role === "toolResult"
+        : message.role === "assistant" ||
+            message.role === "toolResult" ||
+            (message.role === "notification" && message.kind === "agent")
           ? "assistant"
           : null;
     if (role === null) continue;

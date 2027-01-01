@@ -71,6 +71,10 @@ export interface StellaEntry {
   /** The message this prompt replies to, as it was when the prompt was
    * sent. A user entry only; the agent's replies never carry one. */
   replyTo?: ReplyTarget;
+  /** Set when another agent wrote this entry: the primary agent's message to
+   * this conversation's agent. The entry is drawn on the agent's side but
+   * labelled with the sender's name. */
+  fromAgent?: { id: string; name: string };
   /** Epoch ms, from the message itself: rewind names a message by it. */
   timestamp: number;
 }

@@ -33,9 +33,25 @@ export function notificationText(
     | NotificationMessage
     | Omit<NotificationMessage, "role" | "timestamp" | "steered">,
 ): string {
-  return notification.body.length > 0
-    ? `${notification.title}\n${notification.body}`
-    : notification.title;
+  const text =
+    notification.body.length > 0
+      ? `${notification.title}\n${notification.body}`
+      : notification.title;
+  if (notification.kind === "agent") {
+    return (
+      text +
+      "\n\nThis message came from another agent, not the user. Reply to it " +
+      "in your final response; your response is sent back to that agent."
+    );
+  }
+  if (notification.kind === "agent_reply") {
+    return (
+      text +
+      "\n\nA reply from another agent. Use it to continue your work or " +
+      "answer the user."
+    );
+  }
+  return text;
 }
 
 export function toLlmMessages(messages: AgentMessage[]): Message[] {

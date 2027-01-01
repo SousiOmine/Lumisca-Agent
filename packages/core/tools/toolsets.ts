@@ -1,10 +1,12 @@
 import type { Workspace } from "../domain/workspace.ts";
+import type { AgentMessagingHost } from "../ports/agent-messaging.ts";
 import type { Tool } from "../ports/tool.ts";
 import type { BashApprovalGate } from "../safety/bash-approval.ts";
 import type { CommandSafety } from "../safety/command-safety.ts";
 import type { SkillDef } from "../skills/discover.ts";
 import { createSkillTool } from "../skills/tool.ts";
 import type { SearchProvider } from "../websearch/types.ts";
+import { createAgentMessagingTools } from "./agent-messaging.ts";
 import { type AskHub, createAskTool } from "./ask.ts";
 import { type ChatAttachTarget, createChatAttachTool } from "./attach.ts";
 import type { BackgroundProcessManager } from "./background.ts";
@@ -279,6 +281,9 @@ export function createStellaTools(options: {
   /** The bash approval rules gate (allow / ask / deny). Omitted → the rules
    * do not apply. */
   approval?: BashApprovalGate;
+  /** The primary agent's tools for messaging other agents. Omitted for every
+   * other agent (and when the installation has no primary). */
+  agentMessaging?: { host: AgentMessagingHost; selfAgentId: string };
 }): Tool[] {
   const { files, runner } = options.backends;
   const rows: Array<Tool | Tool[] | undefined> = [
@@ -320,6 +325,12 @@ export function createStellaTools(options: {
         : {}),
     }),
     options.task?.parentTools(),
+    options.agentMessaging !== undefined
+      ? createAgentMessagingTools(
+          options.agentMessaging.host,
+          options.agentMessaging.selfAgentId,
+        )
+      : undefined,
   ];
   return rows.flatMap((row) => (row === undefined ? [] : [row].flat()));
 }

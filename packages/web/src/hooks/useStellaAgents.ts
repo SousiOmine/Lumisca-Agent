@@ -47,6 +47,8 @@ export type StellaAgentList = {
   /** Replace one row's unread count (the read receipt's answer). */
   applyAgentUnread: (agentId: string, unread: number) => void;
   setAgentEnabled: (id: string, enabled: boolean) => Promise<void>;
+  /** Make `id` the primary agent, or clear the primary with null. */
+  setAgentPrimary: (id: string | null) => Promise<void>;
   /** Put the open conversation's newest entry into that agent's row, so the
    * row moves when something is said instead of up to a refresh later. */
   applyAgentPreview: (agentId: string, preview: StellaPreview) => void;
@@ -100,6 +102,14 @@ export function useStellaAgents(
       applyAgent(await api.updateStellaAgent(id, { enabled }));
     },
     [applyAgent],
+  );
+
+  const setAgentPrimary = useCallback(
+    async (id: string | null): Promise<void> => {
+      const { agents: list } = await api.setStellaPrimary(id);
+      setAgents((current) => mergeAgentRows(current, list));
+    },
+    [],
   );
 
   // The agent list: read when stella becomes the mode, after a change, and on
@@ -196,5 +206,6 @@ export function useStellaAgents(
     applyAgentPreview,
     applyAgentUnread,
     setAgentEnabled,
+    setAgentPrimary,
   };
 }

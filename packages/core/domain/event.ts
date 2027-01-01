@@ -23,6 +23,9 @@ export interface MessageIdentity {
   timestamp: number;
   toolCallId?: string;
   provider?: string;
+  /** Set on a notification: its NotificationKind, so a visible "agent"
+   * message can be told from the model-only notifications around it. */
+  kind?: string;
 }
 
 /** Events emitted by the core and forwarded to any client (WebSocket, HTTP). */

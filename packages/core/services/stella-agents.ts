@@ -14,6 +14,7 @@ import type {
 import {
   agentMcpSettingsKey,
   agentReadSettingsKey,
+  PRIMARY_STELLA_AGENT_KEY,
   translate,
 } from "../shared/mod.ts";
 import type { StellaAgent, StellaAgentRepo } from "../stella/agents.ts";
@@ -88,6 +89,10 @@ export class StellaAgentService {
       closeSession(sessionId: string): Promise<void>;
       agentRuntime(sessionId: string): { isStreaming: boolean } | undefined;
       startOnboarding(sessionId: string, instruction: string): void;
+      /** Rebuild the open stella sessions after the primary choice moved:
+       * whether an agent carries the messaging tools is part of the tool set
+       * it is built with. */
+      applyPrimaryChange?: () => void;
     },
   ) {}
 
@@ -111,6 +116,7 @@ export class StellaAgentService {
    * has not opened.
    */
   listStellaAgentSummaries(): StellaAgentSummary[] {
+    const primaryId = this.primaryAgentId();
     return this.deps.agents.list().map((agent) => {
       const mainAgentId = this.deps.sessions.getByPersona(
         agent.id,
@@ -119,6 +125,7 @@ export class StellaAgentService {
       const readAt = this.readMarkerOf(agent, preview?.at);
       return {
         ...agent,
+        isPrimary: agent.id === primaryId,
         preview,
         unread:
           mainAgentId === undefined
@@ -126,6 +133,48 @@ export class StellaAgentService {
             : unreadRepliesSince(this.deps.messages, mainAgentId, readAt),
       };
     });
+  }
+
+  /** The primary agent's id, or null when none is chosen or the chosen
+   * agent is gone or switched off. */
+  primaryAgentId(): string | null {
+    const raw = this.deps.settings.get(PRIMARY_STELLA_AGENT_KEY);
+    if (raw === undefined || raw === "") return null;
+    const agent = this.deps.agents.get(raw);
+    return agent !== undefined && agent.disabledAt === null ? agent.id : null;
+  }
+
+  isPrimaryAgent(agentId: string): boolean {
+    return this.primaryAgentId() === agentId;
+  }
+
+  /** Choose the installation's primary agent, or clear the choice. The
+   * primary is the only agent whose conversation carries the messaging
+   * tools, so the open conversations are rebuilt when the choice moves. */
+  setPrimaryAgent(agentId: string | null): void {
+    if (agentId === null) {
+      if (this.deps.settings.get(PRIMARY_STELLA_AGENT_KEY) === undefined) {
+        return;
+      }
+      this.deps.settings.delete(PRIMARY_STELLA_AGENT_KEY);
+      this.agentsChanged();
+      this.deps.applyPrimaryChange?.();
+      return;
+    }
+    const agent = this.deps.agents.get(agentId);
+    if (agent === undefined) {
+      throw new CoreError(`Agent not found: ${agentId}`, "not_found");
+    }
+    if (agent.disabledAt !== null) {
+      throw new CoreError(
+        `Agent ${agent.name} is switched off and cannot be the primary agent`,
+        "conflict",
+      );
+    }
+    if (this.deps.settings.get(PRIMARY_STELLA_AGENT_KEY) === agentId) return;
+    this.deps.settings.set(PRIMARY_STELLA_AGENT_KEY, agentId);
+    this.agentsChanged();
+    this.deps.applyPrimaryChange?.();
   }
 
   /** The agent's replies the reader has not seen yet, for the list's event
@@ -555,7 +604,15 @@ export class StellaAgentService {
       }
     }
 
-    if (patch.enabled === false) await this.release(id);
+    if (patch.enabled === false) {
+      await this.release(id);
+      // A switched-off agent cannot be the primary: clear the choice so
+      // switching it back on does not silently restore the role.
+      if (this.deps.settings.get(PRIMARY_STELLA_AGENT_KEY) === id) {
+        this.deps.settings.delete(PRIMARY_STELLA_AGENT_KEY);
+        this.deps.applyPrimaryChange?.();
+      }
+    }
     if (model !== undefined) await this.applyModel(id, model);
     if (thinking !== undefined) {
       this.deps.setModelThinkingLevel(
@@ -641,6 +698,10 @@ export class StellaAgentService {
     // once the row is gone.
     this.deps.settings.delete(agentMcpSettingsKey(id));
     this.deps.settings.delete(agentReadSettingsKey(id));
+    if (this.deps.settings.get(PRIMARY_STELLA_AGENT_KEY) === id) {
+      this.deps.settings.delete(PRIMARY_STELLA_AGENT_KEY);
+      this.deps.applyPrimaryChange?.();
+    }
     this.deps.deleteAgentMemories(id);
     await this.deps.removeAgentMachine(id);
   }

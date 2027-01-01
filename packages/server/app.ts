@@ -332,6 +332,8 @@ export function createApp(
           core.services.stellaAgents.updateStellaAgent(id, patch),
         setStellaAgentIdentity: (id, content) =>
           core.services.stellaAgents.setStellaAgentIdentity(id, content),
+        setStellaPrimaryAgent: (id) =>
+          core.services.stellaAgents.setPrimaryAgent(id),
         deleteStellaAgent: (id) =>
           core.services.stellaAgents.deleteStellaAgent(id),
         getStellaStatus: () => core.services.stellaMachines.getStellaStatus(),

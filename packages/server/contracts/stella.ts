@@ -80,6 +80,8 @@ export interface StellaApi {
    * the dialog and the agent's own `identity` tool share one rule. Answers
    * the updated agent. */
   setStellaAgentIdentity(id: string, content: string): StellaAgent;
+  /** Choose the installation's primary agent, or null to clear the choice. */
+  setStellaPrimaryAgent(id: string | null): void;
   deleteStellaAgent(id: string): Promise<void>;
   getStellaStatus(): Promise<StellaStatus>;
   /** Start the podman machine the runtime lives in (macOS/Windows). A

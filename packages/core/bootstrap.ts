@@ -41,6 +41,7 @@ import { BashApprovalRules } from "./safety/bash-approval.ts";
 import { CommandSafety } from "./safety/command-safety.ts";
 import { SavedPromptsService } from "./saved-prompts.ts";
 import { AcpService } from "./services/acp.ts";
+import { AgentMessagingService } from "./services/agent-messaging.ts";
 import { ComputerUseService } from "./services/computer.ts";
 import { MemoryService } from "./services/memories.ts";
 import { ModelService } from "./services/models.ts";
@@ -102,6 +103,8 @@ export interface CoreServices {
   readonly interruptions: SessionInterruptions;
   /** The agents' memories: the store and its daily consolidation pass. */
   readonly memories: MemoryService;
+  /** Messages between the primary agent and the other agents. */
+  readonly agentMessaging: AgentMessagingService;
 }
 
 /**
@@ -242,6 +245,16 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     agentRuntime: (sessionId) => sessions.getAgent(sessionId),
     startOnboarding: (sessionId, instruction) =>
       sessions.startOnboarding(sessionId, instruction),
+    applyPrimaryChange: () => {
+      deps.pool.applyChange(
+        sessions
+          .listEverySession()
+          .filter((session) => session.stella === true),
+        () => {},
+        "defer",
+        { defer: (id) => sessions.deferRebuild(id) },
+      );
+    },
   });
   const acp = new AcpService(deps.settings);
   const memories = new MemoryService({ repo: deps.agentMemories });
@@ -271,10 +284,21 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     stellaEntriesAround: (sessionId, anchor, before, after) =>
       sessions.stellaEntriesAround(sessionId, anchor, before, after),
   });
+  const agentMessaging = new AgentMessagingService({
+    agents: deps.agents,
+    sessions: deps.sessions,
+    pool: deps.pool,
+    isPrimary: (agentId) => stellaAgents.isPrimaryAgent(agentId),
+    getOrCreateStellaSession: (agentId) =>
+      machines.getOrCreateStellaSession(agentId),
+    ensureStellaReady: (agentId) => machines.ensureStellaReady(agentId),
+    ensureStellaSkills: (agentId) => machines.ensureStellaSkills(agentId),
+  });
   return {
     sessions,
     stellaAgents,
     stellaMachines: machines,
+    agentMessaging,
     models: deps.modelService,
     webSearch: deps.webSearch,
     asr: deps.asr,
@@ -660,6 +684,7 @@ export function createCoreGraph(
       // One stella agent's ACP registry: the records live in its settings
       // (encrypted, guarded) and the store marks the acp_* tools available.
       acpAgents: (agentId) => new AcpAgentStore(graph.settings, agentId),
+      agentMessaging: () => graph.services.agentMessaging,
       requireWorkspace: (id) => host.requireWorkspace(id),
       emit: (event) => host.emit(event),
       browser: () => host.browserBackend(),
@@ -774,6 +799,7 @@ export function createCoreGraph(
   graph.events.subscribe((event) => {
     if (event.type === "agent_end") {
       graph.services.sessions.releasePendingRebuild(event.sessionId);
+      graph.services.agentMessaging.onAgentEnd(event.sessionId);
     }
   });
   // A loan change reaches the client as the whole list for the session it

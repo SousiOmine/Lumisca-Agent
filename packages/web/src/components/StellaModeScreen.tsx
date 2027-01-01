@@ -133,6 +133,7 @@ export function StellaModeScreen({
         onAgentChanged={onAgentChanged}
         onNewAgent={onNewAgent}
         onSetEnabled={stella.setAgentEnabled}
+        onSetPrimary={stella.setAgentPrimary}
       />
       <StellaView
         agent={agent}

@@ -751,3 +751,62 @@ test("stellaEntryCursor: a routine's prompt and the same words differ", () => {
     "the routine's name is part of the entry's identity",
   );
 });
+
+test("stellaEntriesOf: a message from the primary agent is an entry with its sender", () => {
+  const message: AgentMessage = {
+    role: "notification",
+    kind: "agent",
+    title: "[Message from アシスタント]",
+    body: "来週の空きを確認して",
+    status: "neutral",
+    fromAgent: { id: "primary-1", name: "アシスタント" },
+    timestamp: 20,
+  };
+  assertEquals(stellaEntriesOf(message), [
+    {
+      role: "assistant",
+      text: "来週の空きを確認して",
+      segments: [{ type: "text", text: "来週の空きを確認して" }],
+      attachments: [],
+      files: [],
+      fromAgent: { id: "primary-1", name: "アシスタント" },
+      timestamp: 20,
+    },
+  ]);
+});
+
+test("stellaEntriesOf: a reply to the primary stays out of its conversation", () => {
+  const message: AgentMessage = {
+    role: "notification",
+    kind: "agent_reply",
+    title: "[Reply from スケジュール担当]",
+    body: "火曜は空いています",
+    status: "neutral",
+    fromAgent: { id: "helper-1", name: "スケジュール担当" },
+    timestamp: 21,
+  };
+  assertEquals(stellaEntriesOf(message), []);
+});
+
+test("stellaEventsOf: a rewind removes a visible agent message", () => {
+  assertEquals(
+    stellaEventsOf({
+      type: "messages_truncated",
+      sessionId: "s",
+      removed: [{ role: "notification", timestamp: 30, kind: "agent" }],
+    }),
+    [{ type: "truncated", removed: [{ role: "assistant", timestamp: 30 }] }],
+  );
+  // A model-only notification (or any other notification) names no entry.
+  assertEquals(
+    stellaEventsOf({
+      type: "messages_truncated",
+      sessionId: "s",
+      removed: [
+        { role: "notification", timestamp: 31, kind: "agent_reply" },
+        { role: "notification", timestamp: 32, kind: "task" },
+      ],
+    }),
+    [{ type: "truncated", removed: [] }],
+  );
+});

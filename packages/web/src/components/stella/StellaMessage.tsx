@@ -318,9 +318,13 @@ function AgentBubble({
       data-enter={entering || undefined}
       data-entry-key={entryKeyAttr}
       data-highlight={highlighted ? "true" : undefined}
+      data-from-agent={entry.fromAgent !== undefined ? "true" : undefined}
       {...press}
     >
       <div className="stella-msg-main">
+        {entry.fromAgent !== undefined && (
+          <div className="stella-msg-from">{entry.fromAgent.name}</div>
+        )}
         <div className="stella-msg-bubble">
           {/* `msg-body` as well as stella's own class: the body's shared
            * language (code blocks, inline code, paragraph rhythm) is written

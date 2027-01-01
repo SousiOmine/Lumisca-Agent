@@ -73,6 +73,13 @@ export const CONVERSATION_ROWS_SQL = `
         (
           role IN ('user', 'mode')
           OR (
+            role = 'notification'
+            AND COALESCE(
+              json_extract(content, '$.message.kind'),
+              json_extract(content, '$.kind')
+            ) = 'agent'
+          )
+          OR (
             role = 'assistant'
             AND COALESCE(
               json_extract(content, '$.message.stopReason'),

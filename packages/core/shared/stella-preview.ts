@@ -313,6 +313,10 @@ export interface StellaAgentSummaryBase {
  * said. Defined here beside the preview so the route and the client agree on
  * the shape (the server answers it, the sidebar draws it). */
 export interface StellaAgentSummary extends StellaAgentSummaryBase {
+  /** Whether this agent is the installation's primary agent: the one allowed
+   * to message the others. At most one row has this true; none does when no
+   * primary is chosen. Optional so older fixtures without it read as false. */
+  isPrimary?: boolean;
   /** The newest thing the conversation shows, or null when nothing has been
    * said yet (a fresh agent: the row then has one line, like a message app's
    * row for someone you have not talked to). */
@@ -340,6 +344,9 @@ export function compareAgentRows(
   a: StellaAgentSummary,
   b: StellaAgentSummary,
 ): number {
+  const aPrimary = a.isPrimary === true;
+  const bPrimary = b.isPrimary === true;
+  if (aPrimary !== bPrimary) return aPrimary ? -1 : 1;
   const at = a.preview?.at ?? null;
   const bt = b.preview?.at ?? null;
   if (at !== null && bt !== null && at !== bt) return bt - at;
@@ -379,6 +386,7 @@ export function withAgentRow(
   const previous = rows.find((row) => row.id === agent.id);
   const row: StellaAgentSummary = {
     ...agent,
+    isPrimary: previous?.isPrimary ?? false,
     preview: previous?.preview ?? null,
     unread: previous?.unread ?? 0,
   };

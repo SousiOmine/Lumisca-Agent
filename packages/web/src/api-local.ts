@@ -356,6 +356,13 @@ export const api = {
       `/api${apiPathOf(paths.stellaAgent, { id: enc(id) })}`,
       { method: "DELETE" },
     ),
+  /** Choose the primary agent, or clear the choice with null. Answers the
+   * refreshed sidebar rows. */
+  setStellaPrimary: (agentId: string | null) =>
+    request<{ agents: StellaAgentSummary[] }>(`/api${paths.stellaPrimary}`, {
+      method: "PUT",
+      body: JSON.stringify({ agentId }),
+    }),
   // --- routines (scheduled requests of a stella conversation) --------------
 
   /** One agent's routines, with the "running now" flag. */

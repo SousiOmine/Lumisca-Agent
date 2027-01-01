@@ -288,9 +288,10 @@ export function entryKey(entry: StellaEntry): string {
     .filter((segment) => segment.type === "app")
     .map((segment) => segment.json)
     .join(",");
-  return `${entry.role}:${entry.timestamp}:${attachments}:${files}:${cards}:${
+  const base = `${entry.role}:${entry.timestamp}:${attachments}:${files}:${cards}:${
     entry.routine ?? ""
   }:${entry.text}`;
+  return entry.fromAgent === undefined ? base : `${base}:${entry.fromAgent.id}`;
 }
 
 /** Whether a newly arrived entry is the server's copy of a pending prompt.

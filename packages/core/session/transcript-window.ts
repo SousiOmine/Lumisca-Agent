@@ -80,6 +80,12 @@ export function messageIdentityOf(message: AgentMessage): MessageIdentity {
         timestamp: message.timestamp,
         provider: message.provider,
       };
+    case "notification":
+      return {
+        role: message.role,
+        timestamp: message.timestamp,
+        kind: message.kind,
+      };
     default:
       return { role: message.role, timestamp: message.timestamp };
   }
@@ -98,6 +104,7 @@ export function identityCursor(identity: MessageIdentity): string {
     identity.timestamp,
     identity.toolCallId ?? "",
     identity.provider ?? "",
+    ...(identity.kind === undefined ? [] : [identity.kind]),
   ]);
 }
 

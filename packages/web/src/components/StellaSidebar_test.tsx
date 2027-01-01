@@ -56,6 +56,7 @@ function render(
       onAgentChanged={() => {}}
       onNewAgent={() => {}}
       onSetEnabled={() => Promise.resolve()}
+      onSetPrimary={() => Promise.resolve()}
       loading={loading}
     />,
   );
@@ -295,4 +296,10 @@ test("StellaSidebar: a created agent is in the list before it is opened", () => 
   // A re-read is not what puts it there: that would be a second answer to a
   // question already answered, and it arrives too late.
   assertEquals(body.includes("reloadAgents"), false);
+});
+
+test("StellaSidebar: the primary agent's row carries the primary badge", () => {
+  const html = render([{ ...agent("a1"), isPrimary: true }, agent("a2")]);
+  assertStringIncludes(html, "stella-agent-primary");
+  assertStringIncludes(html, "プライマリ");
 });

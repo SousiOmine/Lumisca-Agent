@@ -3156,3 +3156,179 @@ test("stella memory: the memory tools are preloaded for the main agent", async (
     await core.close();
   }
 });
+
+test("stella agents: the primary is chosen, cleared, and lost when disabled", async () => {
+  const { core, agent } = await stellaConversation("Aide");
+  try {
+    const other = await core.services.stellaAgents.createStellaAgent({
+      name: "Other",
+      role: "r",
+    });
+    const row = (id: string) =>
+      core.services.stellaAgents
+        .listStellaAgentSummaries()
+        .find((item) => item.id === id);
+    assertEquals(core.services.stellaAgents.primaryAgentId(), null);
+    assertEquals(row(agent.id)?.isPrimary, false);
+
+    core.services.stellaAgents.setPrimaryAgent(agent.id);
+    assertEquals(core.services.stellaAgents.primaryAgentId(), agent.id);
+    assertEquals(row(agent.id)?.isPrimary, true);
+    assertEquals(row(other.id)?.isPrimary, false);
+
+    core.services.stellaAgents.setPrimaryAgent(null);
+    assertEquals(core.services.stellaAgents.primaryAgentId(), null);
+    assertEquals(row(agent.id)?.isPrimary, false);
+
+    core.services.stellaAgents.setPrimaryAgent(other.id);
+    await core.services.stellaAgents.updateStellaAgent(other.id, {
+      enabled: false,
+    });
+    assertEquals(core.services.stellaAgents.primaryAgentId(), null);
+    assertThrows(
+      () => core.services.stellaAgents.setPrimaryAgent(other.id),
+      CoreError,
+    );
+  } finally {
+    await core.close();
+  }
+});
+
+test("agent messaging: the primary messages another agent through its tool and gets the reply", async () => {
+  const {
+    faux,
+    core,
+    agent: boss,
+    session: bossSession,
+  } = await stellaConversation("Boss");
+  try {
+    const helper = await core.services.stellaAgents.createStellaAgent({
+      name: "Helper",
+      role: "Helper",
+    });
+    core.services.stellaAgents.setPrimaryAgent(boss.id);
+    const helperSession = await core.internals.getOrCreateStellaSession(
+      helper.id,
+    );
+    const bossAgent = core.services.sessions.getAgent(bossSession.id)!;
+    const helperAgent = core.services.sessions.getAgent(helperSession.id)!;
+    assert(
+      bossAgent.agent.state.tools.some((tool) => tool.name === "message_agent"),
+      "the primary must have the messaging tool",
+    );
+    assert(
+      !helperAgent.agent.state.tools.some(
+        (tool) => tool.name === "message_agent",
+      ),
+      "a non-primary agent must not have the messaging tool",
+    );
+
+    const respond = (context: unknown) => {
+      const text = JSON.stringify(context);
+      if (text.includes("Reply from Helper")) {
+        return fauxAssistantMessage("Boss got it.");
+      }
+      if (text.includes("Message from Boss")) {
+        return fauxAssistantMessage("helper-result-42");
+      }
+      if (text.includes("Message sent to Helper")) {
+        return fauxAssistantMessage("Asked Helper.");
+      }
+      return fauxAssistantMessage(
+        [
+          fauxText("Asking Helper."),
+          fauxToolCall("message_agent", {
+            to: "Helper",
+            message: "do the job",
+          }),
+        ],
+        { stopReason: "toolUse" },
+      );
+    };
+    faux.setResponses(Array.from({ length: 10 }, () => respond));
+
+    await promptSession(core, bossSession.id, "Ask Helper to do it");
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline) {
+      const messages = core.services.sessions.getAgent(
+        bossSession.id,
+      )!.messages;
+      if (
+        messages.some(
+          (message) =>
+            message.role === "assistant" &&
+            message.content.some(
+              (block) =>
+                block.type === "text" && block.text.includes("Boss got it."),
+            ),
+        )
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const bossMessages = core.services.sessions.getAgent(
+      bossSession.id,
+    )!.messages;
+    const helperMessages = core.services.sessions.getAgent(
+      helperSession.id,
+    )!.messages;
+    const incoming = helperMessages.find(
+      (message) => message.role === "notification" && message.kind === "agent",
+    );
+    assert(incoming !== undefined, "the receiver must receive the message");
+    if (incoming === undefined || incoming.role !== "notification") {
+      throw new Error("unreachable");
+    }
+    assertEquals(incoming.body, "do the job");
+    assertEquals(incoming.fromAgent, { id: boss.id, name: "Boss" });
+    assert(
+      helperMessages.some(
+        (message) =>
+          message.role === "assistant" &&
+          message.content.some(
+            (block) =>
+              block.type === "text" && block.text.includes("helper-result-42"),
+          ),
+      ),
+      "the receiver must answer",
+    );
+    const reply = bossMessages.find(
+      (message) =>
+        message.role === "notification" && message.kind === "agent_reply",
+    );
+    assert(reply !== undefined, "the primary must receive the reply");
+    if (reply === undefined || reply.role !== "notification") {
+      throw new Error("unreachable");
+    }
+    assertEquals(reply.body, "helper-result-42");
+    assert(
+      !bossMessages.some(
+        (message) =>
+          message.role === "notification" && message.kind === "agent",
+      ),
+      "the sender's conversation must not receive its own message",
+    );
+
+    const bossPage = core.services.sessions.readStellaConversation(
+      bossSession.id,
+      {},
+    );
+    assert(
+      !bossPage!.items.some((entry) => entry.fromAgent !== undefined),
+      "the primary's conversation must not show the exchange",
+    );
+    const helperPage = core.services.sessions.readStellaConversation(
+      helperSession.id,
+      {},
+    );
+    const fromBoss = helperPage!.items.find(
+      (entry) => entry.fromAgent?.id === boss.id,
+    );
+    assert(fromBoss !== undefined, "the receiver's conversation must show it");
+    assertEquals(fromBoss?.text, "do the job");
+  } finally {
+    await core.close();
+  }
+});

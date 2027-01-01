@@ -514,6 +514,19 @@ export const chat = {
     ja: "identityを読み込めませんでした: {error}",
     en: "Could not read the identity: {error}",
   },
+  /** The badge on the row of the installation's primary agent: the one that
+   * may message the other agents. Absent while no agent is chosen. */
+  "chat.stella.agents.primary": { ja: "プライマリ", en: "Primary" },
+  /** The row menu's item that makes this agent the primary one, and the item
+   * that clears the choice. */
+  "chat.stella.agents.setPrimary": {
+    ja: "プライマリに設定",
+    en: "Set as primary",
+  },
+  "chat.stella.agents.clearPrimary": {
+    ja: "プライマリを解除",
+    en: "Clear primary",
+  },
   /** The row menu's switch. Off is a state of the agent, not of a session:
    * a disabled agent keeps its history readable and does nothing else. */
   "chat.stella.agents.disable": { ja: "無効化", en: "Disable" },

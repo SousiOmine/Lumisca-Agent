@@ -110,6 +110,13 @@ export function buildSessionTools(
 ): Tool[] {
   const { stella, chat, backends, browserAvailable } = where;
   if (stella !== undefined) {
+    const messaging = deps.agentMessaging?.();
+    const agentMessaging =
+      messaging !== undefined &&
+      session.personaId !== undefined &&
+      messaging.isPrimary(session.personaId)
+        ? { host: messaging, selfAgentId: session.personaId }
+        : undefined;
     // stella's tool set: the coding tools over the machine's backends, the
     // screen and semantic tools, and the machine's own skill catalog.
     // `eval` is deliberately absent (see createStellaTools), and so are
@@ -147,6 +154,7 @@ export function buildSessionTools(
       safety: deps.commandSafety,
       approval: hubs.approval,
       webSearch: where.webSearch,
+      ...(agentMessaging === undefined ? {} : { agentMessaging }),
     });
   }
   if (chat) {

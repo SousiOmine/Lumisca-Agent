@@ -116,6 +116,15 @@ export const TOOL_SHARE_DISCONNECT = "share_disconnect";
  * the tool rats out paths in prose instead of handing the file over. */
 export const TOOL_CHAT_ATTACH = "chat_attach";
 
+/** List the other stella agents the primary agent may message. Preloaded for
+ * the primary agent only. */
+export const TOOL_LIST_AGENTS = "list_agents";
+
+/** Send a message to another stella agent (the primary agent only). The
+ * message appears in the recipient's conversation; its reply arrives later as
+ * a notification. */
+export const TOOL_MESSAGE_AGENT = "message_agent";
+
 /** Send something beside the reply: a card, files, and/or progress text in
  * one call. The final text of a stella turn is already the agent's reply
  * (see agent/stella-stream.ts), so this tool carries what a reply cannot — a

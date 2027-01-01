@@ -212,3 +212,18 @@ test("toLlmMessages: modelContent replaces the text and keeps the pictures", () 
     image,
   ]);
 });
+
+test("notificationText tells the model how to answer an agent message", () => {
+  const text = notificationText(
+    notification({
+      kind: "agent",
+      title: "[Message from アシスタント]",
+      body: "来週の空きを確認して",
+      fromAgent: { id: "primary-1", name: "アシスタント" },
+    }),
+  );
+  // The sender and the words survive, and the model is told its final
+  // response returns to that agent.
+  assert(text.includes("[Message from アシスタント]\n来週の空きを確認して"));
+  assert(text.includes("sent back to that agent"));
+});
