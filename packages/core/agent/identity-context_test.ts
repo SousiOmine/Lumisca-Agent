@@ -49,7 +49,7 @@ test("identity review: silent until the text is two weeks old", () => {
   // and what to do with an open question.
   assertEquals(update.body.includes("Keep a line when a future you"), true);
   assertEquals(update.body.includes("Delete a line"), true);
-  assertEquals(update.body.includes("MEMORY.md"), true);
+  assertEquals(update.body.includes("project's notes"), true);
   assertEquals(update.body.includes("Open questions"), true);
   assertEquals(update.body.includes("do not mention it to them"), true);
   assertEquals(update.body.includes("urgent work"), true);

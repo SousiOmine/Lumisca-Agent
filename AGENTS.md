@@ -232,7 +232,7 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
 
 - **エージェントと記憶**：`LumiscaCore.ensureStellaAgent` で最低 1 人のエージェントを維持し、初回表示時に `onboarded_at` を CAS 更新して 1 度だけセットアップターンを開始します（`packages/core/stella/onboarding.ts`）。
   `role` は作成時のみ指定可能で、名前はシステムプロンプトに含めません。
-  エージェント自身のメモは `identity` ツール（DB 保存、毎ターン配信）と作業フォルダー内の `MEMORY.md`（`packages/core/vm/agent-memory.ts`、初期化時は既存内容を消さないよう必ず `[ -e ]` で存在確認すること）を使い分けます。
+  エージェント自身の記憶は `identity` ツール（DB 保存、毎ターン配信）と memory ツール（`packages/core/tools/memory.ts`、lumisca.db の `agent_memories` 表と FTS5）に分けます。作業フォルダー内の `MEMORY.md` は `agent_memories` から生成する索引で、エージェントは直接編集せず memory ツールが書き換えます。初期化時は既存内容を消さないよう必ず `[ -e ]` で存在確認し、旧来の手書き MEMORY.md は会話を開くときにセクション単位で取り込みます。日次の整理は `MemoryService` が 03:00 に実行し、重複統合・dormant・tombstone を決定的に処理します。
 - **発言と生成 UI**：最終応答本文と `send_chat`（`packages/core/tools/send-chat.ts`）が発言になります（無言終了は `NO_RESPONSE`、`packages/core/agent/silent-reply.ts`）。
   インタラクティブ UI は ```` ```ui ```` コードブロックに JSON 仕様を書きます（`packages/core/shared/chat-ui/segments.ts`、`packages/core/agent/run-events.ts`）。
   巻き戻しは `truncated` イベントと `POST .../rewind` 応答の両方で末尾を落とします（`packages/web/src/stella-state.ts`）。

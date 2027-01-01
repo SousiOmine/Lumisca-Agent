@@ -85,7 +85,7 @@ function reviewBody(written: string, days: number): string {
     "- facts only this user could have told you: which accounts and services the job uses, names, conventions",
     "- a correction you have received more than once, written as one line",
     "",
-    "Delete a line, or move it to MEMORY.md or the project's notes, when it is:",
+    "Delete a line, or move it to the project's notes, when it is:",
     "- progress: what you are doing now, what is next, what is not started",
     "- a date, deadline or plan that will be wrong next month",
     "- something you can look up: installed tools, file paths, repository layout",

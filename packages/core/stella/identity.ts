@@ -94,7 +94,7 @@ export function createIdentityTool(
       "true about you across conversations: the role you take, how this " +
       "user wants the work done, and the facts of the job you cannot look " +
       "up. It is not a record of progress, plans or dates; those belong in " +
-      "MEMORY.md or the project's notes. It is separate from the role the " +
+      "the project's notes. It is separate from the role the " +
       'user gave you at creation. Action "read" returns the stored text; ' +
       'action "write" ' +
       "replaces the whole text with `content` (an empty string clears it); " +

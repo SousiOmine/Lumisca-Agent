@@ -8,6 +8,7 @@ import { desktopAppsSkill } from "./desktop-apps.ts";
 import { folderShareSkill } from "./folder-share.ts";
 import { identitySkill } from "./identity.ts";
 import { mcpServersSkill } from "./mcp-servers.ts";
+import { memorySkill } from "./memory.ts";
 import { routinesSkill } from "./routines.ts";
 import { skillAuthoringSkill } from "./skill-authoring.ts";
 import { vmEnvSkill } from "./vm-env.ts";
@@ -88,6 +89,10 @@ export function builtinSkills(context: BuiltinContext): SkillDef[] {
     // them the default over reading coordinates off a picture.
     ...(context.stella === true ? [desktopAppsSkill()] : []),
     ...(context.stella === true ? [agentCreateSkill(), identitySkill()] : []),
+    // The memory tools are discoverable and main-only for the same reason as
+    // identity: each agent has its own store, and a sub-agent must not edit
+    // its parent's.
+    ...(context.stella === true ? [memorySkill()] : []),
     // The routines belong to an agent's conversation, and the tools that
     // create them are discoverable — this is the only thing that tells the
     // agent they exist at all (#39).

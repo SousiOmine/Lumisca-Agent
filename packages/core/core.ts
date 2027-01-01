@@ -12,6 +12,7 @@ import type { ModelManager } from "./models/mod.ts";
 import { Capabilities } from "./services/capabilities.ts";
 import { CoreInternals } from "./services/core-internals.ts";
 import { closeCore } from "./services/core-lifecycle.ts";
+import type { MemoryService } from "./services/memories.ts";
 import type { ModelService } from "./services/models.ts";
 import { RoutineService } from "./services/routines.ts";
 import { SettingsService } from "./services/settings.ts";
@@ -91,6 +92,9 @@ export class LumiscaCore {
    * The scheduler is created in the graph so tests can drive it with a short
    * tick; the server starts and stops it (see server/mod.ts). */
   readonly routines: RoutineService;
+  /** The agents' memory store and its daily consolidation pass (see
+   * services/memories.ts). The server starts and stops the timer. */
+  readonly memories: MemoryService;
   private readonly messages: MessageRepo;
   private readonly requestShapes: RequestShapeRepo;
   /** The scripting tool call's store, shared by every session's programs. */
@@ -168,6 +172,7 @@ export class LumiscaCore {
     this.modelService = graph.modelService;
     this.workspaces = graph.workspaces;
     this.services = graph.services;
+    this.memories = graph.services.memories;
     this.stella = graph.stella;
     this.globalSkillDirs = graph.globalSkillDirs;
     this.appSkillDirs = graph.appSkillDirs;
@@ -219,6 +224,7 @@ export class LumiscaCore {
   async close(): Promise<void> {
     await closeCore({
       routines: this.routines,
+      memories: this.memories,
       mcp: this.mcp,
       shareHub: this.shareHub,
       pool: this.pool,

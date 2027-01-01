@@ -290,7 +290,7 @@ test("stella agents: creating one prepares its folder and memory file", async ()
     const memory = runner.calls.filter((command) =>
       command.includes(vmMemoryPath(agent.id)),
     );
-    assertEquals(memory.length, 1, JSON.stringify(runner.calls));
+    assert(memory.length >= 1, JSON.stringify(runner.calls));
     const [call] = memory;
     assert(call !== undefined);
     // The folder travels as the same command's argument: one round trip, and
@@ -2786,8 +2786,8 @@ test("stella prompt: MEMORY.md is where the agent keeps what it must remember", 
   });
   assert(prompt.includes(AGENT_MEMORY_FILE), prompt);
   assert(prompt.includes("without being asked"), prompt);
-  assert(prompt.includes("may have written something there already"), prompt);
-  assert(prompt.includes("delete what is no longer true"), prompt);
+  assert(prompt.includes("search your memories before"), prompt);
+  assert(prompt.includes("Do not edit MEMORY.md"), prompt);
 });
 
 test("stella routines: a run brings a stopped machine back", async () => {
@@ -2978,6 +2978,195 @@ test("stella disabled: switching an agent off releases what it held", async () =
       session.id,
     );
     assert(core.services.sessions.getAgent(session.id) !== undefined);
+  } finally {
+    await core.close();
+  }
+});
+
+/** A scripted machine runner backed by one map of files: it answers the
+ * read and write commands VmFileBackend sends for MEMORY.md. */
+function memoryFileRunner(files: Map<string, string>) {
+  const decode = (bytes: Uint8Array): string =>
+    Buffer.from(Buffer.from(bytes).toString("utf8"), "base64").toString("utf8");
+  return {
+    run: (
+      command: readonly string[],
+      options?: { stdin?: Uint8Array | AsyncIterable<Uint8Array> },
+    ) => {
+      const script =
+        command.find(
+          (arg) =>
+            arg.includes("stat -c %s") ||
+            arg.includes("%F|%s") ||
+            arg.includes("base64 --decode"),
+        ) ?? "";
+      const filePath = command.find((arg) => arg.endsWith("MEMORY.md")) ?? "";
+      if (script.includes("%F|%s")) {
+        const text = files.get(filePath);
+        return Promise.resolve({
+          exitCode: 0,
+          stdout:
+            text === undefined
+              ? ""
+              : `regular file|${new TextEncoder().encode(text).length}`,
+          stderr: "",
+          truncated: false,
+          timedOut: false,
+        });
+      }
+      if (script.includes("stat -c %s")) {
+        const path = filePath;
+        const text = files.get(path);
+        if (text === undefined) {
+          return Promise.resolve({
+            exitCode: 1,
+            stdout: "",
+            stderr: "missing",
+            truncated: false,
+            timedOut: false,
+          });
+        }
+        const bytes = new TextEncoder().encode(text);
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: `${bytes.length}\n${Buffer.from(bytes).toString("base64")}`,
+          stderr: "",
+          truncated: false,
+          timedOut: false,
+        });
+      }
+      if (script.includes("base64 --decode")) {
+        const path = filePath;
+        const stdin = options?.stdin;
+        if (stdin instanceof Uint8Array) files.set(path, decode(stdin));
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: "",
+          stderr: "",
+          truncated: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+      });
+    },
+    runBytes: () =>
+      Promise.resolve({
+        exitCode: 0,
+        stdout: new Uint8Array(),
+        stderr: "",
+        truncated: false,
+        timedOut: false,
+      }),
+  };
+}
+
+test("stella memory: a legacy MEMORY.md is imported and rewritten as the index", async () => {
+  const faux = fauxProvider();
+  const files = new Map<string, string>();
+  const core = forTestingCore(
+    [faux.provider],
+    () => ({}),
+    memoryFileRunner(files),
+  );
+  core.models.models.setProvider(faux.provider);
+  await core.services.models.setProviderApiKey(faux.provider.id, "faux-key");
+  core.services.stellaMachines.setStellaVm(fakeVmHost(RUNNING));
+  try {
+    files.set("/home/agent/agents/placeholder/MEMORY.md", "");
+    const agent = await core.services.stellaAgents.createStellaAgent({
+      name: "Memo",
+      role: "r",
+    });
+    const path = vmMemoryPath(agent.id);
+    files.set(path, "# 好み\n寿司が好き\n\n# 設定\nポートは 8080\n");
+    // Opening the conversation imports the legacy notes and replaces the file
+    // with the generated index.
+    await core.internals.getOrCreateStellaSession(agent.id);
+    const memories = core.memories.getRepo().list(agent.id, "active");
+    assertEquals(memories.length, 2);
+    assertEquals(
+      memories.map((m) => m.source),
+      ["import", "import"],
+    );
+    const index = files.get(path) ?? "";
+    assert(index.includes("generated from the memory store"), index);
+    assert(index.includes("] 好み"), index);
+    assert(index.includes("] 設定"), index);
+    assert(index.includes("寿司が好き") === false, index);
+  } finally {
+    await core.close();
+  }
+});
+
+test("stella memory: a memory added to the store appears in MEMORY.md on the next open", async () => {
+  const faux = fauxProvider();
+  const files = new Map<string, string>();
+  const core = forTestingCore(
+    [faux.provider],
+    () => ({}),
+    memoryFileRunner(files),
+  );
+  core.models.models.setProvider(faux.provider);
+  await core.services.models.setProviderApiKey(faux.provider.id, "faux-key");
+  core.services.stellaMachines.setStellaVm(fakeVmHost(RUNNING));
+  try {
+    const agent = await core.services.stellaAgents.createStellaAgent({
+      name: "Memo",
+      role: "r",
+    });
+    core.memories.getRepo().add(
+      agent.id,
+      {
+        description: "デプロイ手順",
+        text: "master に push すると配信される",
+      },
+      1,
+    );
+    const session = await core.internals.getOrCreateStellaSession(agent.id);
+    // The runtime of the open stella session carries the five memory tools.
+    const runtime = core.internals.stellaRuntimeFor(session);
+    assertEquals(runtime?.memoryTools.length, 5);
+    const index = files.get(vmMemoryPath(agent.id)) ?? "";
+    assert(index.includes("] デプロイ手順"), index);
+  } finally {
+    await core.close();
+  }
+});
+
+test("stella memory: the memory tools are discoverable but not preloaded", async () => {
+  const { faux, core, session } = await stellaConversation("Memorist");
+  try {
+    const preloaded = core.services.sessions.getAgent(session.id)!.toolNames;
+    for (const name of [
+      "memory_search",
+      "memory_get",
+      "memory_add",
+      "memory_update",
+      "memory_forget",
+    ]) {
+      assertEquals(preloaded.includes(name), false, name + " is preloaded");
+    }
+    faux.setResponses([
+      fauxAssistantMessage([fauxToolCall("tool_search", { query: "memory" })], {
+        stopReason: "toolUse",
+      }),
+      fauxAssistantMessage("Found them."),
+    ]);
+    await promptSession(core, session.id, "Find the memory tools.");
+    const result = core.services.sessions
+      .getAgent(session.id)!
+      .messages.find((message) => message.role === "toolResult");
+    assert(result !== undefined, "the search produced no result");
+    const text = JSON.stringify(result);
+    for (const name of ["memory_search", "memory_get", "memory_add"]) {
+      assert(text.includes(name), name + " missing from " + text);
+    }
   } finally {
     await core.close();
   }

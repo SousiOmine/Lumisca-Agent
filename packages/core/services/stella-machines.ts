@@ -4,6 +4,10 @@ import type { SessionInfo } from "../domain/session.ts";
 import type { StellaEntry } from "../domain/stella-conversation.ts";
 import type { Workspace } from "../domain/workspace.ts";
 import { CoreError } from "../errors.ts";
+import {
+  type AgentMemoryRepo,
+  looksLikeMemoryIndex,
+} from "../memory/agent-memories.ts";
 import type { RoutineRepo } from "../routine/repo.ts";
 import type { RoutineScheduler } from "../routine/scheduler.ts";
 import { createRoutineTools } from "../routine/tools.ts";
@@ -18,6 +22,8 @@ import type { IdentityTarget } from "../stella/identity.ts";
 import { createIdentityTool } from "../stella/identity.ts";
 import { createAgentCreateTool } from "../stella/tools.ts";
 import { createHistorySearchTool } from "../tools/history.ts";
+import { createMemoryTools } from "../tools/memory.ts";
+import { vmMemoryPath } from "../vm/agent-memory.ts";
 import { createVmAskUserTool } from "../vm/ask-user.ts";
 import type { StellaAvailability } from "../vm/availability.ts";
 import type { VmClipboard } from "../vm/clipboard.ts";
@@ -71,6 +77,7 @@ export class StellaMachineService {
       pool: SessionPool;
       routineRepo: RoutineRepo;
       routineScheduler: RoutineScheduler;
+      agentMemories: AgentMemoryRepo;
       /** Whether a routine's MCP watch may call a tool, or why not (see
        * mcp/service-checks.ts). Asked before a routine is saved, because a
        * tool that writes would then act on a timer with nobody watching. */
@@ -228,6 +235,7 @@ export class StellaMachineService {
         this.ensureStellaSkills(agent.id),
         this.deps.machine.ensureAgentFolder(agent.id),
       ]);
+      await this.prepareAgentMemory(agent.id);
     }
     this.deps.agents.touch(agent.id);
     if (existing !== undefined) {
@@ -402,6 +410,47 @@ export class StellaMachineService {
   async prepareAgentFolder(agentId: string): Promise<void> {
     if (!(await this.deps.machine.isRunning(agentId))) return;
     await this.deps.machine.ensureAgentFolder(agentId);
+    await this.prepareAgentMemory(agentId);
+  }
+
+  /**
+   * Keep the agent's MEMORY.md in step with the memory store.
+   *
+   * A file without the generated marker is the hand-written notes of an
+   * earlier build: its sections are imported as memories once, and the file
+   * is then replaced by the generated index. Failures are ignored — opening
+   * a conversation must not fail because the index could not be rewritten.
+   */
+  private async prepareAgentMemory(agentId: string): Promise<void> {
+    const exec = this.deps.machine.exec(agentId);
+    if (exec === undefined) return;
+    try {
+      const files = new VmFileBackend(exec, { cwd: vmAgentDir(agentId) });
+      const path = vmMemoryPath(agentId);
+      const stat = await files.stat(path);
+      if (stat === undefined) {
+        await files.writeText(path, this.deps.agentMemories.indexOf(agentId));
+        return;
+      }
+      let current: string;
+      try {
+        current = await files.readText(path);
+      } catch {
+        // A file that exists but cannot be read must not be replaced: an
+        // index written over legacy notes would destroy them.
+        return;
+      }
+      if (current.trim() !== "" && !looksLikeMemoryIndex(current)) {
+        this.deps.agentMemories.importLegacy(agentId, current);
+      }
+      const index = this.deps.agentMemories.indexOf(agentId);
+      if (index !== current) {
+        await files.writeText(path, index);
+      }
+    } catch {
+      // The machine may be sleeping or the folder may not exist yet; the next
+      // open (or a memory tool call) will write the index.
+    }
   }
 
   /** The hand-over hub of one session (see vm/handover.ts): created on
@@ -579,6 +628,11 @@ export class StellaMachineService {
       // and the system prompt carries the written text from the next
       // generation (see session-prompt.ts's ensureSystemPrompt).
       identityTool: createIdentityTool(identity),
+      memoryTools: createMemoryTools({
+        repo: this.deps.agentMemories,
+        agentId,
+        files,
+      }),
     };
   }
 

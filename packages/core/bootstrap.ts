@@ -20,6 +20,10 @@ import { EventHub } from "./events/hub.ts";
 import type { MachineRunner } from "./mcp/machine.ts";
 import { McpOAuthStore } from "./mcp/oauth.ts";
 import { McpService } from "./mcp/service.ts";
+import {
+  type AgentMemoryRepo,
+  createAgentMemoryRepo,
+} from "./memory/agent-memories.ts";
 import type { EnvReader } from "./models/custom.ts";
 import { ModelManager } from "./models/mod.ts";
 import { PushSubscriptions } from "./notify/subscriptions.ts";
@@ -38,6 +42,7 @@ import { CommandSafety } from "./safety/command-safety.ts";
 import { SavedPromptsService } from "./saved-prompts.ts";
 import { AcpService } from "./services/acp.ts";
 import { ComputerUseService } from "./services/computer.ts";
+import { MemoryService } from "./services/memories.ts";
 import { ModelService } from "./services/models.ts";
 import { SessionInterruptions } from "./services/session-interruptions.ts";
 import { SessionService } from "./services/sessions.ts";
@@ -95,6 +100,8 @@ export interface CoreServices {
   readonly push: PushSubscriptions;
   /** The dialogs a blocked run waits on: hand-over, env and folder loan. */
   readonly interruptions: SessionInterruptions;
+  /** The agents' memories: the store and its daily consolidation pass. */
+  readonly memories: MemoryService;
 }
 
 /**
@@ -112,6 +119,7 @@ export interface CoreServicesDeps {
   pool: SessionPool;
   routines: RoutineRepo;
   routineScheduler: RoutineScheduler;
+  agentMemories: AgentMemoryRepo;
   handovers: HandoverRegistry;
   /** Per-session `vm_env` request hubs; the core's close path forgets
    * them. */
@@ -217,6 +225,8 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     prepareAgentFolder: (agentId) => machines.prepareAgentFolder(agentId),
     settings: deps.settings,
     removeAgentMachine: (agentId) => machines.removeAgentMachine(agentId),
+    deleteAgentMemories: (agentId) =>
+      deps.agentMemories.deleteForAgent(agentId),
     stopAgentMachine: (agentId) => machines.stopAgentMachine(agentId),
     modelExists: (provider, modelId) =>
       deps.models.getModel(provider, modelId) !== undefined,
@@ -234,6 +244,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
       sessions.startOnboarding(sessionId, instruction),
   });
   const acp = new AcpService(deps.settings);
+  const memories = new MemoryService({ repo: deps.agentMemories });
   // The closures are not called during construction: an agent is created
   // only when a user (or the tool) asks, long after.
   machines = new StellaMachineService({
@@ -244,6 +255,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     pool: deps.pool,
     routineRepo: deps.routines,
     routineScheduler: deps.routineScheduler,
+    agentMemories: deps.agentMemories,
     watchableTool: (server, tool) =>
       deps.mcp.watchableToolProblem(server, tool),
     handovers: deps.handovers,
@@ -273,6 +285,7 @@ export function createCoreServices(deps: CoreServicesDeps): CoreServices {
     savedPrompts: deps.savedPrompts,
     push: deps.push,
     interruptions,
+    memories,
   };
 }
 
@@ -299,6 +312,7 @@ export interface CoreGraph {
   stellaAgents: StellaAgentRepo;
   routines: RoutineRepo;
   routineScheduler: RoutineScheduler;
+  agentMemories: AgentMemoryRepo;
   messages: MessageRepo;
   requestShapes: RequestShapeRepo;
   codeStore: CodeStoreRepo;
@@ -374,6 +388,7 @@ export interface CoreOverrides {
   agents?: AgentRepo;
   stellaAgents?: StellaAgentRepo;
   routines?: RoutineRepo;
+  agentMemories?: AgentMemoryRepo;
   routineTickMs?: number;
   routineCatchUpDelayMs?: number;
   messages?: MessageRepo;
@@ -485,6 +500,7 @@ export function createCoreGraph(
   graph.agents = overrides.agents ?? createAgentRepo(db);
   graph.stellaAgents = overrides.stellaAgents ?? createStellaAgentRepo(db);
   graph.routines = overrides.routines ?? createRoutineRepo(db);
+  graph.agentMemories = overrides.agentMemories ?? createAgentMemoryRepo(db);
   graph.routineScheduler = createRoutineScheduler({
     repo: graph.routines,
     runner: new DeferredRoutineRunner(host),
@@ -721,6 +737,7 @@ export function createCoreGraph(
     pool: graph.pool,
     routines: graph.routines,
     routineScheduler: graph.routineScheduler,
+    agentMemories: graph.agentMemories,
     handovers: graph.handovers,
     envRequests: graph.envRequests,
     shareRequests: graph.shareRequests,

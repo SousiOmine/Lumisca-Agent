@@ -63,6 +63,7 @@ test("builtinSkills advertises the stella-only skills for a stella session", asy
       "desktop-apps",
       "agent-create",
       "identity",
+      "memory",
       "routines",
       "vm-env",
       "folder-share",
@@ -97,7 +98,7 @@ test("builtinSkills advertises the stella-only skills for a stella session", asy
   // The routine guide is what makes the discoverable routine tools findable
   // at all: it must name the search path and every schedule shape the tools
   // accept, because the agent has to build the argument itself.
-  const routines = skills[4]!;
+  const routines = skills[5]!;
   assert(routines.description.includes("tool_search"));
   const routinesGuide = await loadSkillContent(routines);
   assert(routinesGuide.includes("routine_create"));
@@ -470,7 +471,7 @@ test("every built-in description is a trigger, not a table of contents", () => {
     mcpAdmin: true,
     skillAuthoring: {},
   });
-  assertEquals(skills.length, 12, "the fixture advertises every built-in");
+  assertEquals(skills.length, 13, "the fixture advertises every built-in");
   for (const skill of skills) {
     assert(
       skill.description.startsWith("Use this skill"),

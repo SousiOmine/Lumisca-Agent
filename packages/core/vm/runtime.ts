@@ -75,4 +75,8 @@ export interface StellaRuntime {
    * itself (the persona the agent writes, separate from the role the user
    * gave it at creation). */
   identityTool: Tool;
+  /** The memory tools (`memory_search` / `get` / `add` / `update` /
+   * `forget`): the agent's notes across conversations, in the app's
+   * database. Discoverable through tool_search, not preloaded. */
+  memoryTools: Tool[];
 }

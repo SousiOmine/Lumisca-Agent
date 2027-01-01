@@ -165,6 +165,14 @@ export const TOOL_ACP_CANCEL = "acp_cancel";
  * look back, and the tool costs one short definition. */
 export const TOOL_HISTORY_SEARCH = "history_search";
 
+/** Save a memory that outlives the conversation (see tools/memory.ts).
+ * Discoverable and main-only: the agent's own store, like its identity. */
+export const TOOL_MEMORY_SEARCH = "memory_search";
+export const TOOL_MEMORY_GET = "memory_get";
+export const TOOL_MEMORY_ADD = "memory_add";
+export const TOOL_MEMORY_UPDATE = "memory_update";
+export const TOOL_MEMORY_FORGET = "memory_forget";
+
 /** Read and rewrite the agent's own description of itself (its identity,
  * separate from the role the user wrote). Preloaded: an agent that cannot
  * write about itself never does, and a write is published as a context

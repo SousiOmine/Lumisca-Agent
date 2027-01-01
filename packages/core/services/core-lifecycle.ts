@@ -16,6 +16,7 @@ const log = createLogger("core");
 
 export interface CoreLifecycleDeps {
   routines: { close(): void };
+  memories: { close(): void };
   mcp: Pick<McpService, "close">;
   shareHub: Pick<ShareHub, "close">;
   pool: Pick<SessionPool, "closeAll">;
@@ -35,6 +36,7 @@ export interface CoreLifecycleDeps {
  * file is worth rewriting at the next start. */
 export async function closeCore(deps: CoreLifecycleDeps): Promise<void> {
   deps.routines.close();
+  deps.memories.close();
   deps.mcp.close();
   deps.shareHub.close();
   await deps.pool.closeAll();

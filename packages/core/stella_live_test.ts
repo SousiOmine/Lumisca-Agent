@@ -328,15 +328,18 @@ test.skipIf(!(await machineReady()))(
       // the open prepares the folder and MEMORY.md with it.
       const session = await core.internals.getOrCreateStellaSession(agent.id);
       const path = `${vmAgentDir(agent.id)}/MEMORY.md`;
-      assertEquals(await runInMachine(agent.id, ["cat", path]), "");
+      const initial = await runInMachine(agent.id, ["cat", path]);
+      assert(initial.includes("lumisca:memory-index"), initial);
 
-      // The agent writes to it the way it is told to: the file tools.
+      // A note written by hand (the way an older build told the agent to):
+      // reopening imports it into the store and replaces the file with the
+      // generated index.
       faux.setResponses([
         fauxAssistantMessage(
           [
             fauxToolCall("write", {
               path: "MEMORY.md",
-              content: "- the user writes in Japanese\n",
+              content: "# 好み\n- the user writes in Japanese\n",
             }),
           ],
           { stopReason: "toolUse" },
@@ -344,18 +347,16 @@ test.skipIf(!(await machineReady()))(
         fauxAssistantMessage("noted"),
       ]);
       await promptSession(core, session.id, "remember that");
-      assertEquals(
-        await runInMachine(agent.id, ["cat", path]),
-        "- the user writes in Japanese\n",
-      );
-
-      // Reopening the conversation prepares the folder again — this is the
-      // regression that would cost the notes: `: >` without the guard.
       core.services.sessions.closeSession(session.id);
       await core.internals.getOrCreateStellaSession(agent.id);
-      assertEquals(
-        await runInMachine(agent.id, ["cat", path]),
-        "- the user writes in Japanese\n",
+      const after = await runInMachine(agent.id, ["cat", path]);
+      assert(after.includes("lumisca:memory-index"), after);
+      assert(after.includes("好み"), after);
+      const imported = core.memories.getRepo().list(agent.id, "active");
+      assertEquals(imported.length, 1);
+      assert(
+        imported[0]?.text.includes("the user writes in Japanese"),
+        imported[0]?.text,
       );
     } finally {
       await closeTestCore(core);

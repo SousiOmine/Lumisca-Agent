@@ -4,6 +4,7 @@ import { migrations7to12 } from "./migrations/7to12.ts";
 import { migrations13to18 } from "./migrations/13to18.ts";
 import { migrations19to23 } from "./migrations/19to23.ts";
 import { migrations24to28 } from "./migrations/24to28.ts";
+import { migrations29to30 } from "./migrations/29to30.ts";
 import { addColumnIfMissing } from "./migrations/helpers.ts";
 
 /** Ordered schema migrations. Index i brings the DB from user_version i to
@@ -16,6 +17,7 @@ export const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [
   ...migrations13to18,
   ...migrations19to23,
   ...migrations24to28,
+  ...migrations29to30,
 ];
 
 /** The `user_version` a fully migrated database carries: one per migration

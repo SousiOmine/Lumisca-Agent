@@ -411,6 +411,9 @@ export async function main(): Promise<void> {
   // shutdown hooks below, which close it through core.close().
   core.routines.start();
 
+  // The daily memory pass: merges duplicates and lets unused memories fade.
+  core.memories.start();
+
   // The stop contract of a supervised server (shutdown.ts): SIGTERM is
   // systemd's ordinary stop request and exits 0, SIGINT reports 130, the drain
   // is bounded, and a second signal skips the rest of it.

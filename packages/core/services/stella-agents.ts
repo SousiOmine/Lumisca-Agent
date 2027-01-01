@@ -60,6 +60,8 @@ export class StellaAgentService {
       prepareAgentFolder(agentId: string): Promise<void>;
       /** Give back the machine a deleted agent held. */
       removeAgentMachine(agentId: string): Promise<void>;
+      /** Drop the agent's memories (they may hold what the user said). */
+      deleteAgentMemories(agentId: string): void;
       /** The settings store: the agent's own MCP config (which may hold
        * tokens), its read marker, and their cleanup when the agent goes. */
       settings: {
@@ -639,6 +641,7 @@ export class StellaAgentService {
     // once the row is gone.
     this.deps.settings.delete(agentMcpSettingsKey(id));
     this.deps.settings.delete(agentReadSettingsKey(id));
+    this.deps.deleteAgentMemories(id);
     await this.deps.removeAgentMachine(id);
   }
 
