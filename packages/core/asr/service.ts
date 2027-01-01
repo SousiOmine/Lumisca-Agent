@@ -130,7 +130,7 @@ export class AsrService {
     }
     const audio = parseAudio(wav);
     if (spec.kind === "local") {
-      const text = await this.chibi.transcribe(audio.samples);
+      const text = await this.chibi.transcribe(audio.samples, pref.modelId);
       return { text: text.trim() };
     }
     const key = await this.apiKey(spec);

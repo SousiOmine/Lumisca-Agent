@@ -32,6 +32,8 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
   CHIBI_STAGED_GLUE_FILE,
   CHIBI_STAGED_WASM_FILE,
+  CHIBI_V2_STAGED_GLUE_FILE,
+  CHIBI_V2_STAGED_WASM_FILE,
 } from "../packages/core/asr/chibi.ts";
 import { findCanvasIcuDataFile } from "../packages/core/pdf/icu-data.ts";
 import { OS, TARGET } from "../packages/core/platform.ts";
@@ -282,27 +284,31 @@ async function copyContainerTree(
 }
 
 /**
- * Stage chibi-asr's WebAssembly glue and binary beside the server binary.
+ * Stage chibi-asr and chibi-asr-v2's WebAssembly glue and binaries beside
+ * the server binary.
  *
  * A compiled server cannot read them from its bundle: the package resolves
  * the wasm through `new URL(..., import.meta.url)`, which points into the
  * compiled binary's virtual file system where the file does not exist (see
- * packages/core/asr/chibi.ts, which looks for these two names beside the
+ * packages/core/asr/chibi.ts, which looks for these names beside the
  * executable). Copied from the installed chibi-runtime package.
  */
 async function stageChibiAsr(outDir: string): Promise<void> {
   const require = createRequire(import.meta.url);
   const entry = require.resolve("chibi-runtime");
-  const source = join(dirname(entry), "..", "dist", "asr", "web", "simd");
-  await fsp.copyFile(
-    join(source, "chibi_asr.js"),
-    join(outDir, CHIBI_STAGED_GLUE_FILE),
-  );
-  await fsp.copyFile(
-    join(source, CHIBI_STAGED_WASM_FILE),
-    join(outDir, CHIBI_STAGED_WASM_FILE),
-  );
-  console.log(`chibi-asr runtime files: ${outDir}`);
+  const root = join(dirname(entry), "..");
+  const asrDir = join(root, "dist", "asr", "web", "simd");
+  const v2Dir = join(root, "dist", "asr-v2", "web", "simd");
+  const files: Array<[string, string]> = [
+    [join(asrDir, "chibi_asr.js"), CHIBI_STAGED_GLUE_FILE],
+    [join(asrDir, CHIBI_STAGED_WASM_FILE), CHIBI_STAGED_WASM_FILE],
+    [join(v2Dir, "chibi_asr_v2.js"), CHIBI_V2_STAGED_GLUE_FILE],
+    [join(v2Dir, CHIBI_V2_STAGED_WASM_FILE), CHIBI_V2_STAGED_WASM_FILE],
+  ];
+  for (const [from, name] of files) {
+    await fsp.copyFile(from, join(outDir, name));
+  }
+  console.log(`chibi-runtime files: ${outDir}`);
 }
 
 const options = parseArgs(process.argv.slice(2));

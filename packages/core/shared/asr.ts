@@ -39,6 +39,7 @@ export interface AsrProviderSpec {
 
 export const CHIBI_ASR_PROVIDER_ID = "chibi-asr";
 export const CHIBI_ASR_MODEL_ID = "chibi-asr";
+export const CHIBI_ASR_V2_MODEL_ID = "chibi-asr-v2";
 
 /** Largest upload a transcription request may carry. Five minutes of 16 kHz
  * mono 16-bit PCM is about 9.6 MB. */
@@ -76,7 +77,10 @@ export const ASR_PROVIDER_SPECS: readonly AsrProviderSpec[] = [
     id: CHIBI_ASR_PROVIDER_ID,
     name: "chibi-asr",
     kind: "local",
-    models: [{ id: CHIBI_ASR_MODEL_ID, name: "chibi-asr" }],
+    models: [
+      { id: CHIBI_ASR_MODEL_ID, name: "chibi-asr" },
+      { id: CHIBI_ASR_V2_MODEL_ID, name: "chibi-asr-v2" },
+    ],
   },
 ];
 

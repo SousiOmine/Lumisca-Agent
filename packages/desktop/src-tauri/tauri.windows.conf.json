@@ -14,7 +14,9 @@
       "resources/server/icudtl.dat": "server/icudtl.dat",
       "resources/server/stella-container": "server/stella-container",
       "resources/server/chibi_asr.js": "server/chibi_asr.js",
-      "resources/server/chibi_asr_bg.wasm": "server/chibi_asr_bg.wasm"
+      "resources/server/chibi_asr_bg.wasm": "server/chibi_asr_bg.wasm",
+      "resources/server/chibi_asr_v2.js": "server/chibi_asr_v2.js",
+      "resources/server/chibi_asr_v2_bg.wasm": "server/chibi_asr_v2_bg.wasm"
     }
   }
 }

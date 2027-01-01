@@ -35,6 +35,7 @@ async function fixture(options: {
     await setApiKey(credentials, id, key);
   }
   const chibiCalls: Int16Array[] = [];
+  const chibiModels: string[] = [];
   const service = new AsrService({
     settings,
     credentials,
@@ -43,13 +44,14 @@ async function fixture(options: {
     env: () => options.env ?? {},
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     chibi: {
-      transcribe: (samples: Int16Array) => {
+      transcribe: (samples: Int16Array, modelId: string) => {
         chibiCalls.push(samples);
+        chibiModels.push(modelId);
         return Promise.resolve(options.chibiText ?? "こんにちは");
       },
     },
   });
-  return { settings, credentials, service, chibiCalls };
+  return { settings, credentials, service, chibiCalls, chibiModels };
 }
 
 test("status is off when no ASR model is set", async () => {
@@ -182,7 +184,7 @@ test("transcribe runs chibi-asr locally and returns its text", async () => {
     called++;
     return Promise.reject(new Error("no network for local"));
   };
-  const { service, chibiCalls } = await fixture({
+  const { service, chibiCalls, chibiModels } = await fixture({
     provider: "chibi-asr",
     modelId: "chibi-asr",
     fetch: fetchStub,
@@ -193,6 +195,23 @@ test("transcribe runs chibi-asr locally and returns its text", async () => {
   assertEquals(called, 0);
   assertEquals(chibiCalls.length, 1);
   assertEquals(Array.from(chibiCalls[0]!), [1, 2, 3, 4]);
+  assertEquals(chibiModels, ["chibi-asr"]);
+});
+
+test("transcribe sends the chosen local model id for chibi-asr-v2", async () => {
+  const { service, chibiModels } = await fixture({
+    provider: "chibi-asr",
+    modelId: "chibi-asr-v2",
+    fetch: () => Promise.reject(new Error("no network for local")),
+  });
+  assertEquals(await service.status(), {
+    configured: true,
+    provider: "chibi-asr",
+    modelId: "chibi-asr-v2",
+    mode: "local",
+  });
+  assertEquals(await service.transcribe(WAV), { text: "こんにちは" });
+  assertEquals(chibiModels, ["chibi-asr-v2"]);
 });
 
 test("invalid audio is refused before reaching a provider", async () => {

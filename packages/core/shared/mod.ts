@@ -85,6 +85,7 @@ export {
   asrProviderSpec,
   CHIBI_ASR_MODEL_ID,
   CHIBI_ASR_PROVIDER_ID,
+  CHIBI_ASR_V2_MODEL_ID,
   MAX_ASR_AUDIO_BYTES,
 } from "./asr.ts";
 export type {
