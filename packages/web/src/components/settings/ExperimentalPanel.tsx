@@ -5,7 +5,7 @@ import {
   agentIdentityEditEnabled,
   appUiInSystemPrompt,
   askToolEnabled,
-  CODE_EXECUTION_ENABLED_KEY,
+  DIRECT_TOOLS_ENABLED_KEY,
   errorMessage,
 } from "@lumisca/core/shared";
 import { useEffect, useState } from "preact/compat";
@@ -28,7 +28,7 @@ import { SettingsSection } from "./SettingsSection.tsx";
  * waiting follows at once, and one in the middle of a run follows when that
  * run ends. The run already sent its tools and prompt, and replacing the
  * agent under it would duplicate the rows of the turn in flight. The comment
- * on `setCodeExecutionEnabled` in core.ts is the same rule; the ask and
+ * on `setDirectToolsEnabled` in core.ts is the same rule; the ask and
  * app-UI switches follow it too.
  *
  * The code mode switch is the exception: it changes what the app OFFERS (the
@@ -44,7 +44,7 @@ export function ExperimentalPanel() {
   const t = useT();
   const settings = useSettings();
   const loaded = settings.loaded;
-  const [codeExecution, setCodeExecution] = useState(false);
+  const [directTools, setDirectTools] = useState(false);
   // The switch says "disable" while the stored key says "enabled": the
   // inversion stays here, and the value written is always "1" or "0".
   const [askDisabled, setAskDisabled] = useState(false);
@@ -57,7 +57,7 @@ export function ExperimentalPanel() {
   // redirected on the way), so the server sends it with the page and this
   // store keeps it current (codeMode.ts).
   const codeMode = useCodeModeEnabled();
-  const codeSave = useSaveAction(errorMessage);
+  const directSave = useSaveAction(errorMessage);
   const codeModeSave = useSaveAction(errorMessage);
   const askSave = useSaveAction(errorMessage);
   const appUiSave = useSaveAction(errorMessage);
@@ -65,7 +65,7 @@ export function ExperimentalPanel() {
 
   useEffect(() => {
     if (!loaded) return;
-    setCodeExecution(settings.values[CODE_EXECUTION_ENABLED_KEY] === "1");
+    setDirectTools(settings.values[DIRECT_TOOLS_ENABLED_KEY] === "1");
     setAskDisabled(!askToolEnabled((key) => settings.values[key]));
     setAppUiInPrompt(appUiInSystemPrompt((key) => settings.values[key]));
     setIdentityEdit(agentIdentityEditEnabled((key) => settings.values[key]));
@@ -77,12 +77,12 @@ export function ExperimentalPanel() {
     void codeModeSave.save(() => setCodeModeEnabled(next));
   };
 
-  const setCodeExecutionValue = (next: boolean) => {
-    const previous = codeExecution;
-    setCodeExecution(next); // optimistic
-    void codeSave.save(
-      () => settingsStore.set(CODE_EXECUTION_ENABLED_KEY, next ? "1" : ""),
-      () => setCodeExecution(previous),
+  const setDirectToolsValue = (next: boolean) => {
+    const previous = directTools;
+    setDirectTools(next); // optimistic
+    void directSave.save(
+      () => settingsStore.set(DIRECT_TOOLS_ENABLED_KEY, next ? "1" : ""),
+      () => setDirectTools(previous),
     );
   };
 
@@ -137,25 +137,25 @@ export function ExperimentalPanel() {
         )}
 
         <SettingRow
-          label={t("settings.experimental.codeExecution.title")}
+          label={t("settings.experimental.directTools.title")}
           description={
             loaded
-              ? t("settings.experimental.codeExecution.description")
+              ? t("settings.experimental.directTools.description")
               : t("common.loading")
           }
         >
           <Toggle
-            checked={codeExecution}
-            disabled={codeSave.saving || !loaded}
-            onChange={setCodeExecutionValue}
-            label={t("settings.experimental.codeExecution.title")}
+            checked={directTools}
+            disabled={directSave.saving || !loaded}
+            onChange={setDirectToolsValue}
+            label={t("settings.experimental.directTools.title")}
           />
         </SettingRow>
 
-        {codeSave.error && (
+        {directSave.error && (
           <div className="error-text">
-            {t("settings.experimental.codeExecution.operationFailed", {
-              error: codeSave.error,
+            {t("settings.experimental.directTools.operationFailed", {
+              error: directSave.error,
             })}
           </div>
         )}
