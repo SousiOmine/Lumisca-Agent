@@ -226,9 +226,11 @@ jobs:
         run: bun run build:server:dev
 
       - name: Format check
+        if: runner.os == 'Linux'
         run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
 
       - name: Clippy
+        if: runner.os == 'Linux'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 
       # The shell carries unit tests (log truncation, port resolution).
