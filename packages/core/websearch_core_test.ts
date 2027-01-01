@@ -98,6 +98,9 @@ test("core: a search provider becomes the session's web tools", async () => {
   // The faux provider lets the session be opened without a network or a key.
   const faux = fauxProvider();
   const core = forTestingCore([faux.provider]);
+  // The tool names are visible on the session only in the experimental
+  // direct-tool mode; the scripting mode hides them in its catalog.
+  core.capabilities.setDirectToolsEnabled(true);
   // A new session needs a provider with a key to resolve a default model.
   await core.services.models.setProviderApiKey(faux.provider.id, "faux-key");
   try {

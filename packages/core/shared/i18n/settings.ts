@@ -1096,17 +1096,18 @@ export const settings = {
     ja: "変更に失敗しました: {error}",
     en: "Failed to change: {error}",
   },
-  /** The switch that turns the scripting tool call feature on: the model gets
-   * one tool and calls every other tool from inside a short script. */
-  "settings.experimental.codeExecution.title": {
-    ja: "Scripting tool call",
-    en: "Scripting tool call",
+  /** The switch that turns the experimental direct tool calling mode on:
+   * the model gets the tool definitions themselves instead of the scripting
+   * tool call, which is the standard mode. */
+  "settings.experimental.directTools.title": {
+    ja: "通常のツール呼び出し",
+    en: "Direct tool calls",
   },
-  "settings.experimental.codeExecution.description": {
-    ja: "モデルが短いスクリプトを書き、その中からファイルやシェル、MCPのツールを呼びます。",
-    en: "The model writes a short script and calls file, shell and MCP tools from it.",
+  "settings.experimental.directTools.description": {
+    ja: "モデルにツール定義を直接渡して呼び出します。無効の間は、モデルが短いスクリプトの中からファイルやシェル、MCPのツールを呼びます。",
+    en: "Give the model the tool definitions directly. While off, the model calls file, shell and MCP tools from inside a short script.",
   },
-  "settings.experimental.codeExecution.operationFailed": {
+  "settings.experimental.directTools.operationFailed": {
     ja: "変更に失敗しました: {error}",
     en: "Failed to change: {error}",
   },

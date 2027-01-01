@@ -275,5 +275,5 @@ Linux 上の rootless podman を前提とし、起動確認（`VM_PROBE_IMAGE`�
   初回は動的クライアント登録を行い、`chatgpt.tokens.use.direct` スコープとモデル一覧取得を検証します。
   推論リクエスト（`packages/core/ai/stream.ts`）では `store: false` と `stream: true` を付与し、`max_output_tokens` を省略します。
   リフレッシュトークンの更新は同時リクエスト間で 1 回に共有します。
-- **Scripting tool call（`packages/core/tools/execute.ts`）**：有効時はモデルに `execute` ツールのみを渡し、`packages/core/tools/catalog.ts` の `ToolCatalog`（`execute` と `tool_call` は除外、`tool_search` を含む）をプログラム内の `tools.*` として公開します。
+- **Scripting tool call（`packages/core/tools/execute.ts`）**：標準のモードではモデルに `execute` ツールのみを渡し、`packages/core/tools/catalog.ts` の `ToolCatalog`（`execute` と `tool_call` は除外、`tool_search` を含む）をプログラム内の `tools.*` として公開します。実験的機能の `direct_tools_enabled` を有効にすると、従来のツール定義を直接渡す呼び出しに戻ります。
   code mode はサーバー内サンドボックス（`packages/core/tools/js-sandbox.ts`）、stella はコンテナ内 `node`（`packages/core/code-execution/vm.ts`）と標準入出力チャネル（`packages/core/vm/channel.ts`）で実行します。

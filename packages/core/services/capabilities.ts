@@ -6,8 +6,9 @@ import {
   ASK_TOOL_ENABLED_KEY,
   appUiInSystemPrompt,
   askToolEnabled,
-  CODE_EXECUTION_ENABLED_KEY,
   codeExecutionEnabled,
+  DIRECT_TOOLS_ENABLED_KEY,
+  directToolsEnabled,
 } from "../shared/mod.ts";
 import type { ComputerUseService } from "./computer.ts";
 import type { SessionService } from "./sessions.ts";
@@ -73,15 +74,24 @@ export class Capabilities {
     return this.#deps.computer.hostForSession();
   }
 
+  /** Whether sessions use the scripting tool call (the standard mode). */
   isCodeExecutionEnabled(): boolean {
     return codeExecutionEnabled((key) => this.#deps.settings.get(key));
   }
 
-  setCodeExecutionEnabled(enabled: boolean): void {
+  /** Whether the experimental direct tool calling mode is on. */
+  isDirectToolsEnabled(): boolean {
+    return directToolsEnabled((key) => this.#deps.settings.get(key));
+  }
+
+  /** Switch the experimental direct tool calling mode. The tool set every
+   * session is built with changes, so the open sessions are rebuilt (a
+   * running one when its run ends). */
+  setDirectToolsEnabled(enabled: boolean): void {
     this.#deps.pool.applyChange(
       this.#deps.sessions.listEverySession(),
       () =>
-        this.#deps.settings.set(CODE_EXECUTION_ENABLED_KEY, enabled ? "1" : ""),
+        this.#deps.settings.set(DIRECT_TOOLS_ENABLED_KEY, enabled ? "1" : ""),
       "defer",
       { defer: (id) => this.#deps.sessions.deferRebuild(id) },
     );

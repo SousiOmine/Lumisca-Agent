@@ -122,6 +122,7 @@ async function openFileBackedCore(
   dir: string,
 ): Promise<{ core: LumiscaCore; workspaceId: string; sessionId: string }> {
   const core = openCore(join(dir, "lumisca.db"), join(dir, "settings.jsonc"));
+  core.capabilities.setDirectToolsEnabled(true);
   const faux = fauxProvider();
   core.models.models.setProvider(faux.provider);
   const workspaceDir = join(dir, "repo");

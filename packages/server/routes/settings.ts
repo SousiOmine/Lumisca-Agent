@@ -1,9 +1,9 @@
 import {
   APP_UI_IN_SYSTEM_PROMPT_KEY,
   ASK_TOOL_ENABLED_KEY,
-  CODE_EXECUTION_ENABLED_KEY,
   COMPUTER_USE_ENABLED_KEY,
   type CommandApproval,
+  DIRECT_TOOLS_ENABLED_KEY,
   type SavedPrompt,
 } from "@lumisca/core/shared";
 import { Hono } from "hono";
@@ -27,11 +27,11 @@ export interface SettingsApi {
    * (an idle one is rebuilt; a running one keeps its run and has its
    * discoverable tools reseeded in place). */
   setComputerUseEnabled(enabled: boolean): Promise<void>;
-  /** Enable or disable the scripting tool call. Not a plain setting write
-   * either: it replaces the tool set every session is built with, so the core
-   * rebuilds
-   * the open sessions (a running one when its run ends). */
-  setCodeExecutionEnabled(enabled: boolean): void;
+  /** Enable or disable the experimental direct tool calling mode. Not a
+   * plain setting write either: it replaces the tool set every session is
+   * built with, so the core rebuilds the open sessions (a running one when
+   * its run ends). */
+  setDirectToolsEnabled(enabled: boolean): void;
   /** Enable or disable the ask tool. Not a plain setting write either: the
    * tool set every session is built with changes, so the core rebuilds the
    * open sessions (a running one when its run ends). */
@@ -82,11 +82,11 @@ export function settingRoutes(core: SettingsApi): Hono {
       await core.setComputerUseEnabled(value === "1");
       return c.json({ ok: true });
     }
-    if (key === CODE_EXECUTION_ENABLED_KEY) {
+    if (key === DIRECT_TOOLS_ENABLED_KEY) {
       // A tool-set toggle: the open sessions follow it (see the method's
       // contract), so a plain write would leave every open conversation on
       // the old tool set until it was reopened.
-      core.setCodeExecutionEnabled(value === "1");
+      core.setDirectToolsEnabled(value === "1");
       return c.json({ ok: true });
     }
     if (key === ASK_TOOL_ENABLED_KEY) {

@@ -496,8 +496,8 @@ export function createApp(
       setUserSetting: (key, value) => core.settings.setUser(key, value),
       setComputerUseEnabled: (enabled) =>
         core.capabilities.setComputerUseEnabled(enabled),
-      setCodeExecutionEnabled: (enabled) =>
-        core.capabilities.setCodeExecutionEnabled(enabled),
+      setDirectToolsEnabled: (enabled) =>
+        core.capabilities.setDirectToolsEnabled(enabled),
       setAskToolEnabled: (enabled) =>
         core.capabilities.setAskToolEnabled(enabled),
       setAppUiInSystemPrompt: (enabled) =>

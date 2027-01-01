@@ -71,20 +71,29 @@ export const WEB_SEARCH_KEY = "web_search";
  * LumiscaCore.setComputerUseEnabled). */
 export const COMPUTER_USE_ENABLED_KEY = "computer_use_enabled";
 
-/** Settings-table key for the scripting tool call: the model is given ONE
- * tool that runs a JavaScript program, and reaches every other tool from
- * inside it
- * (`tools.<name>(args)`). "1" enables the mode; unset (or any other value) =
- * off, because it changes how every tool reaches the model and costs a turn
- * of latency on work that needs one call. */
-export const CODE_EXECUTION_ENABLED_KEY = "code_execution_enabled";
+/** Settings-table key for the experimental direct tool calling mode: the
+ * model is given the tool definitions themselves and calls them directly.
+ * "1" enables the legacy mode; unset (or any other value) = off, because
+ * the scripting tool call is the standard mode. */
+export const DIRECT_TOOLS_ENABLED_KEY = "direct_tools_enabled";
 
-/** Whether the scripting tool call is on. Follows the "1"-is-on convention
- * of the other flags; anything else, unset included, is off. */
+/** Whether the experimental direct tool calling mode is on. Follows the
+ * "1"-is-on convention of the other flags; anything else, unset included,
+ * is off. */
+export function directToolsEnabled(
+  read: (key: string) => string | undefined,
+): boolean {
+  return read(DIRECT_TOOLS_ENABLED_KEY) === "1";
+}
+
+/** Whether the scripting tool call is on. It is the standard mode, so it is
+ * on unless the experimental direct tool calling mode was switched on.
+ * Follows the "1"-is-on convention of the other flags; anything else, unset
+ * included, is off. */
 export function codeExecutionEnabled(
   read: (key: string) => string | undefined,
 ): boolean {
-  return read(CODE_EXECUTION_ENABLED_KEY) === "1";
+  return !directToolsEnabled(read);
 }
 
 /** Settings-table key for code mode's UI: the app menu offers the switch and

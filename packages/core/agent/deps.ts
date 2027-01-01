@@ -167,10 +167,11 @@ export interface AgentRuntime {
    * no browser tools. A getter so a backend attached after the pool was
    * built still reaches new agents. */
   browser?: () => BrowserBackend | undefined;
-  /** Whether the user turned the scripting tool call on (see
-   * CODE_EXECUTION_ENABLED_KEY). Read once per open: it decides the whole
-   * tool set of the agent, so the pool rebuilds the open sessions when the
-   * toggle changes (see SessionPool.applyAgentBuildChange). */
+  /** Whether the session uses the scripting tool call. It is the standard
+   * mode, so this is true unless the experimental direct tool calling mode
+   * is on (see DIRECT_TOOLS_ENABLED_KEY). Read once per open: it decides the
+   * whole tool set of the agent, so the pool rebuilds the open sessions when
+   * the toggle changes (see SessionPool.applyAgentBuildChange). */
   isCodeExecutionEnabled(): boolean;
   /** Whether the model is offered the ask tool (see ASK_TOOL_ENABLED_KEY).
    * Read once per open for the same reason: it is part of the tool set, and

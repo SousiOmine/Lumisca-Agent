@@ -723,30 +723,32 @@ test("computer use toggle goes through the capability path", async () => {
   }
 });
 
-test("the scripting tool call toggle goes through the tool-set path", async () => {
+test("the direct tool calling toggle goes through the tool-set path", async () => {
   const { core, server, base } = await setup();
   try {
     // A plain settings write would store the flag and leave every open
     // conversation on its old tool set; the core's answer is what proves the
-    // toggle reached setCodeExecutionEnabled (which rebuilds them).
-    const enable = await json(base, "/api/settings/code_execution_enabled", {
+    // toggle reached setDirectToolsEnabled (which rebuilds them).
+    const enable = await json(base, "/api/settings/direct_tools_enabled", {
       method: "PUT",
       body: JSON.stringify({ value: "1" }),
     });
     assertEquals(enable.status, 200);
-    assertEquals(core.capabilities.isCodeExecutionEnabled(), true);
+    assertEquals(core.capabilities.isDirectToolsEnabled(), true);
+    assertEquals(core.capabilities.isCodeExecutionEnabled(), false);
 
     const settings = (await (
       await fetch(`${base}/api/settings`)
     ).json()) as Record<string, string>;
-    assertEquals(settings["code_execution_enabled"], "1");
+    assertEquals(settings["direct_tools_enabled"], "1");
 
-    const disable = await json(base, "/api/settings/code_execution_enabled", {
+    const disable = await json(base, "/api/settings/direct_tools_enabled", {
       method: "PUT",
       body: JSON.stringify({ value: "" }),
     });
     assertEquals(disable.status, 200);
-    assertEquals(core.capabilities.isCodeExecutionEnabled(), false);
+    assertEquals(core.capabilities.isDirectToolsEnabled(), false);
+    assertEquals(core.capabilities.isCodeExecutionEnabled(), true);
   } finally {
     server.shutdown();
     core.close();

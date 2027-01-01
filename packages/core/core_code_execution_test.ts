@@ -1,6 +1,10 @@
 import { test } from "bun:test";
 import * as fsp from "node:fs/promises";
-import { fauxAssistantMessage, fauxToolCall } from "@lumisca/core";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  openInMemoryCore,
+} from "@lumisca/core";
 import { assert, assertEquals } from "@std/assert";
 import type { AgentMessage, LumiscaCore } from "./mod.ts";
 import {
@@ -28,11 +32,22 @@ function toolResultTexts(core: LumiscaCore, sessionId: string): string[] {
     .map((message) => toolText(message));
 }
 
-test("scripting tool call is off by default", async () => {
+test("scripting tool call is on by default, direct tool calls are experimental", async () => {
+  // The real settings default, without the test fixture's direct-tools
+  // override.
+  const plain = openInMemoryCore();
+  try {
+    assertEquals(plain.capabilities.isCodeExecutionEnabled(), true);
+    assertEquals(plain.capabilities.isDirectToolsEnabled(), false);
+  } finally {
+    await plain.close();
+  }
   const { core, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
-    assertEquals(core.capabilities.isCodeExecutionEnabled(), false);
+    assertEquals(core.capabilities.isCodeExecutionEnabled(), true);
+    assertEquals(core.capabilities.isDirectToolsEnabled(), false);
     const session = await core.services.sessions.createSession({
       workspaceId: ws.id,
       modelProvider: providerId,
@@ -41,8 +56,17 @@ test("scripting tool call is off by default", async () => {
     const names = core.services.sessions
       .getAgent(session.id)!
       .agent.state.tools.map((tool) => tool.name);
-    assert(names.includes(TOOL_READ), names.join(","));
-    assertEquals(names.includes(TOOL_EXECUTE), false);
+    assertEquals(names, [TOOL_EXECUTE]);
+
+    // Switching the experimental mode on gives the session the old tool
+    // definitions back.
+    core.capabilities.setDirectToolsEnabled(true);
+    const direct = core.services.sessions
+      .getAgent(session.id)!
+      .agent.state.tools.map((tool) => tool.name);
+    assert(direct.includes(TOOL_READ), direct.join(","));
+    assertEquals(direct.includes(TOOL_EXECUTE), false);
+    assertEquals(core.capabilities.isCodeExecutionEnabled(), false);
   } finally {
     await core.close();
     await removeDirRetry(root);
@@ -51,9 +75,9 @@ test("scripting tool call is off by default", async () => {
 
 test("scripting tool call: the model is given execute and nothing else", async () => {
   const { core, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
-    core.capabilities.setCodeExecutionEnabled(true);
     const session = await core.services.sessions.createSession({
       workspaceId: ws.id,
       modelProvider: providerId,
@@ -74,10 +98,10 @@ test("scripting tool call: the model is given execute and nothing else", async (
 
 test("scripting tool call: a program runs the session's real tools", async () => {
   const { core, faux, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
     await fsp.writeFile(`${root}/hello.txt`, "scripting tool call works");
-    core.capabilities.setCodeExecutionEnabled(true);
     const session = await core.services.sessions.createSession({
       workspaceId: ws.id,
       modelProvider: providerId,
@@ -114,9 +138,9 @@ test("scripting tool call: a program runs the session's real tools", async () =>
 
 test("scripting tool call: the system prompt declares the initial tools", async () => {
   const { core, faux, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
-    core.capabilities.setCodeExecutionEnabled(true);
     const session = await core.services.sessions.createSession({
       workspaceId: ws.id,
       modelProvider: providerId,
@@ -156,6 +180,7 @@ test("scripting tool call: the system prompt declares the initial tools", async 
 
 test("scripting tool call: the toggle rebuilds an open session", async () => {
   const { core, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
     const session = await core.services.sessions.createSession({
@@ -166,23 +191,21 @@ test("scripting tool call: the toggle rebuilds an open session", async () => {
     const before = core.services.sessions
       .getAgent(session.id)!
       .agent.state.tools.map((tool) => tool.name);
-    assert(before.includes(TOOL_BASH), before.join(","));
+    assertEquals(before, [TOOL_EXECUTE]);
 
-    core.capabilities.setCodeExecutionEnabled(true);
-    assertEquals(
-      core.services.sessions
-        .getAgent(session.id)!
-        .agent.state.tools.map((tool) => tool.name),
-      [TOOL_EXECUTE],
-    );
+    core.capabilities.setDirectToolsEnabled(true);
+    const direct = core.services.sessions
+      .getAgent(session.id)!
+      .agent.state.tools.map((tool) => tool.name);
+    assert(direct.includes(TOOL_BASH), direct.join(","));
+    assertEquals(direct.includes(TOOL_EXECUTE), false);
 
-    core.capabilities.setCodeExecutionEnabled(false);
+    core.capabilities.setDirectToolsEnabled(false);
     const after = core.services.sessions
       .getAgent(session.id)!
       .agent.state.tools.map((tool) => tool.name);
-    assert(after.includes(TOOL_BASH), after.join(","));
-    assertEquals(after.includes(TOOL_EXECUTE), false);
-    assertEquals(core.capabilities.isCodeExecutionEnabled(), false);
+    assertEquals(after, [TOOL_EXECUTE]);
+    assertEquals(core.capabilities.isCodeExecutionEnabled(), true);
   } finally {
     await core.close();
     await removeDirRetry(root);
@@ -190,9 +213,9 @@ test("scripting tool call: the toggle rebuilds an open session", async () => {
 });
 test("scripting tool call: the store survives closing and reopening the session", async () => {
   const { core, faux, providerId, modelId } = setup();
+  core.capabilities.setDirectToolsEnabled(false);
   const { ws, root } = await makeWorkspace(core);
   try {
-    core.capabilities.setCodeExecutionEnabled(true);
     const session = await core.services.sessions.createSession({
       workspaceId: ws.id,
       modelProvider: providerId,

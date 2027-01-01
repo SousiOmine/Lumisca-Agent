@@ -157,6 +157,9 @@ export function forTestingCore(
     env,
     ...(stellaRun !== undefined ? { stellaRun } : {}),
   });
+  // Most tests are written for the legacy direct-tool mode; the fixture
+  // opts into it, and tests of the scripting default clear it explicitly.
+  core.capabilities.setDirectToolsEnabled(true);
   for (const provider of extraProviders) {
     core.models.models.setProvider(provider);
   }

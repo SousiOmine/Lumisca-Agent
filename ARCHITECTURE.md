@@ -90,7 +90,7 @@ Lumisca code と Lumisca の違いを「どこでファイルとコマンドを�
 
 ### Scripting tool call（`execute`）
 
-実験的機能の `code_execution_enabled` を有効にすると、モデルに渡すツールを `execute`（`tools/execute.ts`）1 つに集約します。
+標準のモードでは、モデルに渡すツールを `execute`（`tools/execute.ts`）1 つに集約します。実験的機能の `direct_tools_enabled` を有効にすると、従来どおりツール定義を直接渡して呼び出してもらう方式に戻ります。
 プリロード済みツールとオンデマンドレジストリの双方を `tools/catalog.ts` の `ToolCatalog` が単一の `tools.*` 名前空間として公開し、プリロード分の TypeScript 型宣言（上限 12,000 文字、`tools/sdk.ts`）をシステムプロンプト末尾に付加します。
 
 - **隔離された実行環境**：code mode ではサーバー内の JS サンドボックス（`tools/js-sandbox.ts`）、stella ではコンテナ内の `node`（`packages/core/code-execution/vm.ts`）でスクリプトを走らせます。
