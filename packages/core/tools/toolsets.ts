@@ -263,6 +263,10 @@ export function createStellaTools(options: {
    * tool is not built (a caller without a message store has nothing to
    * search). */
   history?: Tool;
+  /** The memory tools (`memory_search` / `get` / `add` / `update` /
+   * `forget`): the agent's notes across conversations. Preloaded for the
+   * main agent only. Omitted → no memory tools. */
+  memory?: Tool[];
   /** The todo hub backing the `todo` tool (see ToolFactoryOptions.todo).
    * Omitted → the tool is not built. There is no progress panel in this
    * mode, so the tool's description does not promise one. */
@@ -302,6 +306,7 @@ export function createStellaTools(options: {
       ? createSendChatTool({ files, ...options.sendChat })
       : undefined,
     options.history,
+    options.memory,
     options.todo !== undefined
       ? createTodoTool(options.todo, { panel: false })
       : undefined,

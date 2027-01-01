@@ -3139,8 +3139,8 @@ test("stella memory: a memory added to the store appears in MEMORY.md on the nex
   }
 });
 
-test("stella memory: the memory tools are discoverable but not preloaded", async () => {
-  const { faux, core, session } = await stellaConversation("Memorist");
+test("stella memory: the memory tools are preloaded for the main agent", async () => {
+  const { core, session } = await stellaConversation("Memorist");
   try {
     const preloaded = core.services.sessions.getAgent(session.id)!.toolNames;
     for (const name of [
@@ -3150,22 +3150,7 @@ test("stella memory: the memory tools are discoverable but not preloaded", async
       "memory_update",
       "memory_forget",
     ]) {
-      assertEquals(preloaded.includes(name), false, name + " is preloaded");
-    }
-    faux.setResponses([
-      fauxAssistantMessage([fauxToolCall("tool_search", { query: "memory" })], {
-        stopReason: "toolUse",
-      }),
-      fauxAssistantMessage("Found them."),
-    ]);
-    await promptSession(core, session.id, "Find the memory tools.");
-    const result = core.services.sessions
-      .getAgent(session.id)!
-      .messages.find((message) => message.role === "toolResult");
-    assert(result !== undefined, "the search produced no result");
-    const text = JSON.stringify(result);
-    for (const name of ["memory_search", "memory_get", "memory_add"]) {
-      assert(text.includes(name), name + " missing from " + text);
+      assertEquals(preloaded.includes(name), true, name + " is not preloaded");
     }
   } finally {
     await core.close();

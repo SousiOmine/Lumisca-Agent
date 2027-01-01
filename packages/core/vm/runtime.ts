@@ -77,6 +77,6 @@ export interface StellaRuntime {
   identityTool: Tool;
   /** The memory tools (`memory_search` / `get` / `add` / `update` /
    * `forget`): the agent's notes across conversations, in the app's
-   * database. Discoverable through tool_search, not preloaded. */
+   * database. Preloaded for the main agent, not handed to sub-agents. */
   memoryTools: Tool[];
 }

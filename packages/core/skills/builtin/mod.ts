@@ -89,9 +89,9 @@ export function builtinSkills(context: BuiltinContext): SkillDef[] {
     // them the default over reading coordinates off a picture.
     ...(context.stella === true ? [desktopAppsSkill()] : []),
     ...(context.stella === true ? [agentCreateSkill(), identitySkill()] : []),
-    // The memory tools are discoverable and main-only for the same reason as
-    // identity: each agent has its own store, and a sub-agent must not edit
-    // its parent's.
+    // The memory tools are preloaded for the main agent only, for the same
+    // reason as identity: each agent has its own store, and a sub-agent must
+    // not edit its parent's.
     ...(context.stella === true ? [memorySkill()] : []),
     // The routines belong to an agent's conversation, and the tools that
     // create them are discoverable — this is the only thing that tells the

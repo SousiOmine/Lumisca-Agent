@@ -2,10 +2,10 @@
  * The memory tools: a stella agent's own notes across conversations, held in
  * the app's database (see memory/agent-memories.ts).
  *
- * They are main-only and discoverable through `tool_search` (the built-in
- * `memory` skill tells the agent they exist), because a memory belongs to the
- * agent's conversation, not to one run, and a sub-agent must not edit its
- * parent's store.
+ * They are preloaded for the main agent only (the built-in `memory` skill
+ * explains when to use them), because a memory belongs to the agent's
+ * conversation, not to one run, and a sub-agent must not edit its parent's
+ * store.
  *
  * MEMORY.md in the agent's folder is the generated index; the tools rewrite
  * it after every change, and a conversation open refreshes it from the

@@ -4,11 +4,11 @@ import type { SkillDef } from "../discover.ts";
  * The built-in "memory" skill: the agent's notes across conversations, kept
  * in the app's database and indexed in MEMORY.md.
  *
- * The memory tools are discoverable rather than preloaded (they are main-only,
- * like identity): this guide is what tells the agent they exist. The tools'
- * own descriptions carry their contracts; what this skill adds is when a
- * memory is worth saving, what does not belong in one, and how the automatic
- * forgetting works.
+ * The memory tools are preloaded for the main agent only, like identity: a
+ * sub-agent must not edit its parent's store. The tools' own descriptions
+ * carry their contracts; what this skill adds is when a memory is worth
+ * saving, what does not belong in one, and how the automatic forgetting
+ * works.
  */
 
 const SKILL_MD = `# Your memory
@@ -19,8 +19,7 @@ memories themselves live in the app's memory store. Do not edit MEMORY.md
 by hand — the memory tools rewrite it from the store, and a conversation
 open refreshes it.
 
-The tools are not preloaded. Find them with tool_search (query "memory")
-and call them with tool_call:
+The memory tools are preloaded:
 
 - memory_search with a query searches descriptions and text. Omit the query
   to list every active memory (the same index as MEMORY.md).
@@ -73,7 +72,8 @@ export function memorySkill(): SkillDef {
     description:
       "Use this skill when you should remember something for later runs or " +
       "recall what an earlier run saved. MEMORY.md is the generated index; " +
-      "the memory tools are not preloaded, so find them with tool_search.",
+      "the preloaded memory tools search, read, save, update and forget its " +
+      "entries.",
     source: "builtin",
     read: (relativePath) => {
       if (relativePath !== undefined) {

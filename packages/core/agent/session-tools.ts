@@ -34,11 +34,6 @@ import {
   TOOL_CALL,
   TOOL_EXECUTE,
   TOOL_IDENTITY,
-  TOOL_MEMORY_ADD,
-  TOOL_MEMORY_FORGET,
-  TOOL_MEMORY_GET,
-  TOOL_MEMORY_SEARCH,
-  TOOL_MEMORY_UPDATE,
   TOOL_ROUTINE_CREATE,
   TOOL_ROUTINE_DELETE,
   TOOL_ROUTINE_LIST,
@@ -81,16 +76,6 @@ const ROUTINE_TOOL_NAMES = [
  * (discoverable, main-only): removed from every session that is not
  * stella's, added to that session's main registry when it is. */
 const STELLA_AGENT_TOOL_NAMES = [TOOL_IDENTITY, TOOL_AGENT_CREATE];
-
-/** Names of the memory tools: the agent's own store, so main-only and
- * discoverable like the identity tools. */
-const MEMORY_TOOL_NAMES = [
-  TOOL_MEMORY_SEARCH,
-  TOOL_MEMORY_GET,
-  TOOL_MEMORY_ADD,
-  TOOL_MEMORY_UPDATE,
-  TOOL_MEMORY_FORGET,
-];
 
 /** Names of the environment-variable tool (discoverable, main-only): the
  * value it asks for belongs to the machine, and a sub-agent cannot put a
@@ -152,6 +137,7 @@ export function buildSessionTools(
         sessionId: session.id,
       },
       history: stella.historyTool,
+      memory: stella.memoryTools,
       todo: hubs.todo,
       task: hubs.tasks,
       // Long builds and dev servers are the machine's work too: the
@@ -312,7 +298,6 @@ export function seedDiscoverableTools(
   registries.main.removeTools(ROUTINE_TOOL_NAMES);
   registries.main.removeTools(STELLA_AGENT_TOOL_NAMES);
   registries.main.removeTools(VM_ENV_TOOL_NAMES);
-  registries.main.removeTools(MEMORY_TOOL_NAMES);
   // Asking the user for a folder, and ending a loan: stella's, main-only
   // and discoverable (the built-in `folder-share` skill is what tells the
   // agent they exist). The grants are read per call, so a loan made while
@@ -332,7 +317,6 @@ export function seedDiscoverableTools(
       where.stella.identityTool,
       where.stella.agentTool,
       where.stella.envTool,
-      ...where.stella.memoryTools,
     ]);
   }
 }
