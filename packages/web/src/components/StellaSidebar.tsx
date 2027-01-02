@@ -464,6 +464,11 @@ export function StellaSidebar({
            * the conversation). */}
           <span className="stella-agent-head">
             <span className="stella-agent-label">{agent.name}</span>
+            {agent.isPrimary && (
+              <span className="stella-agent-primary">
+                {t("chat.stella.agents.primary")}
+              </span>
+            )}
             {agent.preview !== null && (
               <time
                 className="stella-agent-time"
@@ -478,21 +483,10 @@ export function StellaSidebar({
            * the one thing the reader was looking at. A fresh agent
            * has said nothing, so its row is one line, exactly like a
            * message app's row for someone you have not talked to
-           * yet. The primary badge leads this line rather than
-           * sharing the name's: the list is narrow, and beside the
-           * name the badge cut short names ("Aide" became "Ai…"). */}
-          {(agent.preview !== null || agent.isPrimary) && (
+           * yet. */}
+          {agent.preview !== null && (
             <span className="stella-agent-meta">
-              {agent.isPrimary && (
-                <span className="stella-agent-primary">
-                  {t("chat.stella.agents.primary")}
-                </span>
-              )}
-              {agent.preview !== null && (
-                <span className="stella-agent-preview">
-                  {previewTextOf(agent.preview, t)}
-                </span>
-              )}
+              {previewTextOf(agent.preview, t)}
             </span>
           )}
         </span>

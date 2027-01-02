@@ -327,7 +327,7 @@
 /* The name is what truncates: the avatar keeps its circle, the time keeps its
  * column, so a long name ends in an ellipsis instead of squeezing both. */
 .stella-agent-label {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -336,22 +336,19 @@
 
 .stella-agent-time {
   flex: none;
+  margin-left: auto;
   font-size: var(--type-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
 
-/* The primary badge leads the message line: it is a property of the agent,
- * not something the conversation said, and beside the name it took the width
- * the name needed. */
+/* The main agent's label trails its name in the faint text of the time
+ * column. A pill read like a status badge, and on the message line it cut the
+ * preview short. */
 .stella-agent-primary {
   flex: none;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  color: var(--text-dim);
   font-size: var(--type-xs);
-  line-height: 1.6;
+  color: var(--text-faint);
 }
 
 /* The message: one line, cut where the row ends. It is the faintest text of
@@ -359,15 +356,8 @@
  * the message is what they read once a row has their attention. */
 .stella-agent-meta {
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-size: var(--type-xs);
   color: var(--text-faint);
-}
-
-.stella-agent-preview {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

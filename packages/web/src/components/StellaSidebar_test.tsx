@@ -298,8 +298,8 @@ test("StellaSidebar: a created agent is in the list before it is opened", () => 
   assertEquals(body.includes("reloadAgents"), false);
 });
 
-test("StellaSidebar: the primary agent's row carries the primary badge", () => {
+test("StellaSidebar: the main agent's row carries the main label", () => {
   const html = render([{ ...agent("a1"), isPrimary: true }, agent("a2")]);
   assertStringIncludes(html, "stella-agent-primary");
-  assertStringIncludes(html, "プライマリ");
+  assertStringIncludes(html, "メイン");
 });
