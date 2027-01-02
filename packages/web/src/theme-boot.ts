@@ -10,5 +10,11 @@
 import { applyAccent, readStoredAccent } from "./accent.ts";
 import { applyTheme, readStoredTheme } from "./theme.ts";
 
+// The Windows shell marks the document when DWM paints the Mica backdrop, so
+// the stylesheet clears its opaque canvas before the first frame.
+if (globalThis.__LUMISCA_MICA__ === true) {
+  document.documentElement.dataset.mica = "true";
+}
+
 applyTheme(readStoredTheme());
 applyAccent(readStoredAccent());

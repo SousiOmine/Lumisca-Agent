@@ -120,6 +120,37 @@ test("window actions name the window the page is displayed in", async () => {
   }
 });
 
+test("window theme action carries the resolved scheme", async () => {
+  const bridge = "http://127.0.0.1:1/shell";
+  const originalBridge = globalThis.__LUMISCA_BRIDGE__;
+  const originalWindow = globalThis.__LUMISCA_WINDOW__;
+  const originalFetch = globalThis.fetch;
+  let requested: URL | undefined;
+  globalThis.__LUMISCA_BRIDGE__ = bridge;
+  globalThis.__LUMISCA_WINDOW__ = "main";
+  globalThis.fetch = (input: string | URL | Request) => {
+    requested = new URL(input instanceof Request ? input.url : String(input));
+    return Promise.resolve(
+      new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  };
+  try {
+    await windowApi.setTheme("dark");
+    assertEquals(requested?.pathname, "/shell/window/theme");
+    assertEquals(requested?.searchParams.get("scheme"), "dark");
+    assertEquals(requested?.searchParams.get("window"), "main");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalBridge === undefined) delete globalThis.__LUMISCA_BRIDGE__;
+    else globalThis.__LUMISCA_BRIDGE__ = originalBridge;
+    if (originalWindow === undefined) delete globalThis.__LUMISCA_WINDOW__;
+    else globalThis.__LUMISCA_WINDOW__ = originalWindow;
+  }
+});
+
 test("saveFile names the displayed server's file and the suggested name", async () => {
   const bridge = "http://127.0.0.1:1/shell";
   const originalBridge = globalThis.__LUMISCA_BRIDGE__;

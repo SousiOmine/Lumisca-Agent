@@ -13,6 +13,12 @@
 const BRIDGE = globalThis.__LUMISCA_BRIDGE__;
 const statusEl = document.getElementById("status");
 
+// DWM composes the native Mica backdrop behind the splash when the shell
+// reports it; the stylesheet then clears the opaque splash canvas.
+if (globalThis.__LUMISCA_MICA__ === true) {
+  document.documentElement.dataset.mica = "true";
+}
+
 // The window has no address bar, and the shell hands file drops to the page
 // (tauri.conf.json: dragDropEnabled is false, so the main window's HTML5 drag
 // and drop works). A file dropped on the splash would otherwise navigate the

@@ -55,6 +55,12 @@ base64 = "0.23"
 lumisca-browser-rpc = { path = "../../browser-rpc" }
 
 [target.'cfg(windows)'.dependencies]
+# Native Windows 11 Mica backdrop. Tauri already resolves this 0.8 line for
+# its window effects, so the direct dependency adds no second copy.
+window-vibrancy = "0.8"
+# OS build for the Mica support check. The floor matches window-vibrancy's
+# fallback attribute path (Windows 11 22000+).
+windows-version = "0.1"
 # Tracks the line tao/tauri/wry/webview2-com resolve to (0.62 today) and
 # must not be bumped on its own: their `HWND`/`windows-core` types cross
 # into our calls (Window::hwnd(), the CDP handler in browser_lab.rs), so a

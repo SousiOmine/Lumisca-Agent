@@ -27,6 +27,13 @@ body {
   overscroll-behavior: none;
 }
 
+/* Windows 11's native Mica backdrop sits behind the webview. Clear the page
+ * canvas only when the shell reports it; browsers and Windows 10 keep --bg. */
+html[data-mica],
+html[data-mica] body {
+  background: transparent;
+}
+
 body {
   color: var(--text);
   font-family: var(--ui);

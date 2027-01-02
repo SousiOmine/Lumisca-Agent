@@ -320,6 +320,12 @@
   background: var(--bg);
 }
 
+/* Native Mica remains visible between the snapshots; an opaque backdrop
+ * would flash the CSS canvas colour for the length of the transition. */
+html[data-mica]::view-transition {
+  background: transparent;
+}
+
 /* `normal`, not the user agent's `plus-lighter`: the two snapshots slide past
  * each other, and a lightening blend would brighten the band where they
  * overlap. */

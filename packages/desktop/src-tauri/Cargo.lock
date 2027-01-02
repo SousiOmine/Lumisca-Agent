@@ -2363,7 +2363,9 @@ dependencies = [
  "url",
  "webkit2gtk",
  "webview2-com",
+ "window-vibrancy",
  "windows",
+ "windows-version",
 ]
 
 [[package]]

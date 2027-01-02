@@ -131,6 +131,7 @@ pub(crate) fn handle_shell_action(
         "window/new" => main_window::new_window(app, &params),
         "window/state" => alerts::window_state(app),
         "window/focus" => alerts::focus(app, &params),
+        "window/theme" => main_window::theme(app, &params),
         "pick-folder" => main_window::pick_folder(app, &params),
         // One of the displayed server's files, saved where the user picks.
         "save-file" => save_file::save(app, &params),

@@ -2178,6 +2178,36 @@ test("html and body share the canvas background", async () => {
   );
 });
 
+test("native Mica clears the opaque canvas only under html[data-mica]", async () => {
+  const [base, layout, motion, boot] = await Promise.all([
+    fsp.readFile(new URL("./styles/base.css", import.meta.url), "utf8"),
+    fsp.readFile(new URL("./styles/layout.css", import.meta.url), "utf8"),
+    fsp.readFile(new URL("./styles/motion.css", import.meta.url), "utf8"),
+    fsp.readFile(new URL("./theme-boot.ts", import.meta.url), "utf8"),
+  ]);
+  assert(
+    /html\[data-mica\],\s*html\[data-mica\] body\s*\{[^}]*background:\s*transparent/.test(
+      base,
+    ),
+    "html and body must clear their canvas when the shell reports Mica",
+  );
+  assert(
+    /html\[data-mica\] \.app\s*\{[^}]*background:\s*transparent/.test(layout),
+    ".app must let DWM's Mica backdrop show through",
+  );
+  assert(
+    /html\[data-mica\]::view-transition\s*\{[^}]*background:\s*transparent/.test(
+      motion,
+    ),
+    "the view-transition backdrop must not flash the CSS canvas over Mica",
+  );
+  assert(
+    boot.includes("__LUMISCA_MICA__") &&
+      boot.includes('document.documentElement.dataset.mica = "true"'),
+    "the boot script must mark the document before the first frame",
+  );
+});
+
 test("agent avatars use perceptually uniform oklch lightness", async () => {
   const stella = await fsp.readFile(
     new URL("./styles/stella.css", import.meta.url),

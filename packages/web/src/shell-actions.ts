@@ -50,6 +50,8 @@ export const SHELL_ACTIONS = [
   "window/new",
   "window/state",
   "window/focus",
+  // Match the native Windows Mica backdrop to the app theme.
+  "window/theme",
   // The OS folder picker (a local workspace folder).
   "pick-folder",
   // One file the displayed server serves, saved where the user picks.

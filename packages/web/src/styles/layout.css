@@ -29,6 +29,13 @@
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
+/* The gradient above is the canvas for browsers and systems without native
+ * Mica. On Windows 11 DWM paints the canvas behind the transparent webview,
+ * so the root gives up its own paint while the faces stay opaque. */
+html[data-mica] .app {
+  background: transparent;
+}
+
 /* Everything below the title bar (update banner, chat, new-session
  * screen). */
 .app-body {

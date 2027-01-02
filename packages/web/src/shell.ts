@@ -59,6 +59,10 @@ declare global {
    * carry it so they reach the window that asked. Absent in a plain
    * browser. */
   var __LUMISCA_WINDOW__: string | undefined;
+  /** Whether DWM composes the native Windows 11 Mica backdrop behind this
+   * window, injected with the platform. The page clears its opaque canvas
+   * only when true, so browsers and Windows 10 keep the CSS fallback. */
+  var __LUMISCA_MICA__: boolean | undefined;
   /** Tauri's IPC, injected into every page of the desktop window. It is the
    * fallback road to the same shell actions when the loopback bridge cannot
    * be fetched (see `shellCall`). Absent in a plain browser. */
@@ -341,6 +345,9 @@ export const windowApi = {
    * `data-tauri-drag-region` path is unavailable; the bridge starts the
    * OS drag instead). */
   startDrag: () => shellCall("window/start-drag"),
+  /** Match the native Windows Mica backdrop to the colour scheme the page
+   * paints. */
+  setTheme: (scheme: "light" | "dark") => shellCall("window/theme", { scheme }),
 };
 
 /** Open another app window on the same server, at `route` (default: the

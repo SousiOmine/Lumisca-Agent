@@ -13,6 +13,50 @@ use crate::{AppState, LockRecover};
 
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 
+/// First Windows 11 build that window-vibrancy accepts for Mica (the
+/// undocumented attribute before 22523, the documented one after).
+#[cfg(any(windows, test))]
+const MICA_MIN_BUILD: u32 = 22_000;
+
+/// Whether this OS can composite the native Mica backdrop. False outside
+/// Windows and on Windows 10, where the page keeps its CSS canvas.
+pub(crate) fn mica_supported() -> bool {
+    #[cfg(windows)]
+    {
+        supports_mica(windows_version::OsVersion::current().build)
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+#[cfg(any(windows, test))]
+fn supports_mica(build: u32) -> bool {
+    build >= MICA_MIN_BUILD
+}
+
+/// Paint the native Mica backdrop in the app's resolved theme. Mica follows
+/// the immersive dark-mode flag, so the backdrop and the page must be
+/// switched together. No-op outside Windows and below Windows 11.
+pub(crate) fn apply_theme(window: &WebviewWindow, dark: bool) {
+    #[cfg(windows)]
+    {
+        if mica_supported() {
+            // Do not also call `window.set_theme`: that switches WebView2's
+            // preferred colour scheme too, so the page's `prefers-color-scheme`
+            // would stop following the OS and the "system" theme would be
+            // stuck on the last explicit choice. DWM's dark-mode attribute is
+            // all the backdrop needs.
+            if let Err(error) = window_vibrancy::apply_mica(window, Some(dark)) {
+                eprintln!("[lumisca] Mica backdrop not available: {error}");
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, dark);
+}
+
 /// Whether `label` names one of the app's own windows ("main" or "main-N"),
 /// not the browser lab or a window Tauri created for something else.
 pub(crate) fn is_app_window_label(label: &str) -> bool {
@@ -240,6 +284,7 @@ pub(crate) fn open_app_window(
     let window = builder
         .build()
         .map_err(|e| format!("ウインドウを作成できません: {e}"))?;
+    apply_theme(&window, false);
     if let Err(error) = window
         .navigate(url)
         .map_err(|e| format!("画面遷移に失敗しました: {e}"))
@@ -352,6 +397,12 @@ mod tests {
         assert!(!is_app_window_label("browser-lab"));
         assert!(!is_app_window_label("main-"));
         assert!(!is_app_window_label("main-x"));
+    }
+
+    #[test]
+    fn mica_needs_windows_11() {
+        assert!(!super::supports_mica(21_999));
+        assert!(super::supports_mica(22_000));
     }
 
     #[test]

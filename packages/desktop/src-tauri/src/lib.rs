@@ -379,6 +379,9 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
     if !script.is_empty() {
         builder = builder.initialization_script(script);
     }
-    builder.build()?;
+    let window = builder.build()?;
+    // The splash paints the light default; the page switches the backdrop to
+    // the stored theme as soon as it boots (see window::apply_theme).
+    window::apply_theme(&window, false);
     Ok(())
 }

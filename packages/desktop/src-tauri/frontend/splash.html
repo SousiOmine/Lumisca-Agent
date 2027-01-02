@@ -50,6 +50,16 @@
         border-bottom: 1px solid var(--border);
         user-select: none;
       }
+      /* Windows 11's native Mica backdrop replaces the splash canvas when
+         the shell reports it; DWM paints behind the transparent webview. */
+      html[data-mica],
+      html[data-mica] body {
+        background: transparent;
+      }
+      html[data-mica] .titlebar {
+        background: transparent;
+        border-bottom-color: transparent;
+      }
       .titlebar.titled {
         padding-left: 78px;
         background: transparent;

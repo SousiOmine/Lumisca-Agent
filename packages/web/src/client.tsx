@@ -13,6 +13,7 @@ import { installFileDropGuard } from "./drop-guard.ts";
 import { initLocale, t } from "./i18n.ts";
 import { registerServiceWorker } from "./pwa.ts";
 import type { InitialData } from "./types.ts";
+import { syncWindowTheme } from "./window-theme.ts";
 
 declare global {
   /** Initial data injected by the server bootstrap script
@@ -23,6 +24,9 @@ declare global {
 // The desktop shell's bundled UI receives the server's origin and token in
 // the launch URL. Adopt them before anything reads the API globals.
 adoptDesktopLaunch();
+// The native Mica backdrop starts light with the splash; switch it to the
+// stored theme before the first data request so the window does not flash.
+syncWindowTheme();
 
 /**
  * The last net under the app: a throw in a component's render unmounts the

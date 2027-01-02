@@ -7,6 +7,11 @@ import {
   storeTheme,
 } from "../theme.ts";
 import type { ThemeSetting } from "../types.ts";
+import { syncWindowTheme } from "../window-theme.ts";
+
+function paintTheme(theme: ThemeSetting): void {
+  syncWindowTheme(applyTheme(theme));
+}
 
 /**
  * Theme state for this client. The choice is stored in this browser profile
@@ -39,17 +44,17 @@ export function useTheme(): {
     // クロスフェードは掛けない。新旧のスナップショットが一致するなら
     // フェードはただの1拍の点滅になる。
     if (previous === null || resolveTheme(previous) === resolveTheme(theme)) {
-      applyTheme(theme);
+      paintTheme(theme);
     } else {
       // data-theme は全トークンの一括入替なので、View Transition の中で
       // 適用して画面全体をクロスフェードさせる。API のないブラウザでは
       // 従来どおり即時に変わる。
-      playScreenTransition("fade", () => applyTheme(theme));
+      playScreenTransition("fade", () => paintTheme(theme));
     }
     if (theme !== "system" || typeof matchMedia !== "function") return;
     const query = matchMedia("(prefers-color-scheme: dark)");
     const onChange = () =>
-      playScreenTransition("fade", () => applyTheme(theme));
+      playScreenTransition("fade", () => paintTheme(theme));
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, [theme]);

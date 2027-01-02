@@ -84,6 +84,25 @@ pub(super) fn start_drag(app: &AppHandle, params: &Params) -> BridgeReply {
     }
 }
 
+/// Match the native Mica backdrop to the scheme the page resolved (the
+/// reader's choice or the OS scheme while "system" is active).
+pub(super) fn theme(app: &AppHandle, params: &Params) -> BridgeReply {
+    let dark = match params.get("scheme").as_deref() {
+        Some("dark") => true,
+        Some("light") => false,
+        _ => {
+            return bridge_error(StatusCode::BAD_REQUEST, "scheme must be light or dark");
+        }
+    };
+    match target_window(app, params) {
+        Ok(window) => {
+            crate::window::apply_theme(&window, dark);
+            ok()
+        }
+        Err(reply) => reply,
+    }
+}
+
 /// Open another window on the displayed server, at `route` when it names one.
 pub(super) fn new_window(app: &AppHandle, params: &Params) -> BridgeReply {
     let Some((base, token)) = crate::share::displayed_endpoint(app) else {

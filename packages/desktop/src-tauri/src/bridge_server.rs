@@ -271,10 +271,11 @@ fn write_response(
 /// refused a call.
 pub(crate) fn main_window_initialization_script(origin: &str, window_label: &str) -> String {
     format!(
-        "window.__LUMISCA_BRIDGE__ = {}; window.__LUMISCA_PLATFORM__ = {}; window.__LUMISCA_WINDOW__ = {};",
+        "window.__LUMISCA_BRIDGE__ = {}; window.__LUMISCA_PLATFORM__ = {}; window.__LUMISCA_WINDOW__ = {}; window.__LUMISCA_MICA__ = {};",
         serde_json::to_string(&format!("{origin}/shell")).unwrap_or_default(),
         serde_json::to_string(platform_name()).unwrap_or_default(),
-        serde_json::to_string(window_label).unwrap_or_default()
+        serde_json::to_string(window_label).unwrap_or_default(),
+        crate::window::mica_supported()
     )
 }
 
@@ -333,5 +334,9 @@ mod tests {
             platform_name()
         )));
         assert!(script.contains(r#"window.__LUMISCA_WINDOW__ = "main";"#));
+        assert!(script.contains(&format!(
+            "window.__LUMISCA_MICA__ = {};",
+            crate::window::mica_supported()
+        )));
     }
 }
