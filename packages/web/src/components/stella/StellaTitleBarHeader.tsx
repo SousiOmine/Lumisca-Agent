@@ -5,7 +5,9 @@ import {
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
   IconSearch,
+  IconX,
 } from "@tabler/icons-preact";
+import { useEffect, useRef } from "preact/hooks";
 import { useT } from "../../i18n.ts";
 import type { StellaAgentSummary } from "../../types.ts";
 import { AgentAvatar } from "./AgentAvatar.tsx";
@@ -32,9 +34,10 @@ export interface StellaTitleBarHeaderProps {
    * to a screen reader, and the toggle is the only control that reports the
    * pane's state. */
   screenOpen: boolean;
-  /** Toggle in-conversation search (present while an agent is open). */
-  onToggleSearch?: () => void;
-  searchOpen?: boolean;
+  /** The conversation search query. The field is drawn while the caller
+   * supplies `onSearchQueryChange`, i.e. while an agent is open. */
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
 }
 
 /**
@@ -68,13 +71,37 @@ export function StellaTitleBarHeader({
   onEditAgent,
   onToggleScreen,
   screenOpen,
-  onToggleSearch,
-  searchOpen = false,
+  searchQuery = "",
+  onSearchQueryChange,
 }: StellaTitleBarHeaderProps) {
   const t = useT();
+  const searchInput = useRef<HTMLInputElement>(null);
   // The caller decides: the panel is the conversation's information, and it
   // has something to say with the machine still starting (a lent folder).
   const showToggle = onToggleScreen !== undefined;
+
+  // Ctrl/Cmd+K and Ctrl/Cmd+F put the caret in the title bar's search field.
+  // The field stays mounted while a conversation is open, so search needs no
+  // second input inside the results panel.
+  useEffect(() => {
+    if (onSearchQueryChange === undefined) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key !== "k" && key !== "f") return;
+      const input = searchInput.current;
+      // The phone layout hides the field; do not capture the shortcut when
+      // there is no visible field to focus.
+      if (input === null || input.offsetParent === null) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, [onSearchQueryChange]);
 
   return (
     <div className="stella-titlebar">
@@ -142,21 +169,62 @@ export function StellaTitleBarHeader({
           </>
         )}
       </div>
-      {onToggleSearch !== undefined && (
-        <button
-          type="button"
-          className={`stella-search-toggle${searchOpen ? " on" : ""}`}
-          onClick={onToggleSearch}
-          aria-pressed={searchOpen}
-          title={t("chat.stella.search.open")}
-          aria-label={t("chat.stella.search.open")}
+      {onSearchQueryChange !== undefined && (
+        <div
+          className="stella-search-box"
+          onMouseDown={(event) => {
+            const target = event.target as HTMLElement;
+            if (
+              target === searchInput.current ||
+              target.closest("button") !== null
+            ) {
+              return;
+            }
+            event.preventDefault();
+            searchInput.current?.focus();
+          }}
         >
-          <IconSearch size={16} />
-          <span className="stella-search-toggle-label">
-            {t("chat.stella.search.placeholder")}
-          </span>
-          <kbd className="stella-search-toggle-kbd">Ctrl K</kbd>
-        </button>
+          <IconSearch
+            size={16}
+            className="stella-search-icon"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInput}
+            type="search"
+            className="stella-search-input"
+            value={searchQuery}
+            placeholder={t("chat.stella.search.placeholder")}
+            aria-label={t("chat.stella.search.open")}
+            onInput={(event) =>
+              onSearchQueryChange(
+                (event.currentTarget as HTMLInputElement).value,
+              )
+            }
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              if (searchQuery !== "") onSearchQueryChange("");
+              event.currentTarget.blur();
+            }}
+          />
+          {searchQuery !== "" ? (
+            <button
+              type="button"
+              className="icon-btn stella-search-clear"
+              onClick={() => {
+                onSearchQueryChange("");
+                searchInput.current?.focus();
+              }}
+              title={t("chat.stella.search.clear")}
+              aria-label={t("chat.stella.search.clear")}
+            >
+              <IconX size={14} />
+            </button>
+          ) : (
+            <kbd className="stella-search-kbd">Ctrl K</kbd>
+          )}
+        </div>
       )}
       <div className="stella-titlebar-end">
         {showToggle && (

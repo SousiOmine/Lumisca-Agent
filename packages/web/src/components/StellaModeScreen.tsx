@@ -66,8 +66,9 @@ export interface StellaModeScreenProps {
   onScreenOpenChange: (open: boolean) => void;
   /** Whether the desktop agent sidebar is collapsed while reading a conversation. */
   sidebarCollapsed?: boolean;
-  searchOpen?: boolean;
-  onSearchOpenChange?: (open: boolean) => void;
+  /** The title bar's search query, owned by the App. Non-empty means the
+   * results panel is open above the conversation. */
+  searchQuery?: string;
 }
 
 export function StellaModeScreen({
@@ -87,8 +88,7 @@ export function StellaModeScreen({
   screenOpen,
   onScreenOpenChange,
   sidebarCollapsed = false,
-  searchOpen,
-  onSearchOpenChange,
+  searchQuery = "",
 }: StellaModeScreenProps) {
   const conversation = stella.conversation;
   const conversationOpen = stella.activeAgentId !== null;
@@ -144,8 +144,7 @@ export function StellaModeScreen({
         status={status}
         screenOpen={screenOpen}
         onScreenOpenChange={onScreenOpenChange}
-        searchOpen={searchOpen}
-        onSearchOpenChange={onSearchOpenChange}
+        searchQuery={searchQuery}
         input={input}
         onInputChange={onInputChange}
         images={images}

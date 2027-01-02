@@ -631,12 +631,12 @@ export const chat = {
     en: "Checking files…",
   },
   "chat.stella.search.open": { ja: "会話を検索", en: "Search conversation" },
-  /** The search field's placeholder, shared by the title bar's search button
-   * and the in-conversation search input. */
+  /** The title bar search field's placeholder. */
   "chat.stella.search.placeholder": {
     ja: "検索",
     en: "Search",
   },
+  "chat.stella.search.clear": { ja: "検索をクリア", en: "Clear search" },
   "chat.stella.search.empty": {
     ja: "一致するメッセージがありません",
     en: "No matching messages",

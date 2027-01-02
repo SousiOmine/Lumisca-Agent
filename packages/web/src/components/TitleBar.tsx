@@ -106,11 +106,12 @@ export function TitleBar({
   // swaps the glyph.
   const maximized = state?.maximized === true;
 
-  /** Tabs, the app menu, the connection picker (their popovers extend below
-   * the strip) and the window buttons must stay clickable, not drag. */
+  /** Tabs, the search field, the app menu, the connection picker (their
+   * popovers extend below the strip) and the window buttons must stay
+   * clickable, not drag. */
   const isInteractive = (e: MouseEvent<HTMLDivElement>) =>
     (e.target as HTMLElement).closest(
-      "button, .tab, .app-menu, .connection-picker",
+      "button, input, .stella-search-box, .tab, .app-menu, .connection-picker",
     ) !== null;
 
   /** Where the second press of a macOS double click landed. The first press

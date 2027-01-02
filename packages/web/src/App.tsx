@@ -379,12 +379,12 @@ export function App({ initialData }: AppProps): ReactElement {
       return next;
     });
   }, []);
-  const [stellaSearchOpen, setStellaSearchOpen] = useState(false);
+  const [stellaSearchQuery, setStellaSearchQuery] = useState("");
   const [editingStellaAgent, setEditingStellaAgent] = useState(false);
   const [creatingStellaAgent, setCreatingStellaAgent] = useState(false);
   useEffect(() => {
-    setStellaSearchOpen(false);
-  }, [stellaAgentId]);
+    setStellaSearchQuery("");
+  }, [stellaAgentId, stellaActive]);
   const stellaHandedOver =
     stella.conversation?.handover !== null &&
     stella.conversation?.handover !== undefined;
@@ -421,11 +421,11 @@ export function App({ initialData }: AppProps): ReactElement {
             ? () => setStellaScreenOpen((open) => !open)
             : undefined,
         screenOpen: stellaScreenOpen,
-        onToggleSearch:
+        searchQuery: stellaSearchQuery,
+        onSearchQueryChange:
           stellaAgentId !== null && stellaAgent !== undefined
-            ? () => setStellaSearchOpen((open) => !open)
+            ? setStellaSearchQuery
             : undefined,
-        searchOpen: stellaSearchOpen,
         onCreateAgent: () => setCreatingStellaAgent(true),
       }
     : {
@@ -566,8 +566,7 @@ export function App({ initialData }: AppProps): ReactElement {
             screenOpen={stellaScreenOpen}
             onScreenOpenChange={setStellaScreenOpen}
             sidebarCollapsed={stellaSidebarCollapsed}
-            searchOpen={stellaSearchOpen}
-            onSearchOpenChange={setStellaSearchOpen}
+            searchQuery={stellaSearchQuery}
           />
         ) : (
           // One pane per open tab, all of them mounted: the tab the address

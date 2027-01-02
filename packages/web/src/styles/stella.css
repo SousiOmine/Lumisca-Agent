@@ -1049,48 +1049,79 @@
  * what it reports is whether the pane is on screen, which has to be visible
  * from the button alone (the pane can be off-screen past the fold on a narrow
  * window). */
-/* The search field in the middle of the title bar. It is a button, not an
- * input: pressing it opens the conversation's search panel, where the
- * typing happens. The shape is a Fluent search box — a white field with a
- * hairline border, the magnifier, the placeholder and the shortcut hint on
- * the right. Below the compact width the title bar is too narrow for it and
- * the 900px block hides it. */
-.stella-search-toggle {
+/* The conversation search field in the middle of the title bar. It is the
+ * real input: typing filters the open conversation through the results panel
+ * below the bar, so opening search never moves the caret into a second field.
+ * The shape is a Fluent search box — a white field with a hairline border, the
+ * magnifier, the placeholder and the shortcut hint on the right. */
+.stella-search-box {
   flex: 0 1 388px;
   min-width: 0;
   height: 32px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
+  padding: 0 6px 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text-faint);
-  font: inherit;
-  font-size: var(--type-sm);
   box-shadow: var(--shadow-2);
-  cursor: pointer;
   transition:
     background-color var(--lum-dur-fast) var(--lum-ease-out),
     border-color var(--lum-dur-fast) var(--lum-ease-out),
+    box-shadow var(--lum-dur-fast) var(--lum-ease-out),
     color var(--lum-dur-fast) var(--lum-ease-out);
 }
 
-.stella-search-toggle > svg {
-  flex: none;
+.stella-search-box:hover {
+  background: var(--surface-2);
 }
 
-.stella-search-toggle-label {
+.stella-search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-2);
+  color: var(--text-dim);
+}
+
+.stella-search-icon {
+  flex: none;
+  color: inherit;
+}
+
+.stella-search-input {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-sm);
+  box-shadow: none;
 }
 
-.stella-search-toggle-kbd {
+.stella-search-input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.stella-search-input:focus-visible {
+  outline: none;
+}
+
+/* The box draws the focus ring; WebKit would otherwise add a native clear
+ * control beside the one the title bar draws. */
+.stella-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.stella-search-kbd {
   flex: none;
   padding: 1px 5px;
   border: 1px solid var(--border);
@@ -1102,19 +1133,12 @@
   line-height: 1.4;
 }
 
-.stella-search-toggle:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.stella-search-toggle.on {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.stella-search-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.stella-search-clear {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+  color: var(--text-faint);
 }
 
 .stella-sidebar-toggle {
@@ -1413,48 +1437,26 @@
   animation: lum-slide-down var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
-.stella-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.stella-search-status {
   max-width: 880px;
   margin: 0 auto;
-  padding: 8px 16px;
-}
-
-.stella-search-icon {
-  flex: none;
-  color: var(--text-faint);
-}
-
-.stella-search-input {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: var(--type-sm);
-}
-
-.stella-search-count {
-  flex: none;
+  padding: 10px 16px 4px;
   font-size: var(--type-xs);
   color: var(--text-faint);
+  text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.stella-search-close {
-  flex: none;
-  width: 28px;
-  height: 28px;
 }
 
 .stella-search-note {
   max-width: 880px;
   margin: 0 auto;
-  padding: 0 16px 12px;
+  padding: 4px 16px 12px;
   font-size: var(--type-xs);
   color: var(--text-dim);
+}
+
+.stella-search-note:first-child {
+  padding-top: 12px;
 }
 
 .stella-search-results {
@@ -2123,8 +2125,9 @@
     padding: 0 16px;
   }
 
-  /* The title bar is too narrow for the search field here: the left group
-   * takes what it needs and the right toggle stays at the far edge. */
+  /* The title bar is too narrow for the full-width search field here. The
+   * field stays in the bar at a compact width, without its shortcut hint,
+   * while the left group keeps its natural width. */
   .stella-titlebar-start {
     flex: 1 1 auto;
   }
@@ -2133,7 +2136,12 @@
     flex: 0 0 auto;
   }
 
-  .stella-search-toggle {
+  .stella-search-box {
+    flex: 1 1 160px;
+    max-width: 260px;
+  }
+
+  .stella-search-kbd {
     display: none;
   }
 
@@ -2510,6 +2518,12 @@
    * so the strip's content starts at that 10 to stay on the list's row edge. */
   .stella-titlebar {
     padding: 0 12px;
+  }
+
+  /* On a phone the title bar has no room for the search field; the
+   * conversation itself is a screen of its own. */
+  .stella-search-box {
+    display: none;
   }
 
   .stella-agent-name {

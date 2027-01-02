@@ -44,6 +44,7 @@ function render(
     loading?: boolean;
     /** The reader's choice for the screen pane (see StellaViewProps). */
     screenOpen?: boolean;
+    searchQuery?: string;
   } = {},
 ): string {
   initLocale("ja");
@@ -59,6 +60,7 @@ function render(
       status: overrides.status ?? status(),
       screenOpen: overrides.screenOpen ?? false,
       onScreenOpenChange: () => {},
+      searchQuery: overrides.searchQuery ?? "",
       input: "",
       onInputChange: () => {},
       loading: overrides.loading ?? false,
@@ -111,6 +113,19 @@ test("StellaView: the pane is the conversation's information", () => {
     }),
     "stella-pane",
   );
+});
+
+test("StellaView: the search panel has no input of its own", () => {
+  // The title bar's field is the only search input. The panel under the title
+  // bar only carries status and hits; a second field here left the title-bar
+  // box looking like a dummy control.
+  assertEquals(render().includes("stella-search-panel"), false);
+  const html = render({ searchQuery: "hello" });
+  assertStringIncludes(html, "stella-search-panel");
+  assertStringIncludes(html, "stella-search-status");
+  assertEquals(html.includes("stella-search-input"), false);
+  assertEquals(html.includes("stella-search-bar"), false);
+  assertEquals(html.includes("stella-search-close"), false);
 });
 
 test("StellaView: the panel is named without a title row", () => {

@@ -28,8 +28,8 @@ function render(
     onEditAgent?: () => void;
     onToggleScreen?: () => void;
     screenOpen?: boolean;
-    onToggleSearch?: () => void;
-    searchOpen?: boolean;
+    searchQuery?: string;
+    onSearchQueryChange?: (query: string) => void;
   } = {},
 ): string {
   initLocale("ja");
@@ -48,12 +48,10 @@ function render(
         ? {}
         : { onToggleScreen: overrides.onToggleScreen }),
       screenOpen: overrides.screenOpen ?? false,
-      ...(overrides.onToggleSearch === undefined
+      ...(overrides.onSearchQueryChange === undefined
         ? {}
-        : { onToggleSearch: overrides.onToggleSearch }),
-      ...(overrides.searchOpen === undefined
-        ? {}
-        : { searchOpen: overrides.searchOpen }),
+        : { onSearchQueryChange: overrides.onSearchQueryChange }),
+      searchQuery: overrides.searchQuery ?? "",
     }),
   );
 }
@@ -167,24 +165,31 @@ test("StellaTitleBarHeader: the sidebar toggle mirrors the desktop sidebar state
   assertStringIncludes(collapsed, 'tabler-icon-layout-sidebar-left-expand"');
 });
 
-test("StellaTitleBarHeader: the search field is centred and keeps its label", () => {
-  assertEquals(render().includes("stella-search-toggle"), false);
-  const html = render({ onToggleSearch: () => {} });
-  // A Fluent-style search field: the visible placeholder, the shortcut hint,
-  // and the existing accessible name.
-  assertStringIncludes(html, "stella-search-toggle");
+test("StellaTitleBarHeader: the search field is centred and is a real input", () => {
+  assertEquals(render().includes("stella-search-box"), false);
+  const html = render({ onSearchQueryChange: () => {} });
+  // A Fluent-style search field with the visible placeholder, the shortcut
+  // hint, and the accessible name. It is the input itself, not a button that
+  // opens a second one.
+  assertStringIncludes(html, "stella-search-box");
+  assertStringIncludes(html, 'class="stella-search-input"');
+  assertStringIncludes(html, 'type="search"');
+  assertStringIncludes(html, 'placeholder="検索"');
   assertStringIncludes(html, 'aria-label="会話を検索"');
-  assertStringIncludes(html, 'aria-pressed="false"');
-  assertStringIncludes(html, "stella-search-toggle-label");
-  assertStringIncludes(html, ">検索</span>");
   assertStringIncludes(html, "Ctrl K");
+  assertEquals(html.includes("stella-search-toggle"), false);
   // It sits between the two flexible ends, so the left group and the right
   // toggle stay on their edges around it.
   const start = html.indexOf("stella-titlebar-start");
-  const search = html.indexOf("stella-search-toggle");
+  const search = html.indexOf("stella-search-box");
   const end = html.indexOf("stella-titlebar-end");
   assert(start >= 0 && search > start && end > search, html);
-  const opened = render({ onToggleSearch: () => {}, searchOpen: true });
-  assertStringIncludes(opened, 'aria-pressed="true"');
-  assertStringIncludes(opened, "stella-search-toggle on");
+
+  const withQuery = render({
+    onSearchQueryChange: () => {},
+    searchQuery: "hello",
+  });
+  assertStringIncludes(withQuery, 'value="hello"');
+  assertStringIncludes(withQuery, "stella-search-clear");
+  assertEquals(withQuery.includes("Ctrl K"), false);
 });

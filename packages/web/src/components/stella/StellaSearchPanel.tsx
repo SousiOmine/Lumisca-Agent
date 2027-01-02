@@ -1,5 +1,4 @@
-import { IconSearch, IconX } from "@tabler/icons-preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { stellaApi } from "../../api-stella.ts";
 import { formatClockTime, formatDaySeparator } from "../../format.ts";
 import { useFoldHeight } from "../../hooks/useFoldHeight.ts";
@@ -9,29 +8,32 @@ import type { StellaEntry } from "../../types.ts";
 
 const SEARCH_DEBOUNCE_MS = 200;
 
-export interface StellaSearchBarProps {
+export interface StellaSearchPanelProps {
   agentId: string;
   agentName: string;
-  onClose: () => void;
+  /** The query from the title bar's search field. Non-empty while this panel
+   * is mounted; the field itself lives in the title bar. */
+  query: string;
   /** Jump to a matching entry, reading the history before the loaded window
    * when the entry is older than it. Returns true when the entry was found
    * and scrolled into view. */
   onJumpToEntry: (key: string) => Promise<boolean>;
 }
 
-/** In-conversation search bar for stella mode: queries the server across the
- * full stored transcript (including turns before compaction checkpoints). */
-export function StellaSearchBar({
+/** Results for the conversation search: queries the server across the full
+ * stored transcript (including turns before compaction checkpoints) and lists
+ * the hits under the title bar's search field. The query is typed in that
+ * title bar field, never in a second input here. */
+export function StellaSearchPanel({
   agentId,
   agentName,
-  onClose,
+  query,
   onJumpToEntry,
-}: StellaSearchBarProps) {
+}: StellaSearchPanelProps) {
   const t = useT();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const trimmedQuery = query.trim();
   const [results, setResults] = useState<StellaEntry[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(trimmedQuery !== "");
   const [failed, setFailed] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   /** The hit whose jump is in flight: the entry may be older than the loaded
@@ -41,12 +43,7 @@ export function StellaSearchBar({
   const [unreachable, setUnreachable] = useState(false);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, [agentId]);
-
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length === 0) {
+    if (trimmedQuery.length === 0) {
       setResults(null);
       setSearching(false);
       setFailed(false);
@@ -61,7 +58,7 @@ export function StellaSearchBar({
     setUnreachable(false);
     const timer = setTimeout(() => {
       void stellaApi
-        .search(agentId, trimmed)
+        .search(agentId, trimmedQuery)
         .then((res) => {
           if (cancelled) return;
           setResults(res.entries);
@@ -79,7 +76,7 @@ export function StellaSearchBar({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [agentId, query]);
+  }, [agentId, trimmedQuery]);
 
   const handleSelect = async (entry: StellaEntry) => {
     if (jumpingKey !== null) return;
@@ -98,46 +95,19 @@ export function StellaSearchBar({
     }
   };
 
+  const showStatus = !failed && (searching || results !== null);
+
   return (
     <div className="stella-search-panel">
-      <div className="stella-search-bar">
-        <IconSearch
-          size={16}
-          className="stella-search-icon"
-          aria-hidden="true"
-        />
-        <input
-          ref={inputRef}
-          type="search"
-          className="stella-search-input"
-          value={query}
-          placeholder={t("chat.stella.search.placeholder")}
-          aria-label={t("chat.stella.search.open")}
-          onInput={(event) =>
-            setQuery((event.currentTarget as HTMLInputElement).value)
-          }
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              onClose();
-            }
-          }}
-        />
-        {results !== null && !searching && (
-          <span className="stella-search-count" role="status">
-            {t("chat.stella.search.count", { count: results.length })}
-          </span>
-        )}
-        <button
-          type="button"
-          className="icon-btn stella-search-close"
-          onClick={onClose}
-          title={t("common.close")}
-          aria-label={t("common.close")}
-        >
-          <IconX size={16} />
-        </button>
-      </div>
+      {showStatus && (
+        <div className="stella-search-status" role="status">
+          {searching
+            ? t("chat.stella.activity.searching")
+            : results === null
+              ? null
+              : t("chat.stella.search.count", { count: results.length })}
+        </div>
+      )}
       {failed && (
         <p className="stella-search-note error-text" role="alert">
           {t("chat.stella.search.failed")}

@@ -66,8 +66,11 @@ interface StellaStripProps {
    * show. */
   onToggleScreen?: () => void;
   screenOpen: boolean;
-  onToggleSearch?: () => void;
-  searchOpen?: boolean;
+  /** The title bar's conversation search field: its query, and the change
+   * handler whose presence makes the field available. Omitted when there is
+   * no open conversation to search. */
+  searchQuery: string;
+  onSearchQueryChange?: (query: string) => void;
   /** Open the agent create dialog. This strip is the only place the list
    * screen has it at phone widths. */
   onCreateAgent: () => void;
@@ -178,8 +181,8 @@ function StellaStrip({
         onEditAgent={strip.onEditAgent}
         onToggleScreen={strip.onToggleScreen}
         screenOpen={strip.screenOpen}
-        onToggleSearch={strip.onToggleSearch}
-        searchOpen={strip.searchOpen}
+        searchQuery={strip.searchQuery}
+        onSearchQueryChange={strip.onSearchQueryChange}
       />
       {/* The list's create button, in the one row above the list at phone
        * widths: the sidebar's own copy sits under this row and left a gap of

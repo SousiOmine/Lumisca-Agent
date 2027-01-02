@@ -42,7 +42,7 @@ import { LoadingSkeleton } from "./LoadingSkeleton.tsx";
 import { StellaPane } from "./StellaPane.tsx";
 import { ReplyComposeBar } from "./stella/ReplyQuote.tsx";
 import { ShareFolderDialog } from "./stella/ShareFolderDialog.tsx";
-import { StellaSearchBar } from "./stella/StellaSearchBar.tsx";
+import { StellaSearchPanel } from "./stella/StellaSearchPanel.tsx";
 import { StellaTranscript } from "./stella/StellaTranscript.tsx";
 
 interface StellaViewProps {
@@ -76,8 +76,10 @@ interface StellaViewProps {
    * component cannot keep that switch's state here. */
   screenOpen: boolean;
   onScreenOpenChange: (open: boolean) => void;
-  searchOpen?: boolean;
-  onSearchOpenChange?: (open: boolean) => void;
+  /** The query typed in the title bar's search field. Empty means no search
+   * is active; a non-empty query draws the results panel above the
+   * transcript. */
+  searchQuery?: string;
   /** Unsent composer text, owned by the App so it survives a remount. */
   input: string;
   onInputChange: (change: InputChange) => void;
@@ -173,8 +175,7 @@ export function StellaView({
   status,
   screenOpen,
   onScreenOpenChange,
-  searchOpen = false,
-  onSearchOpenChange,
+  searchQuery = "",
   input,
   onInputChange,
   images,
@@ -223,21 +224,6 @@ export function StellaView({
     },
     [],
   );
-  // Ctrl/Cmd+F opens in-conversation search while viewing a stella agent.
-  useEffect(() => {
-    if (agent === null || onSearchOpenChange === undefined) return;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
-        return;
-      }
-      if (event.key.toLowerCase() !== "f") return;
-      event.preventDefault();
-      onSearchOpenChange(true);
-    };
-    globalThis.addEventListener("keydown", onKeyDown);
-    return () => globalThis.removeEventListener("keydown", onKeyDown);
-  }, [agent, onSearchOpenChange]);
-
   /** Drop the optimistic row once the server's own entry is here. */
   const clearPending = (): void => {
     pendingRef.current = null;
@@ -530,11 +516,11 @@ export function StellaView({
   return (
     <div className="stella">
       <div className="stella-main" ref={mainRef}>
-        {searchOpen && agent !== null && onSearchOpenChange !== undefined && (
-          <StellaSearchBar
+        {agent !== null && searchQuery.trim() !== "" && (
+          <StellaSearchPanel
             agentId={agent.id}
             agentName={agent.name}
-            onClose={() => onSearchOpenChange(false)}
+            query={searchQuery}
             onJumpToEntry={jumpToEntry}
           />
         )}
