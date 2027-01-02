@@ -341,8 +341,9 @@
   color: var(--text-faint);
 }
 
-/* The primary badge sits beside the name, before the time: it is a property
- * of the agent, not something the conversation said. */
+/* The primary badge leads the message line: it is a property of the agent,
+ * not something the conversation said, and beside the name it took the width
+ * the name needed. */
 .stella-agent-primary {
   flex: none;
   padding: 0 6px;
@@ -358,8 +359,15 @@
  * the message is what they read once a row has their attention. */
 .stella-agent-meta {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--type-xs);
   color: var(--text-faint);
+}
+
+.stella-agent-preview {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
