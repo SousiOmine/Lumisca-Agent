@@ -451,7 +451,7 @@ export function StellaSidebar({
           agentId={agent.id}
           name={agent.name}
           icon={agent.icon}
-          size={40}
+          size={32}
         />
         <span className="stella-agent-text">
           {/* The two facts a message app puts in a row: who, and when
@@ -506,11 +506,16 @@ export function StellaSidebar({
 
   return (
     <aside className="stella-sidebar">
-      {/* The list's one control, on the row above the list — the same row the
-       * title bar's create button takes at phone widths, so only one of them
-       * is drawn at a time. */}
-      {!compact && (
-        <div className="stella-sidebar-header">
+      {/* The section heading names the list, and the create control sits on
+       * its right edge where a list's "add" lives. At phone widths the title
+       * bar carries the create button (the list and the conversation are one
+       * screen each, so the button belongs in the one row above the list),
+       * and the heading stays as the list's own caption. */}
+      <div className="stella-sidebar-header">
+        <h2 className="stella-sidebar-title">
+          {t("chat.stella.agents.title")}
+        </h2>
+        {!compact && (
           <button
             type="button"
             className="icon-btn"
@@ -520,15 +525,30 @@ export function StellaSidebar({
           >
             <IconPlus size={16} />
           </button>
-        </div>
-      )}
+        )}
+      </div>
       <nav className="stella-sidebar-list">
         {/* An empty list and a list still being read look identical, and the
-            empty state's advice ("create one") is wrong for half of them. */}
+            empty state's advice ("create one") is wrong for half of them.
+            The wait draws the rows the list is about to have rather than a
+            sentence over a blank column. */}
         {agents.length === 0 && loading && (
-          <p className="stella-sidebar-empty" role="status">
-            {t("common.loading")}
-          </p>
+          <div className="stella-agent-skeletons" role="status">
+            <span className="visually-hidden">{t("common.loading")}</span>
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className="stella-agent-skeleton"
+                aria-hidden="true"
+              >
+                <span className="stella-agent-skeleton-avatar" />
+                <span className="stella-agent-skeleton-lines">
+                  <span className="stella-agent-skeleton-bar bar-name" />
+                  <span className="stella-agent-skeleton-bar bar-preview" />
+                </span>
+              </div>
+            ))}
+          </div>
         )}
         {agents.length === 0 && !loading && (
           <p className="stella-sidebar-empty">

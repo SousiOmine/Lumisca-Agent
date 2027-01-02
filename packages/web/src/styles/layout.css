@@ -7,6 +7,13 @@
 .app {
   display: flex;
   flex-direction: column;
+  /* Mica-like canvas: a near-white neutral with a faint wash of the accent
+   * and the link blue. The base colour stays --bg so html/body overscroll
+   * and the manifest's theme_color still match it. */
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at 6% -12%, var(--mica-1), transparent 62%),
+    radial-gradient(820px 520px at 106% 112%, var(--mica-2), transparent 58%);
   /* The visual viewport (see hooks/useAppHeight.ts): while the software
    * keyboard is open the browser shrinks it, and the app shrinks with it so
    * the composer stays visible. The token default (`100dvh`) is what

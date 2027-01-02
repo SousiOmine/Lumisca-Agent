@@ -65,12 +65,21 @@ export async function bundleClient(
     // declares
     // (packages/core/browser-entries.ts) — the same list the web boundary
     // test and the web aliases read.
-    alias: Object.fromEntries(
-      BROWSER_CORE_ENTRIES.map((entry) => [
-        entry.specifier,
-        join(options.cwd, entry.path),
-      ]),
-    ),
+    alias: {
+      ...Object.fromEntries(
+        BROWSER_CORE_ENTRIES.map((entry) => [
+          entry.specifier,
+          join(options.cwd, entry.path),
+        ]),
+      ),
+      // Fluent System Icons replace the Tabler set at bundle time: every
+      // import of @tabler/icons-preact resolves to the local components
+      // generated from @fluentui/svg-icons, so one icon family ships.
+      "@tabler/icons-preact": join(
+        options.cwd,
+        "packages/web/src/fluent-icons.tsx",
+      ),
+    },
   };
 
   const result = await build({

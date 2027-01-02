@@ -8,18 +8,22 @@ import type { ReplyTarget, StellaEntry } from "../../types.ts";
 import { AttachmentCard } from "../chat/AttachmentCard.tsx";
 import { MessageCopyButton } from "../chat/MessageCopyButton.tsx";
 import { SegmentView } from "../chat/SegmentView.tsx";
+import { AgentAvatar } from "./AgentAvatar.tsx";
 import { PromptAttachments } from "./PromptAttachments.tsx";
 import { ReplyQuote } from "./ReplyQuote.tsx";
 
 /**
  * One message of a stella conversation, as a message app draws it: the
- * speaker's capsule, then the time under it.
+ * agent's face, name and time, then its prose on the sheet without a bubble
+ * fill; the reader's own words in an accent-tinted bubble on the right.
  *
- * Both speakers wear the same capsule. The reader's is blue and right
- * aligned; the agent's is the neutral bubble and left aligned, so the side
- * and the fill say who spoke while the shape stays one. A `continued` true
- * is the agent speaking twice in a row: the gap above closes, so the run
- * reads as one answer without merging the bubbles.
+ * The agent's message carries a small avatar and a name line on the first
+ * message of a run. A `continued` true is the same speaker carrying on: the
+ * gap above closes and the avatar and name are not repeated, so a run reads
+ * as one answer without printing the face on every line. A message from
+ * another agent (`fromAgent`) is a different speaker: it keeps its sender's
+ * name and sits in an outlined card so the reader never mistakes it for this
+ * agent's own words.
  *
  * What a stella bubble can hold is what the server sends (see the core's
  * stella-stream projection): the agent's reply (its text), the card it sent
@@ -37,6 +41,8 @@ export function StellaMessage({
   entryKeyAttr,
   highlighted,
   agentName,
+  agentId = "",
+  agentIcon = "",
   visualBase,
   attachBase,
   uploadBase,
@@ -61,8 +67,13 @@ export function StellaMessage({
   entryKeyAttr?: string;
   /** Temporarily true right after jumping here from search results. */
   highlighted?: boolean;
-  /** The agent's name, shown on a quoted reply to its own message. */
+  /** The agent's name, shown on a quoted reply to its own message and on the
+   * message's own name line. */
   agentName: string;
+  /** The agent's id, for the avatar's colour derivation. */
+  agentId?: string;
+  /** The agent's stored icon name, or "" for the initial. */
+  agentIcon?: string;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -119,6 +130,9 @@ export function StellaMessage({
       entering={entering}
       entryKeyAttr={entryKeyAttr}
       highlighted={highlighted}
+      agentName={agentName}
+      agentId={agentId}
+      agentIcon={agentIcon}
       visualBase={visualBase}
       attachBase={attachBase}
       onSend={onSend}
@@ -189,13 +203,13 @@ function useMessagePress(
   };
 }
 
-/** The reader's own message: the shared capsule, then its attachments, then
- * the time. The rewind and copy actions live in the same row and appear on
- * hover (and always on a touch screen, see chat.css).
+/** The reader's own message: the accent-tinted bubble, then its attachments,
+ * then the time. The rewind and copy actions live in the same row and appear
+ * on hover (and always on a touch screen, see chat.css).
  *
- * The attachments are siblings of the capsule rather than its contents: the
+ * The attachments are siblings of the bubble rather than its contents: the
  * words are one object and the files are another, the way a message app
- * draws them. A prompt that carried only files draws no capsule at all. */
+ * draws them. A prompt that carried only files draws no bubble at all. */
 function UserBubble({
   entry,
   onRewind,
@@ -282,14 +296,18 @@ function UserBubble({
   );
 }
 
-/** The agent's message: the reader's capsule mirrored to the left, in the
- * neutral bubble colour. */
+/** The agent's message: flat prose on the sheet, with the speaker's small
+ * avatar and a name-and-time line above it. Another agent's message keeps
+ * its sender's name and an outlined card around the body. */
 function AgentBubble({
   entry,
   continued,
   entering,
   entryKeyAttr,
   highlighted,
+  agentName,
+  agentId,
+  agentIcon,
   visualBase,
   attachBase,
   onSend,
@@ -303,6 +321,9 @@ function AgentBubble({
   entering: boolean;
   entryKeyAttr?: string;
   highlighted?: boolean;
+  agentName: string;
+  agentId: string;
+  agentIcon: string;
   visualBase: string;
   attachBase: string;
   onSend?: (text: string) => void;
@@ -312,19 +333,43 @@ function AgentBubble({
 }) {
   const t = useT();
   const press = useMessagePress(entry, onOpenMenu);
+  const fromAgent = entry.fromAgent;
+  const speakerName = fromAgent?.name ?? agentName;
+  // The sender label of another agent stays on every one of its messages;
+  // this agent's own name is printed once per run (see `continued`).
+  const showName = fromAgent !== undefined || !continued;
+  const showAvatar = !continued;
   return (
     <div
-      className={`stella-msg${continued ? " continued" : ""}`}
+      className={`stella-msg stella-msg-agent${continued ? " continued" : ""}`}
       data-enter={entering || undefined}
       data-entry-key={entryKeyAttr}
       data-highlight={highlighted ? "true" : undefined}
-      data-from-agent={entry.fromAgent !== undefined ? "true" : undefined}
+      data-from-agent={fromAgent !== undefined ? "true" : undefined}
       {...press}
     >
+      {showAvatar && (
+        <AgentAvatar
+          agentId={fromAgent?.id ?? agentId}
+          name={speakerName}
+          icon={fromAgent === undefined ? agentIcon : ""}
+          size={28}
+          className="stella-msg-avatar"
+        />
+      )}
       <div className="stella-msg-main">
-        {entry.fromAgent !== undefined && (
-          <div className="stella-msg-from">{entry.fromAgent.name}</div>
-        )}
+        <div className="stella-msg-who">
+          {showName && speakerName !== "" && (
+            <span
+              className={
+                fromAgent !== undefined ? "stella-msg-from" : "stella-msg-name"
+              }
+            >
+              {speakerName}
+            </span>
+          )}
+          {time}
+        </div>
         <div className="stella-msg-bubble">
           {/* `msg-body` as well as stella's own class: the body's shared
            * language (code blocks, inline code, paragraph rhythm) is written
@@ -348,17 +393,11 @@ function AgentBubble({
             <AttachmentCard attachments={entry.attachments} base={attachBase} />
           </div>
         </div>
-        {/* The time, then the copy control — the same shape as the reader's
-         * own message, only mirrored: there the buttons come before the
-         * clock because the bubble is right-aligned, here the text starts
-         * on the left, so the clock comes first and the button closes the
-         * row. Copying the agent's words is what a reader does with an
-         * answer (a command, a path, a paragraph) and it was the one
-         * message they could not take away. This control is the one drawn
-         * at rest: the answer is what the reader came for, and a button
-         * waiting for a hover had no wrapper here to wait on. */}
+        {/* The reply and copy controls sit under the body, at rest: the
+         * answer is what the reader came for, and a button waiting for a
+         * hover had no wrapper here to wait on. The clock is in the name
+         * line above, so the row holds actions only. */}
         <div className="msg-meta start">
-          {time}
           {onReply && (
             <button
               type="button"

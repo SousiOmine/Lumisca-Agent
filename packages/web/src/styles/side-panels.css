@@ -71,7 +71,7 @@
 .todo-panel-header:hover,
 .task-panel-header:hover,
 .background-panel-header:hover {
-  background: var(--accent-soft);
+  background: var(--surface-3);
 }
 
 .todo-panel-title,
@@ -315,6 +315,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
   padding: 12px 16px;
   display: flex;
   flex-direction: column;
@@ -362,10 +363,11 @@
   gap: 8px;
   text-align: left;
   width: 100%;
+  min-height: 32px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
   font-size: var(--type-sm);
   color: var(--text-dim);
   cursor: pointer;
@@ -383,8 +385,8 @@
 
 .question-option.selected {
   background: var(--accent-soft);
-  border-color: var(--border-strong);
-  color: var(--text);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .question-option-mark {

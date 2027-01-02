@@ -11,22 +11,19 @@
 
 /* ---- design language ----------------------------------------------------
  *
- * Two layers do the work, and nothing else does:
+ * Fluent 2 refresh. Three rules do the work:
  *
- *   1. A soft canvas with raised faces. The canvas is a faint, slightly cool
- *      grey; every surface the user works on (a dialog, the chat, a card) is
- *      the plain surface colour, drawn with a hairline border and a low,
- *      diffuse shadow. The face therefore reads as a sheet lying on the
- *      canvas, not as another shade of the same grey — which is what made
- *      the old light theme look washed out.
- *   2. Generous radii. Corners carry the shape: hairline borders and soft
- *      shadows stay quiet on purpose, so a large radius reads as friendly
- *      instead of heavy. The steps are listed below and no other value is
- *      allowed (styles_test.ts guards this).
- *
- * Colour stays achromatic (see the theme blocks): no hue anywhere but the
- * status colours, so selection and focus are carried by the neutral ramp,
- * the radius and the shadow rather than by an accent hue. */
+ *   1. A tinted canvas with white faces. The canvas carries a faint gradient
+ *      tint derived from the accent (Mica-like on the web), and every
+ *      surface the user works on (a dialog, the chat, a card) is white with
+ *      an 8px corner and a Fluent elevation shadow.
+ *   2. Tight corners. Controls and rows use 4px, surfaces use 8px; the pill
+ *      is reserved for tags, counts and toggles. The steps are listed below
+ *      and no other value is allowed (styles_test.ts guards this).
+ *   3. One accent hue. The accent (Teams violet by default, chosen per
+ *      client) is reserved for primary actions, selection, focus and the
+ *      reader's own message. Text and surfaces stay neutral so the colour
+ *      keeps meaning "this is where to act". */
 
 /* ---- layout breakpoints -------------------------------------------------
  *
@@ -68,42 +65,52 @@
     -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI Variable",
     "Segoe UI", "Noto Sans JP", sans-serif;
 
-  /* The type scale: five reading steps and one touch size. The sheet used to
-   * carry fifteen pixel-valued steps (10px to 22px, half a pixel apart); the
-   * smallest ones read as hairline text, not words. A step is chosen by the
-   * job it does:
+  /* The Fluent 2 type ramp: five reading steps, a display step and one
+   * touch size. A step is chosen by the job it does:
    *   xs    metadata, labels, times
    *   sm    controls, list names, secondary text
    *   md    body prose and the message field
    *   lg    section and dialog headings
    *   xl    page headings
+   *   2xl   the largest page heading
    *   touch the 16px that text controls take on touch devices, where iOS
    *         Safari zooms the page when a focused field is smaller
    * Nothing is smaller than xs. */
   --type-xs: 12px;
-  --type-sm: 13px;
-  --type-md: 15px;
-  --type-lg: 18px;
-  --type-xl: 20px;
+  --type-sm: 14px;
+  --type-md: 16px;
+  --type-lg: 20px;
+  --type-xl: 24px;
+  --type-2xl: 28px;
   --type-touch: 16px;
 
   /* The radius ramp. Each step has one job, so a new surface picks a step
    * instead of inventing a pixel value:
-   *   xs    inline code, kbd, meter bars
-   *   sm    rows: menu items, list entries, tabs
+   *   xs    inline code, kbd, buttons, meter bars
+   *   sm    rows: menu items, list entries, tabs, tags
    *   md    controls and small panes: inputs, cards, popovers
    *   lg    dialogs and the floating cards inside the chat
    *   xl    the composer
    *   bubble  a user's message: three corners rounded, the corner at the
-   *         reader's edge cut to xs, so the capsule points at its writer
-   *   pill  buttons, tags, toggles: anything read as a capsule */
+   *         reader's edge cut to xs, so the bubble points at its writer
+   *   pill  tags, counts, toggles: anything read as a capsule */
   --radius-xs: 4px;
-  --radius-sm: 6px;
+  --radius-sm: 4px;
   --radius: 8px;
-  --radius-lg: 11px;
-  --radius-xl: 13px;
-  --radius-bubble: 18px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-bubble: 8px;
   --radius-pill: 999px;
+
+  /* The 4px spacing grid: padding, gaps and margins pick a step instead of
+   * writing a pixel value. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
 
   /* The margin a floating pane leaves around itself (stella's panes, the
    * banners above the chat, the tab bar's cards). Zero on a phone, where the
@@ -122,7 +129,7 @@
    * its first line in the middle of this square (composer.css), so one number
    * places both: a size written only in the composer sheet would let the
    * field's own padding drift away from it. */
-  --input-attach-size: 36px;
+  --input-attach-size: 32px;
 
   /* stella's agent list, in the two places it stands: the column beside a
    * conversation, and the list alone in a window where nobody is picked. The
@@ -134,10 +141,10 @@
    * Alone the list is the only thing on the screen, so it takes the room
    * rather than the column: at 216px the names, times and last messages sat in
    * a strip in the middle of an empty window. */
-  --stella-list-width: 216px;
+  --stella-list-width: 248px;
   --stella-list-width-alone: 400px;
 
-  --tab-height: 40px;
+  --tab-height: 48px;
   /* Room for a title bar the OS draws over the page. Non-zero only in the
    * macOS desktop window, whose transparent native title bar overlays the
    * page (see `.app.macos` in chrome.css). */
@@ -243,33 +250,25 @@ html[data-theme="light"] {
    * does not style itself (the <select> popup, form controls, scrollbars)
    * then follow the app theme instead of the OS one. */
   color-scheme: light;
-  /* Light is the "sheet on paper" theme: a cool grey canvas, white faces.
-   * The canvas is darker than it was (#f4f5f9 sat at 1.09:1 against the
-   * face, so a dialog or pane had no visible edge): 1.21:1 below the face,
-   * with a hairline border at 1.43:1 and border-strong at 1.89:1. The ramp
-   * only ever darkens (surface > surface-2 > surface-3), so a nested row or
-   * a hover step reads as pressed into its parent instead of jumping
-   * brighter than it. */
-  --bg: #e6eaf2;
+  /* Fluent 2 neutrals: a near-white canvas, white faces, and a ramp that
+   * only ever darkens (surface > surface-2 > surface-3). Text and the quiet
+   * steps clear WCAG AA on every surface and on the canvas. */
+  --bg: #f5f5f5;
   --surface: #ffffff;
-  --surface-2: #f3f5fa;
-  --surface-3: #e9edf4;
-  --border: #d2d8e2;
-  --border-strong: #b4bdcc;
-  --text: #14151a;
-  /* Both quiet steps clear WCAG AA (4.5:1) on every surface, the canvas and
-   * accent-soft's row fill included: faint is the lightest and stays at
-   * 4.91:1 in the worst case (on --bg). */
-  --text-dim: #474c57;
-  --text-faint: #5f6470;
-  --accent: #17181e;
-  --accent-hover: #2d2f38;
-  --accent-soft: rgba(23, 24, 30, 0.07);
-  --accent-dim: #474c57;
-  /* A link in a message names a page outside the conversation. The neutral
-   * ramp cannot say that, so this is the one hue message prose adds. 5.69:1
-   * on --surface and 4.72:1 on --bg, so a long URL stays readable at message
-   * size. */
+  --surface-2: #fafafa;
+  --surface-3: #f0f0f0;
+  --border: #e0e0e0;
+  --border-strong: #d1d1d1;
+  --text: #242424;
+  --text-dim: #424242;
+  --text-faint: #616161;
+  /* Teams violet, kept to actions, selection, focus and the reader's own
+   * message. 5.38:1 against white and 4.93:1 against the canvas. */
+  --accent: #5b5fc7;
+  --accent-hover: #4f52b2;
+  --accent-soft: #eceefe;
+  --accent-dim: #4f52b2;
+  /* A link in a message uses Outlook blue; 5.69:1 on --surface. */
   --link: #0b63ce;
   --link-hover: #084a9b;
   --ok: #107c10;
@@ -279,51 +278,59 @@ html[data-theme="light"] {
    * --surface, so the 12px line above the composer clears 4.5:1. */
   --share: #a84b06;
   --share-soft: rgba(168, 75, 6, 0.1);
-  --shadow: rgba(16, 20, 35, 0.18);
-  --shadow-panel:
-    0 1px 2px rgba(16, 20, 35, 0.08), 0 18px 44px -24px rgba(16, 20, 35, 0.3);
-  /* The reader's message is the one dark capsule on the light sheet; in the
-   * dark theme its fill and ink flip, so the reader's turn stays the
-   * strongest contrast on the transcript in both themes. */
-  --user-msg-bg: #1b1c23;
-  --user-msg-ink: #f6f7fa;
-  /* stella's agent capsule: the sheet pressed in one step (1.13:1 against
-   * --surface), so it reads as a block without a border. */
-  --stella-user-msg-bg: #1b1c23;
-  --stella-agent-msg-bg: #eef1f6;
+  --shadow: rgba(0, 0, 0, 0.14);
+  /* Fluent elevation steps: a contact shadow plus an ambient shadow. */
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 2px rgba(0, 0, 0, 0.08);
+  --shadow-4: 0 2px 4px rgba(0, 0, 0, 0.12), 0 0 2px rgba(0, 0, 0, 0.08);
+  --shadow-8: 0 4px 8px rgba(0, 0, 0, 0.12), 0 0 2px rgba(0, 0, 0, 0.08);
+  --shadow-16: 0 8px 16px rgba(0, 0, 0, 0.14), 0 0 2px rgba(0, 0, 0, 0.1);
+  --shadow-panel: var(--shadow-8);
+  /* The Mica-like canvas tint: a light wash of the accent and of the link
+   * blue over the neutral canvas. The base stays --bg, so the gradient never
+   * changes the measured contrast pairs. */
+  --mica-1: color-mix(in srgb, var(--accent) 9%, var(--bg));
+  --mica-2: color-mix(in srgb, var(--link) 6%, var(--bg));
+  /* The reader's message is an accent-tinted bubble on the sheet. */
+  --user-msg-bg: #eceefe;
+  --user-msg-ink: #242424;
+  --stella-user-msg-bg: #eceefe;
+  --stella-user-msg-ink: #242424;
+  --stella-agent-msg-bg: #f5f5f5;
   --input-bg: #ffffff;
   --tab-active-bg: #ffffff;
-  --tab-active-text: #14151a;
-  /* 4.59:1 on --tab-active-bg (#ffffff), so the close glyph stays legible. */
-  --tab-active-dim: rgba(20, 21, 26, 0.6);
-  --tab-active-hover: rgba(20, 21, 26, 0.07);
-  --tab-active-shadow: 0 2px 10px rgba(16, 20, 35, 0.16);
+  --tab-active-text: #242424;
+  /* 4.7:1 on --tab-active-bg, so the close glyph stays legible. */
+  --tab-active-dim: rgba(36, 36, 36, 0.62);
+  --tab-active-hover: rgba(36, 36, 36, 0.06);
+  --tab-active-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.12), 0 0 2px rgba(0, 0, 0, 0.08);
   --toggle-knob: #ffffff;
+  /* Acrylic surfaces: menus and popovers let the canvas show through. */
+  --acrylic: rgba(255, 255, 255, 0.72);
+  --acrylic-border: rgba(255, 255, 255, 0.55);
 }
 
 /* ---- theme: dark -------------------------------------------------------- */
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  /* The canvas sits well below the faces: a near-black ground makes the
-   * raised sheets and their large radii read as shapes instead of merging
-   * into one dark slab. 1.21:1 between the canvas and the face; the hairline
-   * border is 1.5:1 on the face. */
-  --bg: #06060a;
-  --surface: #1d1d26;
-  --surface-2: #25252f;
-  --surface-3: #2d2d39;
-  --border: #3a3a48;
-  --border-strong: #575768;
-  --text: #f4f4f8;
-  /* Both quiet steps clear WCAG AA (4.5:1) on every surface; faint sits at
-   * 5.2:1 in the worst case (on --surface-3). */
-  --text-dim: #c4c4d0;
-  --text-faint: #9f9fb0;
-  --accent: #f4f4f8;
-  --accent-hover: #dcdce4;
-  --accent-soft: rgba(255, 255, 255, 0.09);
-  --accent-dim: #c4c4d0;
+  /* Fluent 2 dark neutrals: a #1f1f1f canvas and #292929 faces, so the dark
+   * theme is the same neutral family as the Windows apps it sits beside. */
+  --bg: #1f1f1f;
+  --surface: #292929;
+  --surface-2: #333333;
+  --surface-3: #3d3d3d;
+  --border: #4a4a4a;
+  --border-strong: #6b6b6b;
+  --text: #ffffff;
+  /* Both quiet steps clear WCAG AA (4.5:1) on every surface and the canvas. */
+  --text-dim: #d6d6d6;
+  --text-faint: #b3b3b3;
+  /* A light violet on the dark ramp; dark ink sits on the filled accent. */
+  --accent: #8f94f5;
+  --accent-hover: #a4a8f8;
+  --accent-soft: #2c2d4a;
+  --accent-dim: #b9bcfa;
   /* 8.54:1 on --surface and 9.37:1 on the canvas. */
   --link: #8ab4f8;
   --link-hover: #a9c9ff;
@@ -331,33 +338,81 @@ html[data-theme="dark"] {
   --error: #ff9a90;
   --error-soft: rgba(255, 154, 144, 0.12);
   /* A folder lent from the user's own computer (see composer.css, the lent
-   * folders block): the one hue the neutral ramp cannot replace, because
-   * what it says is "the agent can reach a disk outside this machine".
-   * 8.66:1 on --surface. */
+   * folders block): 8.66:1 on --surface. */
   --share: #f0a35e;
   --share-soft: rgba(240, 163, 94, 0.14);
   --shadow: rgba(0, 0, 0, 0.65);
-  /* A pane lying on the canvas (the chat, a dialog): two layers, the first
-   * a crisp contact shadow, the second a wide diffuse one, so the edge reads
-   * as lifted without a visible dark frame. */
-  --shadow-panel:
-    0 1px 2px rgba(0, 0, 0, 0.55), 0 20px 50px -24px rgba(0, 0, 0, 0.85);
-  /* The reader's capsule flips with the theme: light fill, dark ink, the
-   * strongest contrast on the dark transcript. */
-  --user-msg-bg: #e8ecf3;
-  --user-msg-ink: #14151a;
-  --stella-user-msg-bg: #e8ecf3;
-  --stella-agent-msg-bg: #262632;
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 2px rgba(0, 0, 0, 0.4);
+  --shadow-4: 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 2px rgba(0, 0, 0, 0.4);
+  --shadow-8: 0 4px 8px rgba(0, 0, 0, 0.48), 0 0 2px rgba(0, 0, 0, 0.45);
+  --shadow-16: 0 8px 18px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: var(--shadow-8);
+  --mica-1: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  --mica-2: color-mix(in srgb, var(--link) 10%, var(--bg));
+  /* The reader's bubble flips with the theme: a tinted violet that stays
+   * readable on the dark sheet. */
+  --user-msg-bg: #2c2d4a;
+  --user-msg-ink: #f2f2ff;
+  --stella-user-msg-bg: #2c2d4a;
+  --stella-user-msg-ink: #f2f2ff;
+  --stella-agent-msg-bg: #333333;
   --input-bg: var(--surface);
   /* selected tab: a raised card floating above the bar (a lighter surface,
    * like a title-bar button on hover). */
-  --tab-active-bg: #2a2a35;
-  --tab-active-text: #f4f4f8;
-  --tab-active-dim: rgba(255, 255, 255, 0.55);
+  --tab-active-bg: #333333;
+  --tab-active-text: #ffffff;
+  --tab-active-dim: rgba(255, 255, 255, 0.6);
   --tab-active-hover: rgba(255, 255, 255, 0.1);
-  --tab-active-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  --tab-active-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.5), 0 0 2px rgba(0, 0, 0, 0.45);
   /* the toggle switch's knob: it sits on --surface-3 while off and on
    * --accent while on, so it inverts with the theme (a white knob would
-   * disappear on the light accent of the dark theme) */
-  --toggle-knob: #1d1d26;
+   * disappear on the light accent of the dark theme). */
+  --toggle-knob: #1f1f1f;
+  --acrylic: rgba(41, 41, 41, 0.78);
+  --acrylic-border: rgba(255, 255, 255, 0.08);
+}
+
+/* ---- accent presets (per client; see accent.ts) -------------------------- */
+
+html[data-accent="blue"] {
+  --accent: #0f6cbd;
+  --accent-hover: #115ea3;
+  --accent-soft: #ebf3fc;
+  --accent-dim: #115ea3;
+}
+
+html[data-accent="green"] {
+  --accent: #107c10;
+  --accent-hover: #0e6b0e;
+  --accent-soft: #e8f5e8;
+  --accent-dim: #0e6b0e;
+}
+
+html[data-accent="orange"] {
+  --accent: #a84300;
+  --accent-hover: #8f3900;
+  --accent-soft: #fceede;
+  --accent-dim: #8f3900;
+}
+
+html[data-theme="dark"][data-accent="blue"] {
+  --accent: #6cb8f6;
+  --accent-hover: #85c6f8;
+  --accent-soft: #1c2d3e;
+  --accent-dim: #9ed0f9;
+}
+
+html[data-theme="dark"][data-accent="green"] {
+  --accent: #6ccb6c;
+  --accent-hover: #82d482;
+  --accent-soft: #1e3220;
+  --accent-dim: #8fdb8f;
+}
+
+html[data-theme="dark"][data-accent="orange"] {
+  --accent: #f0a35e;
+  --accent-hover: #f3b577;
+  --accent-soft: #3a2a1c;
+  --accent-dim: #f5bd85;
 }

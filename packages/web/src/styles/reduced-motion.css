@@ -38,6 +38,8 @@
   .spin,
   .stella-typing-dot,
   .loading-skeleton-line,
+  .stella-agent-skeleton-avatar,
+  .stella-agent-skeleton-bar,
   .agent-activity-thinking,
   .input-actions .btn.voice-recording {
     animation: none;

@@ -78,63 +78,70 @@ export function StellaTitleBarHeader({
 
   return (
     <div className="stella-titlebar">
-      {/* A phone shows one screen at a time (the list, then the
-       * conversation), so the way back has to be a control on the
-       * conversation rather than a column that is simply not there. */}
-      {onBack !== undefined && (
-        <button
-          type="button"
-          className="stella-back"
-          onClick={onBack}
-          title={t("chat.stella.backToList")}
-          aria-label={t("chat.stella.backToList")}
-        >
-          <IconArrowLeft size={18} />
-        </button>
-      )}
-      {onToggleSidebar !== undefined && (
-        <button
-          type="button"
-          className={`stella-sidebar-toggle${sidebarCollapsed ? "" : " on"}`}
-          onClick={onToggleSidebar}
-          aria-pressed={!sidebarCollapsed}
-          title={t(
-            sidebarCollapsed
-              ? "chat.stella.sidebar.show"
-              : "chat.stella.sidebar.hide",
-          )}
-          aria-label={t(
-            sidebarCollapsed
-              ? "chat.stella.sidebar.show"
-              : "chat.stella.sidebar.hide",
-          )}
-        >
-          {sidebarCollapsed ? (
-            <IconLayoutSidebarLeftExpand size={16} />
-          ) : (
-            <IconLayoutSidebarLeftCollapse size={16} />
-          )}
-        </button>
-      )}
-      {agent !== null && (
-        <>
+      {/* The two flexible ends centre the search field between them without
+       * measuring anything: the left group holds the way back, the sidebar
+       * toggle and the agent's face and name; the right group holds the
+       * information panel's toggle. The phone layout drops the search field
+       * (stella.css) and lets the left group take what it needs. */}
+      <div className="stella-titlebar-start">
+        {/* A phone shows one screen at a time (the list, then the
+         * conversation), so the way back has to be a control on the
+         * conversation rather than a column that is simply not there. */}
+        {onBack !== undefined && (
           <button
             type="button"
-            className="stella-titlebar-avatar"
-            onClick={onEditAgent}
-            title={t("chat.stella.agents.edit")}
-            aria-label={t("chat.stella.agents.edit")}
+            className="stella-back"
+            onClick={onBack}
+            title={t("chat.stella.backToList")}
+            aria-label={t("chat.stella.backToList")}
           >
-            <AgentAvatar
-              agentId={agent.id}
-              name={agent.name}
-              icon={agent.icon}
-              size={22}
-            />
+            <IconArrowLeft size={18} />
           </button>
-          <h1 className="stella-titlebar-name">{agent.name}</h1>
-        </>
-      )}
+        )}
+        {onToggleSidebar !== undefined && (
+          <button
+            type="button"
+            className={`stella-sidebar-toggle${sidebarCollapsed ? "" : " on"}`}
+            onClick={onToggleSidebar}
+            aria-pressed={!sidebarCollapsed}
+            title={t(
+              sidebarCollapsed
+                ? "chat.stella.sidebar.show"
+                : "chat.stella.sidebar.hide",
+            )}
+            aria-label={t(
+              sidebarCollapsed
+                ? "chat.stella.sidebar.show"
+                : "chat.stella.sidebar.hide",
+            )}
+          >
+            {sidebarCollapsed ? (
+              <IconLayoutSidebarLeftExpand size={16} />
+            ) : (
+              <IconLayoutSidebarLeftCollapse size={16} />
+            )}
+          </button>
+        )}
+        {agent !== null && (
+          <>
+            <button
+              type="button"
+              className="stella-titlebar-avatar"
+              onClick={onEditAgent}
+              title={t("chat.stella.agents.edit")}
+              aria-label={t("chat.stella.agents.edit")}
+            >
+              <AgentAvatar
+                agentId={agent.id}
+                name={agent.name}
+                icon={agent.icon}
+                size={24}
+              />
+            </button>
+            <h1 className="stella-titlebar-name">{agent.name}</h1>
+          </>
+        )}
+      </div>
       {onToggleSearch !== undefined && (
         <button
           type="button"
@@ -145,38 +152,44 @@ export function StellaTitleBarHeader({
           aria-label={t("chat.stella.search.open")}
         >
           <IconSearch size={16} />
+          <span className="stella-search-toggle-label">
+            {t("chat.stella.search.placeholder")}
+          </span>
+          <kbd className="stella-search-toggle-kbd">Ctrl K</kbd>
         </button>
       )}
-      {showToggle && (
-        <button
-          type="button"
-          className={`stella-screen-toggle${screenOpen ? " on" : ""}`}
-          onClick={onToggleScreen}
-          aria-pressed={screenOpen}
-          title={t(
-            screenOpen
-              ? "chat.stella.machine.hideScreen"
-              : "chat.stella.machine.showScreen",
-          )}
-          aria-label={t(
-            screenOpen
-              ? "chat.stella.machine.hideScreen"
-              : "chat.stella.machine.showScreen",
-          )}
-        >
-          {/* The picture follows the panel's state: an open pane carries the
-           * arrow that pushes it shut, and a closed one the arrow that pulls
-           * it out. One picture for both states left the 1px border as the
-           * only difference, which is not readable at a glance. Both are the
-           * same window with a right sidebar, so the pair still names what
-           * the button shows. */}
-          {screenOpen ? (
-            <IconLayoutSidebarRightCollapse size={16} />
-          ) : (
-            <IconLayoutSidebarRightExpand size={16} />
-          )}
-        </button>
-      )}
+      <div className="stella-titlebar-end">
+        {showToggle && (
+          <button
+            type="button"
+            className={`stella-screen-toggle${screenOpen ? " on" : ""}`}
+            onClick={onToggleScreen}
+            aria-pressed={screenOpen}
+            title={t(
+              screenOpen
+                ? "chat.stella.machine.hideScreen"
+                : "chat.stella.machine.showScreen",
+            )}
+            aria-label={t(
+              screenOpen
+                ? "chat.stella.machine.hideScreen"
+                : "chat.stella.machine.showScreen",
+            )}
+          >
+            {/* The picture follows the panel's state: an open pane carries the
+             * arrow that pushes it shut, and a closed one the arrow that pulls
+             * it out. One picture for both states left the 1px border as the
+             * only difference, which is not readable at a glance. Both are the
+             * same window with a right sidebar, so the pair still names what
+             * the button shows. */}
+            {screenOpen ? (
+              <IconLayoutSidebarRightCollapse size={16} />
+            ) : (
+              <IconLayoutSidebarRightExpand size={16} />
+            )}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

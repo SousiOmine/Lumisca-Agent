@@ -54,15 +54,24 @@
     visibility var(--lum-dur-mid) var(--lum-ease-out);
 }
 
-/* The list's one control. It had a heading beside it ("エージェント"), which
- * named what the rows already say by being the only thing on the screen; the
- * heading is gone and the button keeps the row it sat on, at the right edge
- * where a list's "add" lives. */
+/* The list's heading and its one control, on the row above the list: the
+ * section name at the left edge and the create button at the right, where a
+ * list's "add" lives. At phone widths the create button moves to the title
+ * bar (see StellaSidebar), so only the heading stays here. */
 .stella-sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 2px 2px 2px 8px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+}
+
+.stella-sidebar-title {
+  margin: 0;
+  font-size: var(--type-xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-dim);
 }
 
 .stella-sidebar-list {
@@ -255,14 +264,17 @@
 }
 
 .stella-agent {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   /* The row the reader is on answers as they move down the list instead of
-   * blinking on and off under the pointer. Colour only: a row that moved
-   * would push the names under the eye. */
-  transition: background-color var(--lum-dur-fast) var(--lum-ease-out);
+   * blinking on and off under the pointer. Colour and the raised card's
+   * shadow only: a row that moved would push the names under the eye. */
+  transition:
+    background-color var(--lum-dur-fast) var(--lum-ease-out),
+    box-shadow var(--lum-dur-fast) var(--lum-ease-out);
   /* A held press belongs to the row: it opens the row's menu, so it must not
    * also start the browser's selection or its own menu on a phone. */
   user-select: none;
@@ -277,12 +289,30 @@
   animation: lum-rise-small var(--lum-dur-mid) var(--lum-ease-out) both;
 }
 
+/* Hover follows the text colour so the wash is a quiet tint in both themes
+ * (the neutral ramp has only surfaces, and a surface under a selected white
+ * card would compete with it). */
 .stella-agent:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
+/* The selected row is the raised card of the list: it lifts off the canvas
+ * with the surface colour and the contact shadow, and the 3px accent bar at
+ * its left edge marks where the reader is without changing the row's width. */
 .stella-agent.active {
-  background: var(--surface-3);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.stella-agent.active::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 
 .stella-agent-name {
@@ -290,7 +320,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 8px 4px 8px 8px;
   border: none;
   background: none;
@@ -300,6 +330,56 @@
   text-align: left;
   overflow: hidden;
   cursor: pointer;
+}
+
+/* The wait for the first read of the list: the rows the list is about to
+ * have, drawn as an avatar circle and two bars. The pulse is opacity only
+ * and stops under reduced motion (styles/reduced-motion.css). */
+.stella-agent-skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stella-agent-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+}
+
+.stella-agent-skeleton-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  animation: lum-skeleton-pulse 1.4s var(--lum-ease-in-out) infinite;
+}
+
+.stella-agent-skeleton-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stella-agent-skeleton-bar {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  animation: lum-skeleton-pulse 1.4s var(--lum-ease-in-out) infinite;
+}
+
+.stella-agent-skeleton-bar.bar-name {
+  width: 48%;
+}
+
+.stella-agent-skeleton-bar.bar-preview {
+  width: 84%;
+  animation-delay: 0.15s;
 }
 
 /* The row is a message app's row: the name with the time at its far edge,
@@ -682,7 +762,16 @@
   width: 100%;
   min-width: 0;
   height: var(--tab-height);
-  background: var(--bg);
+  /* Transparent so the app's Mica-like canvas shows through the title bar;
+   * the strip is a row of controls, not a second surface above the sheet. */
+  background: transparent;
+}
+
+/* In the desktop shell `.titlebar` paints `--bg` behind its children; over a
+ * stella strip it lets the same canvas gradient through (the code-mode tab
+ * bar keeps its own paint). */
+.titlebar:has(.stella-titlebar-strip) {
+  background: transparent;
 }
 
 /* In the desktop window the strip shares its row with the controls at the
@@ -728,6 +817,27 @@
    * (12px + 8px = 20px). The narrower layouts state their own sum — see the
    * 900px and phone blocks, where the shell and the rows change. */
   padding: 0 calc(var(--app-inset) + 8px);
+}
+
+/* The two ends of the title bar share the room left by the search field as
+ * equal flexible groups, which centres the field between them without
+ * measuring anything. On narrow widths (stella.css, 900px) the field is
+ * gone and the left group takes its natural width. */
+.stella-titlebar-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.stella-titlebar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .stella-titlebar-name {
@@ -939,22 +1049,57 @@
  * what it reports is whether the pane is on screen, which has to be visible
  * from the button alone (the pane can be off-screen past the fold on a narrow
  * window). */
+/* The search field in the middle of the title bar. It is a button, not an
+ * input: pressing it opens the conversation's search panel, where the
+ * typing happens. The shape is a Fluent search box — a white field with a
+ * hairline border, the magnifier, the placeholder and the shortcut hint on
+ * the right. Below the compact width the title bar is too narrow for it and
+ * the 900px block hides it. */
 .stella-search-toggle {
-  display: inline-flex;
+  flex: 0 1 388px;
+  min-width: 0;
+  height: 32px;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-left: auto;
-  border: 1px solid transparent;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-dim);
+  background: var(--surface);
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--type-sm);
+  box-shadow: var(--shadow-2);
   cursor: pointer;
   transition:
     background-color var(--lum-dur-fast) var(--lum-ease-out),
     border-color var(--lum-dur-fast) var(--lum-ease-out),
     color var(--lum-dur-fast) var(--lum-ease-out);
+}
+
+.stella-search-toggle > svg {
+  flex: none;
+}
+
+.stella-search-toggle-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stella-search-toggle-kbd {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--type-xs);
+  line-height: 1.4;
 }
 
 .stella-search-toggle:hover {
@@ -963,17 +1108,13 @@
 }
 
 .stella-search-toggle.on {
-  border-color: var(--border);
+  border-color: var(--accent);
   color: var(--text);
 }
 
 .stella-search-toggle:focus-visible {
-  outline: 2px solid var(--border-strong);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-.stella-search-toggle + .stella-screen-toggle {
-  margin-left: 2px;
 }
 
 .stella-sidebar-toggle {
@@ -1047,12 +1188,13 @@
 
 /* --- stella: messages ----------------------------------------------------- */
 
-/* Both speakers wear the same capsule, mirrored: the reader's is the ink
- * capsule and right aligned, the agent's is the neutral bubble and left
- * aligned. The side and the fill carry who spoke; the shape stays one so
- * the list reads as a conversation rather than two kinds of content. */
+/* The agent's words sit flat on the sheet, with its small avatar, name and
+ * time above them; the reader's own words sit in an accent-tinted bubble on
+ * the right. The column keeps the mock's reading measure rather than the
+ * wider code-mode one. */
 .stella-column {
-  gap: 12px;
+  max-width: 760px;
+  gap: 20px;
 }
 
 /* 読み込みの骨組みが履歴に入れ替わる瞬間は「会話面が現れた」入場なので、
@@ -1074,6 +1216,24 @@
   gap: 2px;
 }
 
+/* An agent's message is a two-column grid: the avatar slot stays in column
+ * one (empty on a continuation, so the body keeps the same left edge) and
+ * the message itself in column two. Rows that are not a speaker's message
+ * (the running dots, the question and request cards) keep the plain column
+ * above. */
+.stella-msg-agent {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.stella-msg-agent > .stella-msg-avatar {
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 2px;
+}
+
 /* A message that just ARRIVED, not one that merely rendered (see
  * styles/motion.css and hooks/useArrivals.ts): opening a conversation paints
  * its whole window and paging back inserts history above the reader, and
@@ -1084,9 +1244,16 @@
 }
 
 /* A continuation belongs to the message above it: only the gap closes, so
- * a run of replies reads as one answer without merging the bubbles. */
+ * a run of replies reads as one answer. The avatar and name are dropped by
+ * the component (StellaMessage), leaving the column's edge in place. */
 .stella-msg.continued {
-  margin-top: -8px;
+  margin-top: -12px;
+}
+
+/* A continuation has no speaker header; hide the clock line too, or a
+ * lone time would sit above the body with no name beside it. */
+.stella-msg.continued .stella-msg-who {
+  display: none;
 }
 
 .stella-msg-main {
@@ -1097,47 +1264,82 @@
   gap: 2px;
 }
 
+.stella-msg-agent > .stella-msg-main {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* The name-and-time line above an agent's words. The reader's own message
+ * keeps its clock under the bubble (chat.css), so this is the other voice's
+ * header only. */
+.stella-msg-who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stella-msg-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--type-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A message the primary agent sent into this conversation: labelled with
  * its sender and outlined so it reads as another agent's words rather than
  * this agent's own reply. */
 .stella-msg-from {
-  margin-left: 4px;
+  flex: none;
   font-size: var(--type-xs);
-  color: var(--text-faint);
+  font-weight: 600;
+  color: var(--text-dim);
 }
 
-.stella-msg[data-from-agent] .stella-msg-bubble {
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-/* The agent's capsule: the same radius ramp as the reader's, with the
- * smallest step on the corner nearest its speaker. */
+/* The agent's body is flat on the sheet: no fill and no padding. A message
+ * from another agent puts a subtle surface and a hairline around the body so
+ * it cannot be mistaken for this agent's own words. */
 .stella-msg-bubble {
   min-width: 0;
   max-width: 100%;
-  padding: 12px 16px;
-  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-bubble)
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.stella-msg[data-from-agent] .stella-msg-bubble {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg)
     var(--radius-xs);
   background: var(--stella-agent-msg-bg);
 }
 
-/* The reader's capsule keeps the shared shape; stella fills it with the
- * reader colour (the ink capsule in the light theme, the light one in the
- * dark theme; see tokens.css). */
+/* The reader's message: an accent-tinted bubble with a hairline of the
+ * accent, the three corners rounded and the corner nearest the reader cut to
+ * the smallest step so the bubble points at its writer. */
 .stella-transcript .msg.user {
-  background: var(--stella-user-msg-bg);
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--surface));
+  border-radius: var(--radius-bubble) var(--radius-bubble) var(--radius-xs)
+    var(--radius-bubble);
+  background: var(--accent-soft);
+  color: var(--stella-user-msg-ink);
 }
 
-/* The time under the agent's capsule starts where its words start, not at
- * the capsule's outer edge. */
+/* The reply and copy controls start where the agent's words start, under the
+ * body rather than indented to an old bubble's inner edge. */
 .stella-msg .msg-meta.start {
-  padding-left: 16px;
+  padding-left: 0;
 }
 
 .stella-msg .stella-msg-body {
   min-width: 0;
   font-size: var(--type-md);
-  line-height: 1.75;
+  line-height: 1.7;
   /* A long identifier (a path, a URL) breaks instead of widening the column
    * past the viewport on a phone. */
   overflow-wrap: anywhere;
@@ -1921,6 +2123,20 @@
     padding: 0 16px;
   }
 
+  /* The title bar is too narrow for the search field here: the left group
+   * takes what it needs and the right toggle stays at the far edge. */
+  .stella-titlebar-start {
+    flex: 1 1 auto;
+  }
+
+  .stella-titlebar-end {
+    flex: 0 0 auto;
+  }
+
+  .stella-search-toggle {
+    display: none;
+  }
+
   /* The list is a screen of its own: the whole width, the whole height, and
    * its own scroll. It also gives up the centred offset: it is no longer a
    * column standing in the middle of a room, it is the room. */
@@ -2267,7 +2483,6 @@
 /* The back button and the screen toggle are the only ways in and out of the
  * conversation on a phone, so both are fingertip-sized targets. */
 @media (hover: none), (pointer: coarse) {
-  .stella-search-toggle,
   .stella-screen-toggle {
     width: 34px;
     height: 34px;
@@ -2302,6 +2517,10 @@
     font-size: var(--type-md);
   }
 
+  .stella-sidebar-header {
+    padding: 8px 12px 4px;
+  }
+
   .stella-agent-meta {
     font-size: var(--type-sm);
   }
@@ -2319,7 +2538,6 @@
     height: 40px;
   }
 
-  .stella-search-toggle,
   .stella-screen-toggle {
     width: 36px;
     height: 36px;

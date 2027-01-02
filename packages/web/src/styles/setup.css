@@ -33,7 +33,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-16);
 }
 
 .setup-head {
@@ -88,7 +88,7 @@
 .setup-step-title {
   margin: 0;
   font-size: var(--type-xl);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -133,11 +133,13 @@
  * lighter so the form's 接続 is still read first. */
 .setup-local {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--bg);
 }
 
-.setup-local:hover {
+.setup-local:hover:not(:disabled) {
   background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 /* The two moves stay reachable because they are outside the scroller: a

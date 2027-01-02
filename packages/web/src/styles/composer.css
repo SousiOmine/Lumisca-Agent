@@ -19,9 +19,10 @@
   flex-direction: column;
 }
 
-/* The composer is a soft capsule lying on the sheet: it is the one control
- * the eye returns to on every message, so it takes the largest radius and
- * answers focus with a ring instead of a hard border swap. */
+/* The composer is a Fluent 2 text field: a neutral face with a 1px
+ * border-strong frame, an 8px corner and a contact shadow. Focus is answered
+ * by an accent underline along the bottom edge (see the focus rule below);
+ * the field itself never draws a second frame. */
 .input-composer {
   width: 100%;
   max-width: 880px;
@@ -33,10 +34,10 @@
   flex-direction: column;
   gap: 6px;
   background: var(--input-bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
-  padding: 10px 14px 10px;
-  box-shadow: 0 1px 2px var(--accent-soft);
+  padding: 10px 10px 8px 12px;
+  box-shadow: var(--shadow-4);
   transition:
     border-color var(--lum-dur-fast) var(--lum-ease-out),
     box-shadow var(--lum-dur-fast) var(--lum-ease-out);
@@ -65,6 +66,13 @@
   flex: none;
   width: var(--input-attach-size);
   height: var(--input-attach-size);
+  /* Fluent 2 controls are rounded 4px squares, not pills. */
+  border-radius: var(--radius-xs);
+}
+
+.input-attach:hover {
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 /* The plus and the menu it opens. The slot is the menu's containing block:
@@ -80,7 +88,7 @@
 /* Open, the trigger answers the same way a hover does: the menu hangs right
  * above it, and one of the two has to say which control it belongs to. */
 .input-attach[aria-expanded="true"] {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -94,10 +102,12 @@
   min-width: 200px;
   max-width: min(260px, calc(100vw - 24px));
   padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px var(--shadow);
+  box-shadow: var(--shadow-8);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -374,8 +384,10 @@
 
 /* highlight the composer while files are dragged over it */
 .input-composer.dragging {
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    var(--shadow-4);
 }
 
 /* ---- @mention file suggestions ------------------------------------------ */
@@ -392,10 +404,12 @@
   width: min(440px, calc(100vw - 40px));
   max-height: 240px;
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: var(--shadow-8);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -484,15 +498,30 @@
   width: min(480px, 100%);
   max-height: 240px;
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: var(--shadow-8);
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 1px;
   animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
+}
+
+/* Without backdrop blur the translucent acrylic would sit over whatever
+ * happens to be behind it; fall back to the opaque surface then. */
+@supports not (
+    (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px))
+  ) {
+  .attach-popover,
+  .mention-popover,
+  .slash-popover {
+    background-color: var(--surface);
+  }
 }
 
 .slash-status {
@@ -596,11 +625,15 @@
   color: var(--text-faint);
 }
 
-/* Focus is answered with a ring, not with a colour change: the border only
- * deepens one step, so the capsule keeps its shape while it is in use. */
+/* Focus is answered the way a Fluent 2 input is: the frame stays
+ * border-strong and a 2px accent underline runs along the bottom edge. The
+ * glow ring that used to sit here said "focused" twice and washed out the
+ * composer's face. */
 .input-composer:focus-within {
   border-color: var(--border-strong);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  box-shadow:
+    inset 0 -2px 0 var(--accent),
+    var(--shadow-4);
 }
 
 /* ---- lent folders (share) ------------------------------------------------ */
@@ -621,11 +654,13 @@
   box-shadow: 0 0 0 3px var(--share-soft);
 }
 
-/* Focus keeps its ring in the same colour: the user is in the field, and the
- * loan is still true. */
+/* Focus keeps its underline and ring in the same colour: the user is in the
+ * field, and the loan is still true. */
 .input-composer.sharing:focus-within {
   border-color: var(--share);
-  box-shadow: 0 0 0 4px var(--share-soft);
+  box-shadow:
+    inset 0 -2px 0 var(--share),
+    0 0 0 3px var(--share-soft);
 }
 
 /* The count sits in the composer's column (same width, same centring), so the
@@ -669,7 +704,8 @@
   border: none;
   outline: none;
   padding: calc((var(--input-attach-size) - 1lh) / 2) 4px 2px;
-  font-family: var(--mono);
+  /* Fluent 2 writes in the UI sans, not a code face: the field is prose. */
+  font-family: var(--ui);
   font-size: var(--type-md);
   line-height: 1.6;
   /* One line at rest: the field starts as tall as the line the caret is on
@@ -735,7 +771,7 @@
 .input-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-left: auto;
 }
 
@@ -747,24 +783,31 @@
 
 /* Stop and send: the two buttons that carry one glyph and no words.
  *
- * They are squares, not capsules — an icon-only control reads as a target
- * and the reader aims at its centre, so a shape whose width follows its
- * padding makes one of them a different size from the other for no reason
- * (the stop glyph and the send glyph are both 14px). `aspect-ratio` is what
- * says "square": the height comes from the icon and the padding, and the
- * width follows it, so neither growing the glyph nor changing the font
- * breaks the pair. */
+ * They are Fluent 2 squares: 32px (the same token the attach control takes)
+ * and 4px corners. `aspect-ratio` keeps the pair square if the token ever
+ * grows, so the stop glyph and the send glyph always share one size (both
+ * are 14px) and the reader aims at the same target in both states. */
 .input-actions .btn:not(.btn-with-label) {
   aspect-ratio: 1;
-  width: 36px;
+  width: var(--input-attach-size);
   padding: 0;
   justify-content: center;
+  /* Fluent 2: a square 4px-cornered control, not a pill. */
+  border-radius: var(--radius-xs);
+}
+
+/* The primary action is the one filled accent control in the composer. It
+ * takes the 4px corner whether or not it carries a label. */
+.input-actions .btn.primary {
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-2);
 }
 
 .input-composer .model-switch {
   background: transparent;
   border-color: transparent;
-  padding: 0 12px;
+  border-radius: var(--radius-xs);
+  padding: 0 8px;
 }
 
 /* ---- narrow windows ------------------------------------------------------- */

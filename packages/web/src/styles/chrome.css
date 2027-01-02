@@ -9,16 +9,17 @@
  * the tab bar on the left and the app menu + window controls on the
  * right, and its empty area is the drag handle (see TitleBar.tsx).
  *
- * The strip and the tab bar paint the canvas, not a surface: the chat below
- * is the surface, and painting the chrome as a second one would put two
- * faces at the same level with a line between them. */
+ * The strip and the tab bar are transparent so the Mica canvas of the app
+ * root (layout.css) shows through them: the chat below is the surface, and
+ * painting the chrome as a second one would put two faces at the same level
+ * with a line between them. */
 
 .titlebar {
   display: flex;
   align-items: stretch;
   height: var(--tab-height);
   flex: none;
-  background: var(--bg);
+  background: transparent;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -102,7 +103,7 @@
 }
 
 .titlebar-btn:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -144,7 +145,7 @@
 }
 
 .connection-picker-trigger:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -188,10 +189,12 @@
   min-width: 220px;
   max-width: min(320px, calc(100vw - 24px));
   padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px var(--shadow);
+  box-shadow: var(--shadow-8);
   animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
@@ -200,7 +203,8 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 8px;
+  min-height: 32px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--type-sm);
@@ -239,7 +243,7 @@
 }
 
 .connection-option.manage:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -270,7 +274,9 @@
    * the other floating surfaces use. The 600px block further down keeps its
    * own 4px, because there only the card needs air. */
   padding: 0 var(--app-inset);
-  background: var(--bg);
+  /* Transparent: the Mica canvas of the app root shows through the bar and
+   * behind the tab cards, the same sheet the title bar sits on. */
+  background: transparent;
   height: var(--tab-height);
   overflow-x: auto;
   overflow-y: hidden;
@@ -303,7 +309,7 @@
 }
 
 .tab:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -330,7 +336,7 @@
   background: var(--tab-active-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  box-shadow: var(--tab-active-shadow);
+  box-shadow: var(--shadow-2);
   pointer-events: none;
 }
 
@@ -353,7 +359,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   color: var(--text-faint);
   flex: none;
 }
@@ -380,13 +386,13 @@
   width: 32px;
   height: 32px;
   align-self: center;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   color: var(--text-dim);
   flex: none;
 }
 
 .tab-new:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -404,23 +410,30 @@
   position: relative;
 }
 
+/* Menus and popovers are acrylic: a translucent sheet that blurs the canvas
+ * behind it, lifted by the 8-step shadow. The same surface is used by the tab
+ * context menu, the connection picker and the picker panels (pickers.css,
+ * model-picker.css, composer popovers). */
 .app-menu {
   z-index: 50;
   min-width: 200px;
-  padding: 8px;
-  background: var(--surface);
+  padding: 4px;
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: var(--shadow-8);
   animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
 .app-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--type-sm);
@@ -431,7 +444,7 @@
 }
 
 .app-menu-item:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .app-menu-shortcut {
@@ -451,20 +464,23 @@
   position: fixed;
   z-index: 50;
   min-width: 200px;
-  padding: 8px;
-  background: var(--surface);
+  padding: 4px;
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: var(--shadow-8);
   animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
 .tab-context-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--type-sm);
@@ -475,7 +491,7 @@
 }
 
 .tab-context-item:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .tab-context-item:disabled {
@@ -508,11 +524,13 @@
   top: 0;
   left: calc(100% - 2px);
   min-width: 190px;
-  padding: 8px;
-  background: var(--surface);
+  padding: 4px;
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow);
+  box-shadow: var(--shadow-8);
 }
 
 .tab-context-submenu.flip-left {
@@ -529,6 +547,20 @@
 /* kept mounted (so it can be measured for the flip decision) but inert */
 .tab-context-submenu.hidden {
   visibility: hidden;
+}
+
+/* Without backdrop blur the translucent acrylic would sit over whatever
+ * happens to be behind it; fall back to the opaque surface then. */
+@supports not (
+    (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px))
+  ) {
+  .app-menu,
+  .tab-context-menu,
+  .tab-context-submenu,
+  .connection-picker-popover {
+    background: var(--surface);
+  }
 }
 
 /* live indicator: a pulsing accent dot while the session is working */
@@ -603,6 +635,11 @@
 
   .titlebar-btn {
     width: 40px;
+  }
+
+  /* The connection list's compact desktop rows grow for a fingertip. */
+  .connection-option {
+    min-height: 40px;
   }
 }
 

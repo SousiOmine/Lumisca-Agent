@@ -28,6 +28,8 @@ function render(
     onEditAgent?: () => void;
     onToggleScreen?: () => void;
     screenOpen?: boolean;
+    onToggleSearch?: () => void;
+    searchOpen?: boolean;
   } = {},
 ): string {
   initLocale("ja");
@@ -46,6 +48,12 @@ function render(
         ? {}
         : { onToggleScreen: overrides.onToggleScreen }),
       screenOpen: overrides.screenOpen ?? false,
+      ...(overrides.onToggleSearch === undefined
+        ? {}
+        : { onToggleSearch: overrides.onToggleSearch }),
+      ...(overrides.searchOpen === undefined
+        ? {}
+        : { searchOpen: overrides.searchOpen }),
     }),
   );
 }
@@ -157,4 +165,26 @@ test("StellaTitleBarHeader: the sidebar toggle mirrors the desktop sidebar state
   assertStringIncludes(collapsed, 'aria-pressed="false"');
   assertStringIncludes(collapsed, 'title="サイドバーを表示"');
   assertStringIncludes(collapsed, 'tabler-icon-layout-sidebar-left-expand"');
+});
+
+test("StellaTitleBarHeader: the search field is centred and keeps its label", () => {
+  assertEquals(render().includes("stella-search-toggle"), false);
+  const html = render({ onToggleSearch: () => {} });
+  // A Fluent-style search field: the visible placeholder, the shortcut hint,
+  // and the existing accessible name.
+  assertStringIncludes(html, "stella-search-toggle");
+  assertStringIncludes(html, 'aria-label="会話を検索"');
+  assertStringIncludes(html, 'aria-pressed="false"');
+  assertStringIncludes(html, "stella-search-toggle-label");
+  assertStringIncludes(html, ">検索</span>");
+  assertStringIncludes(html, "Ctrl K");
+  // It sits between the two flexible ends, so the left group and the right
+  // toggle stay on their edges around it.
+  const start = html.indexOf("stella-titlebar-start");
+  const search = html.indexOf("stella-search-toggle");
+  const end = html.indexOf("stella-titlebar-end");
+  assert(start >= 0 && search > start && end > search, html);
+  const opened = render({ onToggleSearch: () => {}, searchOpen: true });
+  assertStringIncludes(opened, 'aria-pressed="true"');
+  assertStringIncludes(opened, "stella-search-toggle on");
 });

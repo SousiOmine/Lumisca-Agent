@@ -229,6 +229,20 @@
   }
 }
 
+/* The placeholder rows of a list whose first read is still in flight: a
+ * quiet breath of opacity, so the wait reads as loading rather than as three
+ * grey blocks that never change. Opacity only: the rows keep their box and
+ * the real rows replace them in place. A loop, so reduced-motion stops it. */
+@keyframes lum-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
 /* Subtle left-to-right sheen while the agent is thinking before its first
  * token arrives; uses mask-position so the text keeps its single color. */
 @keyframes lum-shimmer {

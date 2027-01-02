@@ -44,6 +44,8 @@ export function StellaTranscript({
   conversation,
   pending,
   agentName = "",
+  agentId = "",
+  agentIcon = "",
   visualBase,
   attachBase,
   uploadBase,
@@ -66,8 +68,13 @@ export function StellaTranscript({
   conversation: StellaConversationState;
   /** A prompt sent whose server entry has not arrived yet. */
   pending?: PendingPromptData;
-  /** The agent's name, for quoting its messages in a reply. */
+  /** The agent's name, for quoting its messages in a reply and for the name
+   * line above its own messages. */
   agentName?: string;
+  /** The agent's id, for the avatar beside its messages. */
+  agentId?: string;
+  /** The agent's stored icon, or "" for the initial. */
+  agentIcon?: string;
   /** Asset base of the conversation (see MarkdownBlock). */
   visualBase: string;
   /** Attachment base of the conversation (the files send_chat sent). */
@@ -223,6 +230,8 @@ export function StellaTranscript({
                   entryKeyAttr={key}
                   highlighted={highlightedKey === key}
                   agentName={agentName}
+                  agentId={agentId}
+                  agentIcon={agentIcon}
                   visualBase={visualBase}
                   attachBase={attachBase}
                   uploadBase={uploadBase}

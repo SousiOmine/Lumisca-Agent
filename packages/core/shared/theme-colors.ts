@@ -10,6 +10,6 @@
  * `styles_test.ts` fails when the two disagree, so the pair cannot drift.
  */
 export const THEME_COLORS = {
-  dark: "#06060a",
-  light: "#e6eaf2",
+  dark: "#1f1f1f",
+  light: "#f5f5f5",
 } as const;

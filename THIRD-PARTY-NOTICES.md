@@ -23,6 +23,13 @@ Lumisca-Agent の配布物に含まれるサードパーティ製ファイルと
 - **著作権表示**: `Copyright (c) 2013-2020 Khan Academy and other contributors`
 - **ライセンス**: MIT License
 
+## Fluent System Icons
+
+- **出所**: npm パッケージ `@fluentui/svg-icons` 1.1.348 に含まれる 20px regular の SVG パスを、`packages/web/src/fluent-icons.tsx` に Preact コンポーネントとして埋め込んでいます。ビルド時に `@tabler/icons-preact` の import をこのモジュールへ差し替えます。
+- **内容**: 画面上のアイコン表示に使う Fluent UI System Icons の SVG パスデータです。
+- **著作権表示**: Copyright (c) Microsoft Corporation.
+- **ライセンス**: MIT License（`fluentui-system-icons` リポジトリの MIT ライセンスに準拠）。
+
 ## chibi-asr / chibi-runtime
 
 - **出所**: npm パッケージ `chibi-runtime` 0.1.0 に同梱の WebAssembly モジュール `dist/asr/web/simd/chibi_asr.js` と `chibi_asr_bg.wasm` を、ビルド時に無改変でサーバーバイナリと同じ階層へコピーします（デスクトップ版では `server/chibi_asr.js` と `server/chibi_asr_bg.wasm` リソース）。

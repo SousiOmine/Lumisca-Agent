@@ -179,38 +179,40 @@ test("StellaTranscript: nothing of the model's machinery can appear", () => {
 });
 
 test("StellaTranscript: a conversation reads as messages, not rows", () => {
-  const html = render({
-    entries: [
-      {
-        role: "user",
-        text: "直して",
-        segments: [{ type: "text", text: "直して" }],
-        attachments: [],
-        files: [],
-        timestamp: Date.now(),
-      },
-      {
-        role: "assistant",
-        text: "直しました。",
-        segments: [{ type: "text", text: "直しました。" }],
-        attachments: [],
-        files: [],
-        timestamp: Date.now() + 1,
-      },
-    ],
-  });
-  // The reader's own message keeps the shared capsule (the same element
-  // code mode draws), and the agent's answer wears the same capsule
-  // mirrored to the left.
+  const html = render(
+    {
+      entries: [
+        {
+          role: "user",
+          text: "直して",
+          segments: [{ type: "text", text: "直して" }],
+          attachments: [],
+          files: [],
+          timestamp: Date.now(),
+        },
+        {
+          role: "assistant",
+          text: "直しました。",
+          segments: [{ type: "text", text: "直しました。" }],
+          attachments: [],
+          files: [],
+          timestamp: Date.now() + 1,
+        },
+      ],
+    },
+    undefined,
+    { agentName: "Aide", agentId: "a1" },
+  );
+  // The reader's own message keeps the shared bubble element, and the
+  // agent's answer is flat on the sheet with its avatar and name line.
   assertStringIncludes(html, "msg-user-wrap");
   assertStringIncludes(html, "stella-msg");
   assertStringIncludes(html, "stella-msg-bubble");
-  // Each message carries the time it was said under it.
+  assertStringIncludes(html, "stella-msg-avatar");
+  // Each message carries the time it was said.
   assertStringIncludes(html, "msg-time");
   // The reader's own message: the time is the RIGHTMOST thing there, so the
-  // clock does not move when the actions appear on hover. (The agent's
-  // message mirrors it — the clock first, then its copy control — because
-  // that text starts on the left.)
+  // clock does not move when the actions appear on hover.
   const userMeta = html.slice(
     html.indexOf('class="msg-meta"'),
     html.indexOf('class="msg-meta start"'),
@@ -219,52 +221,91 @@ test("StellaTranscript: a conversation reads as messages, not rows", () => {
     ...userMeta.matchAll(/class="(msg-action-btn|msg-time)"/g),
   ].map((match) => match[1]);
   assertEquals(order.at(-1), "msg-time", order.join(","));
-  // …and the agent's answer can be copied too, after its clock.
+  // The agent's name and clock share the line above its body, in that
+  // order; the meta row under the body holds the actions.
+  const who = html.slice(
+    html.indexOf('class="stella-msg-who"'),
+    html.indexOf('class="stella-msg-bubble"'),
+  );
+  assertStringIncludes(who, "stella-msg-name");
+  assert(who.indexOf("Aide") < who.indexOf("msg-time"), who);
   const agentMeta = html.slice(html.indexOf('class="msg-meta start"'));
-  const agentOrder = [
-    ...agentMeta.matchAll(/class="(msg-(?:action-btn|time)[^"]*)"/g),
-  ].map((match) => match[1]);
-  assertEquals(agentOrder[0], "msg-time", agentOrder.join(","));
   // Drawn at rest: this bubble is no `.msg-user-wrap`, so a control waiting
   // for the hover was drawn nowhere at all (see styles_test.ts).
-  assert(agentOrder.includes("msg-action-btn rest"), agentOrder.join(","));
+  assertStringIncludes(agentMeta, "msg-action-btn rest");
 });
 
 test("StellaTranscript: consecutive agent messages are separate bubbles", () => {
   const now = Date.now();
-  const html = render({
-    entries: [
-      {
-        role: "user",
-        text: "一つ目",
-        segments: [{ type: "text", text: "一つ目" }],
-        attachments: [],
-        files: [],
-        timestamp: now,
-      },
-      {
-        role: "assistant",
-        text: "返事一",
-        segments: [{ type: "text", text: "返事一" }],
-        attachments: [],
-        files: [],
-        timestamp: now + 1,
-      },
-      {
-        role: "assistant",
-        text: "返事二",
-        segments: [{ type: "text", text: "返事二" }],
-        attachments: [],
-        files: [],
-        timestamp: now + 2,
-      },
-    ],
-  });
-  // Two replies in a row keep the same capsule: the second is a
-  // continuation, so the gap closes and the run reads as one answer.
-  assertEquals((html.match(/class="stella-msg continued"/g) ?? []).length, 1);
+  const html = render(
+    {
+      entries: [
+        {
+          role: "user",
+          text: "一つ目",
+          segments: [{ type: "text", text: "一つ目" }],
+          attachments: [],
+          files: [],
+          timestamp: now,
+        },
+        {
+          role: "assistant",
+          text: "返事一",
+          segments: [{ type: "text", text: "返事一" }],
+          attachments: [],
+          files: [],
+          timestamp: now + 1,
+        },
+        {
+          role: "assistant",
+          text: "返事二",
+          segments: [{ type: "text", text: "返事二" }],
+          attachments: [],
+          files: [],
+          timestamp: now + 2,
+        },
+      ],
+    },
+    undefined,
+    { agentName: "Aide", agentId: "a1" },
+  );
+  // Two replies in a row are two messages, and the second is a
+  // continuation: the gap closes and the avatar and name are not repeated.
+  assertEquals(
+    (html.match(/class="stella-msg stella-msg-agent continued"/g) ?? []).length,
+    1,
+  );
   assertEquals((html.match(/class="stella-msg-bubble"/g) ?? []).length, 2);
-  assertEquals(html.includes("stella-msg-avatar"), false, html);
+  assertEquals((html.match(/stella-msg-avatar/g) ?? []).length, 1);
+  assertEquals((html.match(/class="stella-msg-name"/g) ?? []).length, 1);
+});
+
+test("StellaTranscript: another agent's message is labelled and outlined", () => {
+  const html = render(
+    {
+      entries: [
+        {
+          role: "assistant",
+          text: "調べた結果です。",
+          segments: [{ type: "text", text: "調べた結果です。" }],
+          attachments: [],
+          files: [],
+          timestamp: 1,
+          fromAgent: { id: "a2", name: "調べ役" },
+        },
+      ],
+    },
+    undefined,
+    { agentName: "Aide", agentId: "a1" },
+  );
+  // The sender is labelled above the body, and the body is marked so the
+  // outlined card distinguishes another agent's words from this agent's own.
+  assertStringIncludes(html, 'data-from-agent="true"');
+  assertStringIncludes(html, "stella-msg-from");
+  assertStringIncludes(html, "調べ役");
+  // The avatar belongs to the sender, not to the open agent.
+  assertStringIncludes(html, "stella-msg-avatar");
+  assertEquals(html.includes('class="stella-msg-name"'), false, html);
 });
 
 test("StellaTranscript: a new day opens a separator", () => {

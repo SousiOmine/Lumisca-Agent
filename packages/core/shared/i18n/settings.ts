@@ -44,6 +44,17 @@ export const settings = {
     ja: "システム設定に連動",
     en: "Match system",
   },
+  /** The accent presets of the Fluent 2 refresh. Per client, like the theme:
+   * the value stays the stored setting's vocabulary, the label is what the
+   * reader picked. */
+  "settings.appearance.accent.label": {
+    ja: "アクセントカラー",
+    en: "Accent color",
+  },
+  "settings.appearance.accent.violet": { ja: "バイオレット", en: "Violet" },
+  "settings.appearance.accent.blue": { ja: "ブルー", en: "Blue" },
+  "settings.appearance.accent.green": { ja: "グリーン", en: "Green" },
+  "settings.appearance.accent.orange": { ja: "オレンジ", en: "Orange" },
   "settings.appearance.sendShortcut.label": {
     ja: "送信キー",
     en: "Send shortcut",

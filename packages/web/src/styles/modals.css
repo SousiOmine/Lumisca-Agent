@@ -26,7 +26,8 @@
 }
 
 /* A dialog is a sheet of the same family as the chat pane: surface, hairline
- * border, the large radius step, the panel shadow. */
+ * border, the large radius step and the deepest Fluent elevation, since it is
+ * the one surface floating over the page. */
 .modal {
   /* The caller's width (see Modal.tsx) — the token also carries the shared
    * default, so a dialog is always sized. */
@@ -40,7 +41,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-16);
   /* No fill mode, for the reason above: the entrance must not hold the
    * properties the exit transitions. */
   animation: lum-rise var(--lum-dur-mid) var(--lum-ease-out);
@@ -137,8 +138,20 @@
   color: var(--text-dim);
 }
 
+/* Flat Fluent fields: the shared base rule already gives the hairline border
+ * and the 4px corner; naming them here keeps a dialog's fields consistent even
+ * where another sheet styles the same element inside a modal. */
+.modal input,
+.modal textarea,
+.modal select {
+  border-radius: var(--radius-xs);
+}
+
+/* Dialog footer: the actions sit on one line at the right edge, cancel before
+ * the primary (the DOM order). */
 .modal-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -179,8 +192,9 @@
   align-items: center;
   justify-content: flex-start;
   width: 100%;
+  min-height: 32px;
   gap: 8px;
-  padding: 8px 8px;
+  padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -212,13 +226,13 @@
 }
 
 .model-item:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .model-item.selected {
-  background: var(--surface-3);
-  color: var(--text);
-  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .model-item .model-id {

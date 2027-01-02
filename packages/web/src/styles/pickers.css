@@ -106,7 +106,7 @@
 }
 
 .recent-item:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .recent-item-body {
@@ -194,17 +194,18 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-height: 32px;
   font-size: var(--type-sm);
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  padding: 0 12px;
   text-align: left;
 }
 
 .workspace-picker-trigger:hover {
-  border-color: var(--border-strong);
+  border-color: var(--text-faint);
 }
 
 .workspace-picker-name {
@@ -233,11 +234,13 @@
   right: 0;
   z-index: 40;
   min-width: 260px;
-  background: var(--surface);
+  background: var(--acrylic);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 4px;
-  box-shadow: 0 8px 24px var(--shadow);
+  box-shadow: var(--shadow-8);
   animation: lum-rise-small var(--lum-dur-fast) var(--lum-ease-out) both;
 }
 
@@ -251,7 +254,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px;
+  min-height: 32px;
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: var(--type-sm);
@@ -263,9 +267,9 @@
 }
 
 .workspace-option.selected {
-  background: var(--surface-3);
-  color: var(--text);
-  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .workspace-option-icon {
@@ -332,6 +336,17 @@
 
 .workspace-option.create:hover {
   background: var(--accent-soft);
+}
+
+/* Without backdrop blur the translucent acrylic would sit over whatever
+ * happens to be behind it; fall back to the opaque surface then. */
+@supports not (
+    (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px))
+  ) {
+  .workspace-popover {
+    background: var(--surface);
+  }
 }
 
 /* ---- narrow windows ------------------------------------------------------- */

@@ -80,13 +80,13 @@
 }
 
 .folder-browser-place:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .folder-browser-place.active {
-  background: var(--surface-3);
-  color: var(--text);
-  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .folder-browser-place-name {
@@ -134,7 +134,7 @@
 }
 
 .folder-browser-crumb:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 
@@ -147,6 +147,7 @@
  * state of the list, not a hover. */
 .folder-browser-toggle.on {
   background: var(--accent-soft);
+  border-color: var(--accent);
   color: var(--accent);
 }
 
@@ -163,8 +164,8 @@
 
 /* the list is focused on open (its rows are operated with ↑/↓ and Enter) */
 .folder-browser-list:focus-visible {
-  outline: 1px solid var(--border-strong);
-  outline-offset: -1px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* A navigation in flight dims the previous listing instead of blanking it:
@@ -177,6 +178,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   font-size: var(--type-sm);
@@ -189,13 +191,13 @@
 }
 
 .folder-browser-row.dir:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .folder-browser-row.dir.selected {
-  background: var(--surface-3);
-  color: var(--text);
-  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* a file can be looked at, not picked */

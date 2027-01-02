@@ -99,6 +99,11 @@ export type {
   StellaStatus,
 } from "@lumisca/core/shared";
 
+/** The accent presets the stylesheet draws under `html[data-accent]` (see
+ * accent.ts and styles/tokens.css). The default violet has no attribute block
+ * of its own: it is the tokens the stylesheet already declares. */
+export type AccentSetting = "violet" | "blue" | "green" | "orange";
+
 /** Assistant message with text/tool-call content, for rendering. */
 export type AssistantMessage = Extract<Message, { role: "assistant" }>;
 /** Tool-result message, for pairing with its assistant tool call. */

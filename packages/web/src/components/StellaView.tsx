@@ -586,6 +586,8 @@ export function StellaView({
             conversation={conversation}
             pending={pendingVisible ? (pending ?? undefined) : undefined}
             agentName={agent?.name ?? ""}
+            agentId={agent?.id ?? ""}
+            agentIcon={agent?.icon ?? ""}
             visualBase={visualBase}
             attachBase={attachBase}
             uploadBase={uploadBase}

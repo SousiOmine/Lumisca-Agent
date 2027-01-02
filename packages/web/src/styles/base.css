@@ -42,12 +42,6 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Keep every Tabler icon on the same 1.5 stroke weight across the app.
- * Attribute selector avoids a dead-class finding in styles_test.ts. */
-svg[class*="tabler-icon"] {
-  stroke-width: 1.5;
-}
-
 button {
   font-family: inherit;
   font-size: inherit;
@@ -65,6 +59,9 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+/* Fluent 2 fields are flat: one hairline border in the strong neutral, a 4px
+ * corner and no fill of their own. The keyboard ring comes from the shared
+ * `:focus-visible` rule above, so fields keep one focus cue across the app. */
 input,
 textarea,
 select {
@@ -73,7 +70,7 @@ select {
   color: var(--text);
   background: var(--input-bg);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xs);
   padding: 8px 12px;
 }
 
@@ -113,49 +110,80 @@ select:focus:not(:focus-visible) {
   border: 0;
 }
 
-/* Buttons are capsules: the shape carries the affordance, so the fill and
- * the border stay as quiet as the rest of the ramp. */
+/* Fluent 2 buttons: a 32px control with a 4px corner, the default resting on a
+ * white outlined face and the primary filled with the accent. The fill comes
+ * from the accent and the hover from the surface ramp, so the default stays
+ * quiet beside the one action that matters. */
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  padding: 8px 16px;
-  background: var(--surface-2);
+  min-height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  padding: 0 12px;
+  background: var(--surface);
   color: var(--text);
   font-size: var(--type-sm);
+  font-weight: 600;
+  line-height: 1.2;
   transition:
     background var(--lum-dur-fast) var(--lum-ease-out),
     border-color var(--lum-dur-fast) var(--lum-ease-out),
+    color var(--lum-dur-fast) var(--lum-ease-out),
     transform var(--lum-dur-fast) var(--lum-ease-out);
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: var(--surface-3);
 }
 
 .btn:active:not(:disabled) {
+  background: var(--surface-3);
   transform: scale(0.98);
+}
+
+/* The keyboard focus sits 1px off the control, tighter than the shared 2px
+ * ring, because buttons are packed in rows and menus. */
+.btn:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .btn.primary {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--bg);
   font-weight: 600;
+  box-shadow: var(--shadow-2);
 }
 
-.btn.primary:hover {
+.btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
-.btn.danger:hover {
+.btn.primary:active:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn.danger {
+  color: var(--error);
+}
+
+.btn.danger:hover:not(:disabled),
+.btn.danger:active:not(:disabled) {
   background: var(--error-soft);
+  border-color: var(--error);
   color: var(--error);
 }
 
 .btn.small {
-  padding: 4px 12px;
+  min-height: 28px;
+  padding: 0 8px;
   font-size: var(--type-xs);
 }
 
@@ -164,12 +192,14 @@ select:focus:not(:focus-visible) {
   cursor: default;
 }
 
+/* Icon-only controls: a 32px square with the same 4px corner as the buttons
+ * and the neutral surface hover. */
 .icon-btn {
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   color: var(--text-dim);
   transition:
     background var(--lum-dur-fast) var(--lum-ease-out),
@@ -178,7 +208,7 @@ select:focus:not(:focus-visible) {
 }
 
 .icon-btn:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
 }
 

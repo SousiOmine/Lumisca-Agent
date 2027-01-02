@@ -59,6 +59,9 @@ test("both theme blocks declare the same tokens", async () => {
   );
   const themed = new Map<string, string[]>();
   for (const block of blocks(css)) {
+    // The accent preset blocks pair a theme with an accent value; they
+    // override four tokens and are not the two base themes.
+    if (block.selector.includes("data-accent")) continue;
     const theme = block.selector.match(/data-theme="([^"]+)"/)?.[1];
     if (theme) themed.set(theme, block.tokens);
   }

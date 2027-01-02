@@ -405,6 +405,8 @@ export const chat = {
     ja: "起動中…",
     en: "Starting…",
   },
+  /** The heading over the agent list, beside the create button. */
+  "chat.stella.agents.title": { ja: "エージェント", en: "Agents" },
   "chat.stella.agents.new": { ja: "新しいエージェント", en: "New agent" },
   "chat.stella.agents.name": { ja: "名前", en: "Name" },
   /** Both fields are optional, and the form has to say so: a field that looks
@@ -629,9 +631,11 @@ export const chat = {
     en: "Checking files…",
   },
   "chat.stella.search.open": { ja: "会話を検索", en: "Search conversation" },
+  /** The search field's placeholder, shared by the title bar's search button
+   * and the in-conversation search input. */
   "chat.stella.search.placeholder": {
-    ja: "メッセージを検索…",
-    en: "Search messages…",
+    ja: "検索",
+    en: "Search",
   },
   "chat.stella.search.empty": {
     ja: "一致するメッセージがありません",

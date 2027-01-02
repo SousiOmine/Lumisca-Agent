@@ -133,12 +133,18 @@ test("StellaSidebar: no row is marked as working", () => {
 });
 
 test("StellaSidebar: the face is what identifies a row", () => {
-  // 32px read as a badge beside the name rather than as the face the reader
-  // scans down. 40 gives the two lines a face of their own height without
-  // turning the row into a profile header (the conversation's header keeps
-  // its 22: that strip is one line tall).
+  // 32px matches the row's two lines and leaves room for the preview, while
+  // staying large enough for the initial to read as a face.
   const html = render();
-  assertStringIncludes(html, "width:40px;height:40px");
+  assertStringIncludes(html, "width:32px;height:32px");
+});
+
+test("StellaSidebar: the list has a section heading and a create button", () => {
+  const html = render();
+  assertStringIncludes(html, "stella-sidebar-header");
+  assertStringIncludes(html, "stella-sidebar-title");
+  assertStringIncludes(html, ">エージェント</h2>");
+  assertStringIncludes(html, 'title="新しいエージェント"');
 });
 
 test("StellaSidebar: the identity editor is offered only by its switch", () => {
@@ -207,6 +213,17 @@ test("StellaSidebar: the empty list is not shown while it is being read", () => 
   const waiting = render([], true);
   assertStringIncludes(waiting, "読み込み中");
   assertEquals(waiting.includes("エージェントがいません"), false);
+  // The wait is drawn as the three rows the list is about to have: an avatar
+  // circle and two bars each, not a sentence over a blank column.
+  assertEquals(
+    (waiting.match(/class="stella-agent-skeleton"/g) ?? []).length,
+    3,
+  );
+  assertEquals(
+    (waiting.match(/stella-agent-skeleton-avatar/g) ?? []).length,
+    3,
+  );
+  assertEquals((waiting.match(/stella-agent-skeleton-bar/g) ?? []).length, 6);
 
   // Settled with nothing: the empty state is now the truth.
   const empty = render([], false);
