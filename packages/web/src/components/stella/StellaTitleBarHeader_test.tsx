@@ -30,6 +30,8 @@ function render(
     screenOpen?: boolean;
     searchQuery?: string;
     onSearchQueryChange?: (query: string) => void;
+    searchBarOpen?: boolean;
+    onSearchBarClose?: () => void;
   } = {},
 ): string {
   initLocale("ja");
@@ -52,6 +54,12 @@ function render(
         ? {}
         : { onSearchQueryChange: overrides.onSearchQueryChange }),
       searchQuery: overrides.searchQuery ?? "",
+      ...(overrides.searchBarOpen === undefined
+        ? {}
+        : { searchBarOpen: overrides.searchBarOpen }),
+      ...(overrides.onSearchBarClose === undefined
+        ? {}
+        : { onSearchBarClose: overrides.onSearchBarClose }),
     }),
   );
 }
@@ -192,4 +200,20 @@ test("StellaTitleBarHeader: the search field is centred and is a real input", ()
   assertStringIncludes(withQuery, 'value="hello"');
   assertStringIncludes(withQuery, "stella-search-clear");
   assertEquals(withQuery.includes("Ctrl K"), false);
+});
+
+test("StellaTitleBarHeader: the phone search bar takes the whole title bar", () => {
+  // At phone width the field is hidden and the app menu opens it. While it
+  // is open the header marks itself and draws its own way out.
+  const html = render({
+    onSearchQueryChange: () => {},
+    searchBarOpen: true,
+    onSearchBarClose: () => {},
+  });
+  assertStringIncludes(html, 'class="stella-titlebar searching"');
+  assertStringIncludes(html, "stella-search-back");
+  assertStringIncludes(html, 'aria-label="検索を閉じる"');
+  const closed = render({ onSearchQueryChange: () => {} });
+  assertStringIncludes(closed, 'class="stella-titlebar"');
+  assertEquals(closed.includes("stella-search-back"), false);
 });

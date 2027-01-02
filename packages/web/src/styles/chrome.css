@@ -670,4 +670,11 @@
   .titlebar-btn {
     width: 42px;
   }
+
+  /* A phone-width window has no room for the server's name beside the app
+   * menu and the window buttons; settings → 接続先サーバー has the same
+   * switch. */
+  .connection-picker {
+    display: none;
+  }
 }

@@ -38,6 +38,11 @@ export interface StellaTitleBarHeaderProps {
    * supplies `onSearchQueryChange`, i.e. while an agent is open. */
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
+  /** Whether the search field fills the title bar because the phone layout
+   * hides it at rest. The app menu opens it here (see AppMenu). */
+  searchBarOpen?: boolean;
+  /** Close the phone search bar and drop its query. */
+  onSearchBarClose?: () => void;
 }
 
 /**
@@ -73,12 +78,20 @@ export function StellaTitleBarHeader({
   screenOpen,
   searchQuery = "",
   onSearchQueryChange,
+  searchBarOpen = false,
+  onSearchBarClose,
 }: StellaTitleBarHeaderProps) {
   const t = useT();
   const searchInput = useRef<HTMLInputElement>(null);
   // The caller decides: the panel is the conversation's information, and it
   // has something to say with the machine still starting (a lent folder).
   const showToggle = onToggleScreen !== undefined;
+
+  // The search field is display:none at phone width until the menu opens it;
+  // focus after that paint so the caret lands in the field.
+  useEffect(() => {
+    if (searchBarOpen) searchInput.current?.focus();
+  }, [searchBarOpen]);
 
   // Ctrl/Cmd+K and Ctrl/Cmd+F put the caret in the title bar's search field.
   // The field stays mounted while a conversation is open, so search needs no
@@ -104,12 +117,24 @@ export function StellaTitleBarHeader({
   }, [onSearchQueryChange]);
 
   return (
-    <div className="stella-titlebar">
+    <div className={`stella-titlebar${searchBarOpen ? " searching" : ""}`}>
+      {searchBarOpen && onSearchBarClose !== undefined && (
+        <button
+          type="button"
+          className="stella-back stella-search-back"
+          onClick={onSearchBarClose}
+          title={t("chat.stella.search.close")}
+          aria-label={t("chat.stella.search.close")}
+        >
+          <IconArrowLeft size={18} />
+        </button>
+      )}
       {/* The two flexible ends centre the search field between them without
        * measuring anything: the left group holds the way back, the sidebar
        * toggle and the agent's face and name; the right group holds the
        * information panel's toggle. The phone layout drops the search field
-       * (stella.css) and lets the left group take what it needs. */}
+       * (stella.css) and lets the left group take what it needs. When the
+       * menu opens that field (searchBarOpen), it is the whole bar. */}
       <div className="stella-titlebar-start">
         {/* A phone shows one screen at a time (the list, then the
          * conversation), so the way back has to be a control on the
@@ -204,8 +229,12 @@ export function StellaTitleBarHeader({
             onKeyDown={(event) => {
               if (event.key !== "Escape") return;
               event.preventDefault();
-              if (searchQuery !== "") onSearchQueryChange("");
               event.currentTarget.blur();
+              if (onSearchBarClose !== undefined) {
+                onSearchBarClose();
+                return;
+              }
+              if (searchQuery !== "") onSearchQueryChange("");
             }}
           />
           {searchQuery !== "" ? (

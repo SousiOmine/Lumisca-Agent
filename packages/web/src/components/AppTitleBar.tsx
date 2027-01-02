@@ -71,6 +71,14 @@ interface StellaStripProps {
    * no open conversation to search. */
   searchQuery: string;
   onSearchQueryChange?: (query: string) => void;
+  /** Whether the search field fills the title bar because the phone layout
+   * hides it at rest. */
+  searchBarOpen: boolean;
+  /** Open that search field from the app menu, which carries the entry while
+   * the phone layout hides the field. Absent where the field is always
+   * visible or there is no conversation to search. */
+  onOpenSearch?: () => void;
+  onSearchBarClose: () => void;
   /** Open the agent create dialog. This strip is the only place the list
    * screen has it at phone widths. */
   onCreateAgent: () => void;
@@ -103,6 +111,7 @@ export function AppTitleBar({
   actions,
   strip,
 }: AppTitleBarProps): ReactElement {
+  const onSearch = strip.kind === "stella" ? strip.onOpenSearch : undefined;
   return (
     <TitleBar
       onNew={actions.onNew}
@@ -111,6 +120,7 @@ export function AppTitleBar({
       onQuit={quit}
       onSwitchMode={actions.onSwitchMode}
       onManageConnections={actions.onManageConnections}
+      onSearch={onSearch}
       mode={mode}
     >
       {strip.kind === "blank" && <div className="titlebar-blank" />}
@@ -183,6 +193,8 @@ function StellaStrip({
         screenOpen={strip.screenOpen}
         searchQuery={strip.searchQuery}
         onSearchQueryChange={strip.onSearchQueryChange}
+        searchBarOpen={strip.searchBarOpen}
+        onSearchBarClose={strip.onSearchBarClose}
       />
       {/* The list's create button, in the one row above the list at phone
        * widths: the sidebar's own copy sits under this row and left a gap of
@@ -211,6 +223,7 @@ function StellaStrip({
             onOpenSettings={actions.onOpenSettings}
             onQuit={quit}
             onSwitchMode={actions.onSwitchMode}
+            onSearch={strip.onOpenSearch}
             isDesktop={false}
             mode={mode}
           />

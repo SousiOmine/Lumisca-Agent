@@ -2521,9 +2521,21 @@
   }
 
   /* On a phone the title bar has no room for the search field; the
-   * conversation itself is a screen of its own. */
+   * conversation itself is a screen of its own. The app menu's search entry
+   * opens it, and it then takes the whole bar beside its way out. */
   .stella-search-box {
     display: none;
+  }
+
+  .stella-titlebar.searching .stella-titlebar-start,
+  .stella-titlebar.searching .stella-titlebar-end {
+    display: none;
+  }
+
+  .stella-titlebar.searching .stella-search-box {
+    display: flex;
+    flex: 1 1 auto;
+    max-width: none;
   }
 
   .stella-agent-name {

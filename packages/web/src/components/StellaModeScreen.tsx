@@ -69,6 +69,9 @@ export interface StellaModeScreenProps {
   /** The title bar's search query, owned by the App. Non-empty means the
    * results panel is open above the conversation. */
   searchQuery?: string;
+  /** Close the phone search bar after jumping to a hit. Absent while the
+   * desktop search field stays in the title bar. */
+  onSearchClose?: () => void;
 }
 
 export function StellaModeScreen({
@@ -89,6 +92,7 @@ export function StellaModeScreen({
   onScreenOpenChange,
   sidebarCollapsed = false,
   searchQuery = "",
+  onSearchClose,
 }: StellaModeScreenProps) {
   const conversation = stella.conversation;
   const conversationOpen = stella.activeAgentId !== null;
@@ -145,6 +149,7 @@ export function StellaModeScreen({
         screenOpen={screenOpen}
         onScreenOpenChange={onScreenOpenChange}
         searchQuery={searchQuery}
+        onSearchClose={onSearchClose}
         input={input}
         onInputChange={onInputChange}
         images={images}

@@ -35,6 +35,9 @@ interface TitleBarProps {
   onSwitchMode: (mode: AppMode) => void;
   /** Open settings → 接続先サーバー (the picker's "manage" entry). */
   onManageConnections: () => void;
+  /** Open the conversation search in the title bar, when the narrow layout
+   * hides its field and the app menu carries the entry instead. */
+  onSearch?: () => void;
   /** The mode this window shows: the app menu's switch entry names the other
    * one, and only code mode offers the tab actions (see AppMenu). */
   mode: AppMode;
@@ -71,6 +74,7 @@ export function TitleBar({
   onQuit,
   onSwitchMode,
   onManageConnections,
+  onSearch,
   mode,
 }: TitleBarProps) {
   const t = useT();
@@ -178,6 +182,7 @@ export function TitleBar({
           onOpenSettings={onOpenSettings}
           onQuit={onQuit}
           onSwitchMode={onSwitchMode}
+          onSearch={onSearch}
           isDesktop
           mode={mode}
           buttonClass="titlebar-btn"

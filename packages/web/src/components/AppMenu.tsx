@@ -7,6 +7,7 @@ import {
   IconMessageCircle,
   IconPlus,
   IconPower,
+  IconSearch,
   IconSettings,
 } from "@tabler/icons-preact";
 import { useRef, useState } from "preact/hooks";
@@ -20,6 +21,7 @@ import { openNewWindow } from "../shell.ts";
  * Declared apart from the markup so the per-mode composition can be tested
  * without opening the menu in a browser. */
 export type AppMenuEntry =
+  | { kind: "search" }
   | { kind: "newTab" }
   | { kind: "history" }
   | { kind: "switchMode"; to: AppMode }
@@ -49,8 +51,12 @@ export function menuEntries(options: {
   isDesktop: boolean;
   /** Whether this installation offers code mode. */
   codeMode: boolean;
+  /** Whether the conversation search needs the menu: true at phone widths,
+   * where the title bar hides its search field. */
+  showSearch?: boolean;
 }): AppMenuEntry[] {
   const entries: AppMenuEntry[] = [];
+  if (options.showSearch === true) entries.push({ kind: "search" });
   if (options.mode === "code") {
     entries.push(
       { kind: "newTab" },
@@ -92,6 +98,10 @@ interface AppMenuProps {
    * bar, so a "new tab" entry would open code mode's empty draft inside the
    * conversation view — a control that cannot do what it says. */
   mode: AppMode;
+  /** Open the conversation search in the title bar. Present only while the
+   * title bar hides its own search field (phone widths with a conversation
+   * open). */
+  onSearch?: () => void;
   /** Extra class for the trigger button (it lives in the title bar on
    * desktop, in the tab bar in a plain browser). */
   buttonClass?: string;
@@ -106,6 +116,7 @@ export function AppMenu({
   onOpenSettings,
   onQuit,
   onSwitchMode,
+  onSearch,
   isDesktop,
   mode,
   buttonClass = "icon-btn",
@@ -153,10 +164,30 @@ export function AppMenu({
             right: globalThis.innerWidth - pos.x,
           }}
         >
-          {menuEntries({ mode, isDesktop, codeMode }).map((entry) => {
+          {menuEntries({
+            mode,
+            isDesktop,
+            codeMode,
+            showSearch: onSearch !== undefined,
+          }).map((entry) => {
             switch (entry.kind) {
               case "separator":
                 return <div className="app-menu-sep" role="separator" />;
+              case "search":
+                return (
+                  <button
+                    type="button"
+                    className="app-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onSearch?.();
+                    }}
+                  >
+                    <IconSearch size={14} />
+                    <span>{t("chat.stella.search.menu")}</span>
+                  </button>
+                );
               case "newTab":
                 return (
                   <button

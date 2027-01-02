@@ -77,6 +77,31 @@ test("AppMenu: stella mode has no switch while code mode is off", () => {
   );
 });
 
+test("AppMenu: the phone menu offers search only when asked", () => {
+  // The title bar's search field is hidden at phone width, so the menu
+  // carries the entry there. On a wide window the field is already on screen
+  // and a second entry would only repeat it.
+  assertEquals(
+    menuEntries({
+      mode: "stella",
+      isDesktop: false,
+      codeMode: true,
+      showSearch: true,
+    }),
+    [
+      { kind: "search" },
+      { kind: "switchMode", to: "code" },
+      { kind: "settings" },
+    ],
+  );
+  assertEquals(
+    menuEntries({ mode: "stella", isDesktop: false, codeMode: true }).some(
+      (entry) => entry.kind === "search",
+    ),
+    false,
+  );
+});
+
 test("AppMenu: the switch never names the mode the reader is in", () => {
   // The menu used to open a chooser, where "in use" marked the current card.
   // Now the entry itself is the whole choice: offering the current mode would

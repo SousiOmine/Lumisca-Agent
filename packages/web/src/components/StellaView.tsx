@@ -80,6 +80,9 @@ interface StellaViewProps {
    * is active; a non-empty query draws the results panel above the
    * transcript. */
   searchQuery?: string;
+  /** Close the phone search bar after a jump lands. Absent on desktop, where
+   * the field stays in the title bar. */
+  onSearchClose?: () => void;
   /** Unsent composer text, owned by the App so it survives a remount. */
   input: string;
   onInputChange: (change: InputChange) => void;
@@ -176,6 +179,7 @@ export function StellaView({
   screenOpen,
   onScreenOpenChange,
   searchQuery = "",
+  onSearchClose,
   input,
   onInputChange,
   images,
@@ -521,7 +525,15 @@ export function StellaView({
             agentId={agent.id}
             agentName={agent.name}
             query={searchQuery}
-            onJumpToEntry={jumpToEntry}
+            onJumpToEntry={
+              onSearchClose === undefined
+                ? jumpToEntry
+                : async (key) => {
+                    const found = await jumpToEntry(key);
+                    if (found) onSearchClose();
+                    return found;
+                  }
+            }
           />
         )}
         {conversationError !== null ? (

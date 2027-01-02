@@ -15,7 +15,10 @@ import { codeUrl, useAppNavigation } from "./hooks/useAppNavigation.ts";
 import { useBackspaceGuard } from "./hooks/useBackspaceGuard.ts";
 import { useBuildWatch } from "./hooks/useBuildWatch.ts";
 import { EMPTY_DRAFT, useDrafts } from "./hooks/useDrafts.ts";
-import { useCompactViewport } from "./hooks/useMediaQuery.ts";
+import {
+  useCompactViewport,
+  useNarrowViewport,
+} from "./hooks/useMediaQuery.ts";
 import { useServerHealth } from "./hooks/useServerHealth.ts";
 import {
   type SessionActions,
@@ -350,6 +353,9 @@ export function App({ initialData }: AppProps): ReactElement {
   // title bar's way back to the list (there is none where the list is still a
   // column) and, in hooks/useRoute, whether the move is a page transition.
   const stellaSingleScreen = useCompactViewport();
+  /** The phone layout hides the title bar's search field; the app menu
+   * offers it there instead (see AppMenu and StellaTitleBarHeader). */
+  const stellaPhone = useNarrowViewport();
   const stellaAgent = stella.agents.find((a) => a.id === stellaAgentId);
   // The screen pane's switch and the agent dialogs are opened from the title
   // bar, which this App draws (see AppTitleBar): their state is here, above
@@ -380,11 +386,20 @@ export function App({ initialData }: AppProps): ReactElement {
     });
   }, []);
   const [stellaSearchQuery, setStellaSearchQuery] = useState("");
+  const [stellaSearchBarOpen, setStellaSearchBarOpen] = useState(false);
+  const closeStellaSearch = useCallback(() => {
+    setStellaSearchBarOpen(false);
+    setStellaSearchQuery("");
+  }, []);
   const [editingStellaAgent, setEditingStellaAgent] = useState(false);
   const [creatingStellaAgent, setCreatingStellaAgent] = useState(false);
   useEffect(() => {
     setStellaSearchQuery("");
+    setStellaSearchBarOpen(false);
   }, [stellaAgentId, stellaActive]);
+  useEffect(() => {
+    if (!stellaPhone) setStellaSearchBarOpen(false);
+  }, [stellaPhone]);
   const stellaHandedOver =
     stella.conversation?.handover !== null &&
     stella.conversation?.handover !== undefined;
@@ -426,6 +441,12 @@ export function App({ initialData }: AppProps): ReactElement {
           stellaAgentId !== null && stellaAgent !== undefined
             ? setStellaSearchQuery
             : undefined,
+        searchBarOpen: stellaSearchBarOpen,
+        onOpenSearch:
+          stellaPhone && stellaAgentId !== null && stellaAgent !== undefined
+            ? () => setStellaSearchBarOpen(true)
+            : undefined,
+        onSearchBarClose: closeStellaSearch,
         onCreateAgent: () => setCreatingStellaAgent(true),
       }
     : {
@@ -567,6 +588,7 @@ export function App({ initialData }: AppProps): ReactElement {
             onScreenOpenChange={setStellaScreenOpen}
             sidebarCollapsed={stellaSidebarCollapsed}
             searchQuery={stellaSearchQuery}
+            onSearchClose={stellaSearchBarOpen ? closeStellaSearch : undefined}
           />
         ) : (
           // One pane per open tab, all of them mounted: the tab the address

@@ -2208,6 +2208,26 @@ test("native Mica clears the opaque canvas only under html[data-mica]", async ()
   );
 });
 
+test("the phone title bar drops the server picker and opens search from the menu", async () => {
+  const [chrome, stella] = await Promise.all([
+    fsp.readFile(new URL("./styles/chrome.css", import.meta.url), "utf8"),
+    fsp.readFile(new URL("./styles/stella.css", import.meta.url), "utf8"),
+  ]);
+  const phoneChrome = chrome.slice(
+    chrome.lastIndexOf("@media (max-width: 600px)"),
+  );
+  assert(
+    /\.connection-picker[^{]*{[^}]*display: *none/.test(phoneChrome),
+    "a phone-width window hides the server picker in its title bar",
+  );
+  assert(
+    /@media \(max-width: 600px\)[\s\S]*\.stella-titlebar\.searching \.stella-search-box[^{]*{[^}]*display: *flex/.test(
+      stella,
+    ),
+    "the menu's search entry shows the search field at phone width",
+  );
+});
+
 test("agent avatars use perceptually uniform oklch lightness", async () => {
   const stella = await fsp.readFile(
     new URL("./styles/stella.css", import.meta.url),

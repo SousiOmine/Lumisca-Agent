@@ -637,6 +637,8 @@ export const chat = {
     en: "Search",
   },
   "chat.stella.search.clear": { ja: "検索をクリア", en: "Clear search" },
+  "chat.stella.search.menu": { ja: "検索", en: "Search" },
+  "chat.stella.search.close": { ja: "検索を閉じる", en: "Close search" },
   "chat.stella.search.empty": {
     ja: "一致するメッセージがありません",
     en: "No matching messages",
